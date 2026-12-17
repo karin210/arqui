@@ -1,0 +1,387 @@
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { DecisionRequest, type ContinueDecision, type DeveloperMessage, type WithdrawMessage } from './schema.js';
+
+// In-memory store of open decisions and their discussion threads.
+//
+// Lifecycle: a decision is OPEN until it settles exactly once (first outcome wins).
+// While open, the agent is either WAITING (blocked in a tool call, `waiter` set) or
+// WORKING (the tool returned a question; the agent is researching an answer).
+// Developer messages posted while the agent works are queued and delivered on its next call.
+
+const IDLE_TTL_MS = 2 * 60 * 60 * 1000; // an open decision nobody touches for 2h is dropped (never while the agent waits)
+const SETTLED_GRACE_MS = 10 * 60 * 1000; // keep a settled decision so open tabs can show its final state
+export const MAX_QUESTIONS = 12; // guardrail: developer messages per decision
+export const MAX_TOPICS = 8; // guardrail: topics (panel tabs) per decision
+
+export type Outcome =
+  | { status: 'decided'; optionId: string; rationale: string; decidedAt: number }
+  | { status: 'cancelled' } // the developer declined to choose ("Not now")
+  | { status: 'stopped' } // the developer stopped the whole task ("Stop task")
+  | { status: 'timeout' } // only if ARQUI_TIMEOUT_MS is set
+  | { status: 'aborted' }; // the agent/client cancelled the call or disconnected
+
+export interface Question {
+  threadId: string;
+  topic: string;
+  autoTopic: boolean; // the agent may rename it
+  text: string;
+}
+export type QuestionResult = { status: 'question'; questions: Question[]; reminder: boolean };
+export type WaitResult = Outcome | QuestionResult;
+
+export interface Message {
+  id: string; // "m1", "m2"...
+  from: 'developer' | 'agent';
+  text: string;
+  at: number;
+  delivered: boolean; // developer messages: has the agent received it yet?
+  withdrawn?: boolean; // developer cancelled it after the agent received it
+}
+export interface Thread {
+  id: string; // "t1", "t2"...
+  topic: string;
+  topicAuto: boolean; // generated from the question; the agent may rename it once
+  createdAt: number;
+  messages: Message[];
+}
+export interface Revision {
+  at: number;
+  round: number;
+  added: string[];
+  updated: string[];
+  recommendationChanged: boolean;
+  threadIds: string[]; // the answers this revision came with
+}
+
+export interface PendingDecision {
+  id: string; // 16 hex chars, goes in the URL path
+  token: string; // 192-bit secret, required for every browser access
+  request: DecisionRequest; // current version (revisions applied)
+  originalRequest: DecisionRequest; // as first sent, kept for the ADR
+  createdAt: number;
+  expiresAt: number;
+  deadline?: number; // only when a timeout is configured
+  outcome?: Outcome;
+  threads: Thread[];
+  revisions: Revision[];
+  rounds: number; // question deliveries to the agent
+  questionsAsked: number;
+  threadSeq: number;
+  messageSeq: number;
+  version: number; // bumped on every change; the page re-renders when it moves
+  waiter?: (r: WaitResult) => void; // the agent's blocked tool call, if any
+}
+
+const pending = new Map<string, PendingDecision>();
+
+export function createPending(request: DecisionRequest, ttlMs = IDLE_TTL_MS): PendingDecision {
+  sweep();
+  const now = Date.now();
+  const d: PendingDecision = {
+    id: randomBytes(8).toString('hex'),
+    token: randomBytes(24).toString('base64url'),
+    request,
+    originalRequest: request,
+    createdAt: now,
+    expiresAt: now + ttlMs,
+    threads: [],
+    revisions: [],
+    rounds: 0,
+    questionsAsked: 0,
+    threadSeq: 0,
+    messageSeq: 0,
+    version: 0,
+  };
+  pending.set(d.id, d);
+  return d;
+}
+
+/** Browser access: the id must exist, not be expired, AND the token must match. */
+export function getAuthorized(id: string, token: string | null | undefined): PendingDecision | undefined {
+  sweep();
+  const d = pending.get(id);
+  if (!d || !token) return undefined;
+  const a = Buffer.from(token);
+  const b = Buffer.from(d.token);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return undefined;
+  return d;
+}
+
+/** Agent access (inside the MCP process, already trusted): by id only. */
+export function getById(id: string): PendingDecision | undefined {
+  sweep();
+  return pending.get(id);
+}
+
+/** Is any decision still waiting for an outcome? (used to shut the HTTP server down when idle) */
+export function hasOpenDecisions(): boolean {
+  sweep();
+  for (const d of pending.values()) if (!d.outcome) return true;
+  return false;
+}
+
+function touch(d: PendingDecision): void {
+  d.version++;
+  if (!d.outcome) d.expiresAt = Math.max(d.expiresAt, Date.now() + IDLE_TTL_MS);
+}
+
+/** Settle a decision. Returns false if it was already settled (first outcome wins). */
+export function settle(d: PendingDecision, outcome: Outcome): boolean {
+  if (d.outcome) return false;
+  d.outcome = outcome;
+  d.expiresAt = Date.now() + SETTLED_GRACE_MS;
+  d.version++;
+  d.waiter?.(outcome);
+  return true;
+}
+
+// Developer messages after the agent's last answer that were not cancelled.
+function openMessages(t: Thread): Message[] {
+  const lastAgent = t.messages.map((m) => m.from).lastIndexOf('agent');
+  return t.messages.slice(lastAgent + 1).filter((m) => m.from === 'developer' && !m.withdrawn);
+}
+function lastAgentIndex(t: Thread): number {
+  return t.messages.map((m) => m.from).lastIndexOf('agent');
+}
+
+export type ThreadState = 'queued' | 'answering' | 'answered';
+export function threadState(t: Thread): ThreadState {
+  const open = openMessages(t);
+  if (!open.length) return 'answered';
+  return open.some((m) => m.delivered) ? 'answering' : 'queued';
+}
+
+/** A short title from the first sentence of the question, cut at a word boundary. */
+export function autoTopic(text: string): string {
+  const first = text.split('\n')[0]!.split(/(?<=[.?!])\s/)[0]!.replace(/\s+/g, ' ').trim();
+  if (first.length <= 48) return first;
+  const cut = first.slice(0, 46);
+  return `${cut.slice(0, cut.lastIndexOf(' ') > 20 ? cut.lastIndexOf(' ') : 46).replace(/[\s,;:.-]+$/, '')}…`;
+}
+
+// ---------- developer side ----------
+
+export function addDeveloperMessage(
+  d: PendingDecision,
+  m: DeveloperMessage
+): { threadId: string; messageId: string } | { error: string; status: number } {
+  if (d.outcome) return { error: 'decision already closed', status: 409 };
+  if (d.questionsAsked >= MAX_QUESTIONS) return { error: `question limit reached (${MAX_QUESTIONS})`, status: 429 };
+  const now = Date.now();
+  let t: Thread | undefined;
+  if (m.threadId) {
+    t = d.threads.find((x) => x.id === m.threadId);
+    if (!t) return { error: 'unknown thread', status: 400 };
+  } else {
+    if (d.threads.length >= MAX_TOPICS) return { error: `topic limit reached (${MAX_TOPICS})`, status: 429 };
+    t = { id: `t${++d.threadSeq}`, topic: m.topic ?? autoTopic(m.text), topicAuto: !m.topic, createdAt: now, messages: [] };
+    d.threads.push(t);
+  }
+  const msg: Message = { id: `m${++d.messageSeq}`, from: 'developer', text: m.text, at: now, delivered: false };
+  t.messages.push(msg);
+  d.questionsAsked++;
+  touch(d);
+  if (d.waiter) {
+    const q = deliverQueued(d);
+    if (q) d.waiter(q);
+  }
+  return { threadId: t.id, messageId: msg.id };
+}
+
+/**
+ * Cancel a developer message that has not been answered yet.
+ * Not delivered yet -> removed entirely (and its question refunded; an emptied topic disappears).
+ * Already delivered -> marked withdrawn; the agent's answer to it will be dropped.
+ */
+export function withdrawMessage(
+  d: PendingDecision,
+  w: WithdrawMessage
+): { removed: boolean; text: string; threadRemoved: boolean } | { error: string; status: number } {
+  if (d.outcome) return { error: 'decision already closed', status: 409 };
+  const t = d.threads.find((x) => x.id === w.threadId);
+  if (!t) return { error: 'unknown thread', status: 400 };
+  const idx = t.messages.findIndex((m) => m.id === w.messageId);
+  const m = t.messages[idx];
+  if (!m || m.from !== 'developer') return { error: 'unknown message', status: 400 };
+  if (m.withdrawn) return { error: 'message already cancelled', status: 409 };
+  if (idx < lastAgentIndex(t)) return { error: 'message already answered', status: 409 };
+
+  let threadRemoved = false;
+  if (!m.delivered) {
+    t.messages.splice(idx, 1);
+    d.questionsAsked--;
+    if (!t.messages.length) {
+      d.threads.splice(d.threads.indexOf(t), 1);
+      threadRemoved = true;
+    }
+  } else {
+    m.withdrawn = true;
+  }
+  touch(d);
+  return { removed: !m.delivered, text: m.text, threadRemoved };
+}
+
+/** Hand every not-yet-delivered developer message to the agent, grouped by thread. */
+function deliverQueued(d: PendingDecision): QuestionResult | null {
+  const questions: Question[] = [];
+  for (const t of d.threads) {
+    const fresh = t.messages.filter((m) => m.from === 'developer' && !m.delivered && !m.withdrawn);
+    if (!fresh.length) continue;
+    fresh.forEach((m) => (m.delivered = true));
+    questions.push({ threadId: t.id, topic: t.topic, autoTopic: t.topicAuto, text: fresh.map((m) => m.text).join('\n\n') });
+  }
+  if (!questions.length) return null;
+  d.rounds++;
+  touch(d);
+  return { status: 'question', questions, reminder: false };
+}
+
+/** Questions the agent received but has not answered yet (cancelled ones excluded). */
+export function unansweredQuestions(d: PendingDecision): Question[] {
+  return d.threads
+    .filter((t) => threadState(t) === 'answering')
+    .map((t) => ({
+      threadId: t.id,
+      topic: t.topic,
+      autoTopic: t.topicAuto,
+      text: openMessages(t)
+        .filter((m) => m.delivered)
+        .map((m) => m.text)
+        .join('\n\n'),
+    }));
+}
+
+// ---------- agent side ----------
+
+/**
+ * Block until the developer does something: decides, dismisses, stops, or asks.
+ * Queued questions are returned immediately. The timeout is optional (none by default).
+ */
+export function waitForNext(d: PendingDecision, opts: { signal?: AbortSignal; timeoutMs?: number } = {}): Promise<WaitResult> {
+  if (d.outcome) return Promise.resolve(d.outcome);
+  const queued = deliverQueued(d);
+  if (queued) return Promise.resolve(queued);
+  if (d.waiter) return Promise.reject(new Error('another call is already waiting on this decision'));
+
+  return new Promise((resolve) => {
+    let timer: NodeJS.Timeout | undefined;
+    const onAbort = () => settle(d, { status: 'aborted' });
+    d.waiter = (r) => {
+      clearTimeout(timer);
+      opts.signal?.removeEventListener('abort', onAbort);
+      d.waiter = undefined;
+      touch(d);
+      resolve(r);
+    };
+    d.version++; // the page shows "agent waiting" now
+    if (opts.timeoutMs) timer = setTimeout(() => settle(d, { status: 'timeout' }), opts.timeoutMs);
+    if (opts.signal?.aborted) onAbort();
+    else opts.signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+/**
+ * Record the agent's answers and optional revisions. All-or-nothing on errors: if anything is
+ * invalid, nothing is applied. Guardrails: options can be updated or added, never removed;
+ * the merged request must still pass the full DecisionRequest validation. Answers to questions
+ * the developer cancelled are dropped (with a warning), not shown.
+ */
+export function applyAgentReply(
+  d: PendingDecision,
+  answers: ContinueDecision['answers'],
+  revise: ContinueDecision['revise']
+): { ok: true; warnings: string[] } | { ok: false; error: string } {
+  const warnings: string[] = [];
+  const accepted: { t: Thread; a: ContinueDecision['answers'][number] }[] = [];
+  for (const a of answers) {
+    const t = d.threads.find((x) => x.id === a.threadId);
+    if (!t) return { ok: false, error: `unknown threadId "${a.threadId}"` };
+    const sinceAnswer = t.messages.slice(lastAgentIndex(t) + 1).filter((m) => m.from === 'developer');
+    if (threadState(t) !== 'answering' && sinceAnswer.length > 0 && sinceAnswer.every((m) => m.withdrawn)) {
+      warnings.push(`The developer cancelled the question in ${a.threadId}, so your answer was not shown. Do not repeat it.`);
+      continue;
+    }
+    if (threadState(t) !== 'answering') warnings.push(`Thread ${a.threadId} had no open question; your answer was added anyway.`);
+    if (a.topic && !t.topicAuto) warnings.push(`The developer named topic ${a.threadId} themselves, so it was not renamed.`);
+    accepted.push({ t, a });
+  }
+
+  let next: DecisionRequest | undefined;
+  let added: string[] = [];
+  let updated: string[] = [];
+  const wantsRevision = !!revise && (revise.updateOptions.length > 0 || revise.addOptions.length > 0 || !!revise.recommendation);
+  if (wantsRevision && d.outcome) {
+    warnings.push('The decision is already closed, so the revisions were not applied.');
+  } else if (wantsRevision && revise) {
+    const ids = new Set(d.request.options.map((o) => o.id));
+    for (const o of revise.updateOptions)
+      if (!ids.has(o.id)) return { ok: false, error: `updateOptions: "${o.id}" is not an existing option id (use addOptions for new ones)` };
+    for (const o of revise.addOptions)
+      if (ids.has(o.id)) return { ok: false, error: `addOptions: "${o.id}" already exists (use updateOptions to change it)` };
+    const byId = new Map(revise.updateOptions.map((o) => [o.id, o]));
+    const merged = {
+      ...d.request,
+      options: [...d.request.options.map((o) => byId.get(o.id) ?? o), ...revise.addOptions],
+      recommendation: revise.recommendation ?? d.request.recommendation,
+    };
+    const parsed = DecisionRequest.safeParse(merged);
+    if (!parsed.success)
+      return {
+        ok: false,
+        error: 'revision is invalid: ' + parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '),
+      };
+    next = parsed.data;
+    updated = [...byId.keys()];
+    added = revise.addOptions.map((o) => o.id);
+  }
+
+  // commit
+  const now = Date.now();
+  for (const { t, a } of accepted) {
+    t.messages.push({ id: `m${++d.messageSeq}`, from: 'agent', text: a.answer, at: now, delivered: true });
+    if (a.topic && t.topicAuto) {
+      t.topic = a.topic;
+      t.topicAuto = false;
+    }
+  }
+  if (next) {
+    d.request = next;
+    d.revisions.push({
+      at: now,
+      round: d.rounds,
+      added,
+      updated,
+      recommendationChanged: !!revise?.recommendation,
+      threadIds: accepted.map(({ a }) => a.threadId),
+    });
+  }
+  touch(d);
+  return { ok: true, warnings };
+}
+
+/** What the page receives. */
+export function snapshot(d: PendingDecision) {
+  return {
+    id: d.id,
+    version: d.version,
+    status: d.outcome?.status ?? 'pending',
+    agentWaiting: !!d.waiter,
+    deadline: d.waiter && d.deadline ? d.deadline : null,
+    questionsAsked: d.questionsAsked,
+    maxQuestions: MAX_QUESTIONS,
+    maxTopics: MAX_TOPICS,
+    request: d.request,
+    revisions: d.revisions,
+    threads: d.threads.map((t) => ({ id: t.id, topic: t.topic, topicAuto: t.topicAuto, state: threadState(t), messages: t.messages })),
+  };
+}
+
+export function removePending(id: string): void {
+  pending.delete(id);
+}
+
+// Expiry is checked lazily on access: no timers keeping the process alive.
+function sweep(): void {
+  const now = Date.now();
+  for (const [id, d] of pending) if (!d.waiter && d.expiresAt <= now) pending.delete(id);
+}

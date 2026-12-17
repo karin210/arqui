@@ -1,0 +1,90 @@
+{
+  "title": "Global state: stay on zustand or move to jotai?",
+  "context": "The app has **3 zustand stores** (`cartStore`, `userStore`, `uiStore`) used by ~40 components.\n\nPain points:\n- `cartStore` mixes server data (prices, stock) with UI state, so many components re-render on any change.\n- Derived values (cart totals, discounts) are recomputed in components with ad-hoc `useMemo`.\n\nConstraints: React 19, small team (3 devs), no planned SSR.",
+  "criteria": [
+    { "id": "rerenders", "name": "Re-render granularity", "weight": 4 },
+    { "id": "migration-cost", "name": "Migration cost", "weight": 5 },
+    { "id": "derived-state", "name": "Derived state ergonomics", "weight": 3 },
+    { "id": "familiarity", "name": "Team familiarity", "weight": 2 }
+  ],
+  "options": [
+    {
+      "id": "stay-zustand",
+      "name": "Stay on zustand, split stores",
+      "summary": "Keep zustand but split cartStore into server/UI slices and use selectors with shallow equality everywhere.",
+      "pros": ["No new dependency", "Team already knows it", "Incremental, low-risk refactor"],
+      "cons": ["Selector discipline must be enforced by review", "Derived state still manual"],
+      "effort": "low",
+      "risk": "low",
+      "reversibility": "easy",
+      "scores": [
+        { "criterionId": "rerenders", "score": 3 },
+        { "criterionId": "migration-cost", "score": 5 },
+        { "criterionId": "derived-state", "score": 2 },
+        { "criterionId": "familiarity", "score": 5 }
+      ],
+      "topology": {
+        "nodes": [
+          { "id": "cart-ui", "label": "CartUIStore", "kind": "store", "change": "added" },
+          { "id": "cart-data", "label": "CartDataStore", "kind": "store", "change": "added" },
+          { "id": "cart-store", "label": "cartStore", "kind": "store", "change": "removed" },
+          { "id": "user-store", "label": "userStore", "kind": "store" },
+          { "id": "components", "label": "~40 components", "kind": "component", "change": "modified" }
+        ],
+        "edges": [
+          { "from": "components", "to": "cart-ui", "label": "selects" },
+          { "from": "components", "to": "cart-data", "label": "selects" },
+          { "from": "components", "to": "user-store", "label": "selects" }
+        ]
+      }
+    },
+    {
+      "id": "jotai",
+      "name": "Migrate to jotai",
+      "summary": "Replace the stores with atoms; derived values become derived atoms. Migrate store by store, cartStore first.",
+      "pros": ["Atom-level subscriptions, minimal re-renders", "Derived atoms replace ad-hoc useMemo", "Fits React 19 Suspense"],
+      "cons": ["Rewrite of ~40 components over time", "Team must learn atom patterns", "Two state libraries during migration"],
+      "effort": "high",
+      "risk": "medium",
+      "reversibility": "hard",
+      "scores": [
+        { "criterionId": "rerenders", "score": 5 },
+        { "criterionId": "migration-cost", "score": 2 },
+        { "criterionId": "derived-state", "score": 5 },
+        { "criterionId": "familiarity", "score": 2 }
+      ],
+      "topology": {
+        "nodes": [
+          { "id": "cart-atoms", "label": "cart atoms", "kind": "store", "change": "added" },
+          { "id": "totals-atom", "label": "cartTotalsAtom (derived)", "kind": "store", "change": "added" },
+          { "id": "cart-store", "label": "cartStore", "kind": "store", "change": "removed" },
+          { "id": "user-store", "label": "userStore", "kind": "store" },
+          { "id": "components", "label": "~40 components", "kind": "component", "change": "modified" }
+        ],
+        "edges": [
+          { "from": "totals-atom", "to": "cart-atoms", "label": "derives" },
+          { "from": "components", "to": "cart-atoms", "label": "useAtom" },
+          { "from": "components", "to": "totals-atom", "label": "useAtomValue" },
+          { "from": "components", "to": "user-store", "label": "selects" }
+        ]
+      }
+    }
+  ],
+  "currentTopology": {
+    "nodes": [
+      { "id": "cart-store", "label": "cartStore", "kind": "store" },
+      { "id": "user-store", "label": "userStore", "kind": "store" },
+      { "id": "ui-store", "label": "uiStore", "kind": "store" },
+      { "id": "components", "label": "~40 components", "kind": "component" }
+    ],
+    "edges": [
+      { "from": "components", "to": "cart-store", "label": "selects" },
+      { "from": "components", "to": "user-store", "label": "selects" },
+      { "from": "components", "to": "ui-store", "label": "selects" }
+    ]
+  },
+  "recommendation": {
+    "optionId": "stay-zustand",
+    "rationale": "The re-render problem comes from store shape, not the library. Splitting cartStore fixes most of it at a fraction of the migration cost."
+  }
+}

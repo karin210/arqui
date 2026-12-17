@@ -1,0 +1,274 @@
+// Smoke test for the discussion threads (run after `npm run build`).
+// Plays the developer (raw HTTP, like the page) and the agent (continueDecision, like the MCP tool).
+// Usage: node scripts/smoke-threads.mjs
+import { request } from 'node:http';
+import { readFileSync } from 'node:fs';
+
+process.env.ARQUI_NO_OPEN = '1';
+delete process.env.ARQUI_TIMEOUT_MS;
+const { runDecision, continueDecision } = await import('../dist/handoff.js');
+const { getOrigin, stopServer } = await import('../dist/http.js');
+const { MAX_QUESTIONS, MAX_TOPICS } = await import('../dist/store.js');
+
+const payload = JSON.parse(readFileSync(new URL('../examples/zustand-to-jotai.json', import.meta.url), 'utf8'));
+const { DecisionRequest } = await import('../dist/schema.js');
+const parsed = DecisionRequest.parse(payload);
+const { port } = new URL(await getOrigin());
+
+function http(method, path, { token, body } = {}) {
+  return new Promise((resolve, reject) => {
+    const headers = { Host: `127.0.0.1:${port}`, 'content-type': 'application/json' };
+    if (token) headers['x-arqui-token'] = token;
+    const r = request({ host: '127.0.0.1', port, path, method, headers }, (res) => {
+      let text = '';
+      res.on('data', (c) => (text += c));
+      res.on('end', () => {
+        let json;
+        try { json = JSON.parse(text); } catch { /* not json */ }
+        resolve({ status: res.statusCode, json });
+      });
+    });
+    r.on('error', reject);
+    if (body !== undefined) r.write(JSON.stringify(body));
+    r.end();
+  });
+}
+const ask = (info, body) => http('POST', `/api/decisions/${info.id}/messages`, { token: info.token, body });
+const snap = async (info) => (await http('GET', `/api/decisions/${info.id}`, { token: info.token })).json;
+const submit = (info, optionId) => http('POST', `/api/decisions/${info.id}/submit`, { token: info.token, body: { optionId } });
+
+function start(opts = {}) {
+  let ready;
+  const readyP = new Promise((r) => (ready = r));
+  const run = runDecision(parsed, { ...opts, onReady: ready });
+  return { run, ready: readyP };
+}
+const tick = () => new Promise((r) => setTimeout(r, 20));
+const option = (id, patch) => ({ ...parsed.options.find((o) => o.id === id), ...patch });
+
+let failed = 0;
+const check = (name, ok, extra = '') => {
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !extra ? '' : '  -> ' + extra}`);
+  if (!ok) failed++;
+};
+
+// 1. The full conversation loop
+{
+  const s = start();
+  const info = await s.ready;
+  let st = await snap(info);
+  check('no timeout by default (no deadline)', st.deadline === null);
+  check('agent shown as waiting', st.agentWaiting === true);
+
+  const r1 = await ask(info, { topic: 'Devtools', text: 'How would our devtools setup migrate?' });
+  check('new topic -> 200 with threadId t1', r1.status === 200 && r1.json.threadId === 't1', JSON.stringify(r1.json));
+  const { outcome: q1 } = await s.run;
+  check('request_decision returns the question', q1.status === 'question' && q1.questions[0].threadId === 't1' && q1.questions[0].topic === 'Devtools');
+  st = await snap(info);
+  check('thread state "answering" while the agent researches', st.threads[0].state === 'answering' && st.agentWaiting === false);
+
+  // while the agent works, the developer asks two more things: they queue
+  await ask(info, { threadId: 't1', text: 'And Redux DevTools specifically?' });
+  await ask(info, { topic: 'Bundle size', text: 'Is jotai smaller?' });
+  st = await snap(info);
+  check('follow-up + new topic queue while the agent works', st.threads[1].state === 'queued' && st.threads.length === 2);
+
+  const c1 = await continueDecision({ decisionId: info.id, answers: [{ threadId: 't1', answer: 'Use `jotai-devtools`.' }] });
+  check('continue returns the queued questions immediately', c1.ok && c1.outcome.status === 'question' && c1.outcome.questions.length === 2, JSON.stringify(c1));
+  check('queued follow-up is in its own thread', c1.outcome.questions.some((q) => q.threadId === 't1' && q.text.includes('Redux DevTools')));
+
+  // answering only one of two -> reminder for the other, without waiting
+  const c2 = await continueDecision({ decisionId: info.id, answers: [{ threadId: 't1', answer: 'Yes, via the devtools extension.' }] });
+  check('partial answer -> reminder for the unanswered thread', c2.ok && c2.outcome.status === 'question' && c2.outcome.reminder === true && c2.outcome.questions[0].threadId === 't2');
+  const c3 = await continueDecision({ decisionId: info.id, answers: [] });
+  check('no answers while questions are open -> error', !c3.ok && c3.error.includes('t2'));
+
+  // answer + revise: update jotai, add zustand-slices
+  const waitP = continueDecision({
+    decisionId: info.id,
+    answers: [{ threadId: 't2', answer: 'Yes, ~3kB vs ~1kB.' }],
+    revise: {
+      updateOptions: [option('jotai', { pros: ['Smaller bundle (~3kB)', 'Atom-level subscriptions'] })],
+      addOptions: [option('stay-zustand', { id: 'zustand-slices', name: 'Zustand with slices' })],
+    },
+  });
+  await tick();
+  st = await snap(info);
+  check('revision applied: 3 options', st.request.options.length === 3);
+  check('revision recorded (added + updated, linked to t2)', st.revisions[0]?.added[0] === 'zustand-slices' && st.revisions[0]?.updated[0] === 'jotai' && st.revisions[0]?.threadIds[0] === 't2');
+  check('agent waiting again after continue', st.agentWaiting === true && st.threads.every((t) => t.state === 'answered'));
+  check('answers visible in the threads', st.threads[1].messages.at(-1).from === 'agent');
+
+  const sub = await submit(info, 'zustand-slices');
+  check('developer can choose the ADDED option', sub.status === 200);
+  const done = await waitP;
+  check('continue returns decided', done.ok && done.outcome.status === 'decided' && done.outcome.optionId === 'zustand-slices');
+  check('original request kept for the ADR', done.decision.originalRequest.options.length === 2);
+}
+
+// 2. Guardrails on revisions (all-or-nothing)
+{
+  const s = start();
+  const info = await s.ready;
+  await ask(info, { topic: 'Q', text: 'q?' });
+  await s.run;
+  const bad1 = await continueDecision({ decisionId: info.id, answers: [{ threadId: 't1', answer: 'a' }], revise: { updateOptions: [option('jotai', { id: 'nope' })], addOptions: [] } });
+  check('update of unknown option id -> error', !bad1.ok && bad1.error.includes('nope'));
+  const bad2 = await continueDecision({ decisionId: info.id, answers: [{ threadId: 't1', answer: 'a' }], revise: { updateOptions: [], addOptions: [option('jotai', {})] } });
+  check('add of existing option id -> error', !bad2.ok && bad2.error.includes('already exists'));
+  const bad3 = await continueDecision({
+    decisionId: info.id,
+    answers: [{ threadId: 't1', answer: 'a' }],
+    revise: { updateOptions: [option('jotai', { scores: [{ criterionId: 'ghost', score: 3 }] })], addOptions: [] },
+  });
+  check('revision breaking cross-references -> error', !bad3.ok && bad3.error.includes('ghost'));
+  const many = [1, 2, 3, 4, 5].map((i) => option('jotai', { id: `extra-${i}`, name: `Extra ${i}` }));
+  const bad4 = await continueDecision({ decisionId: info.id, answers: [{ threadId: 't1', answer: 'a' }], revise: { updateOptions: [], addOptions: many } });
+  check('more than 6 options in total (2 + 5) -> error', !bad4.ok);
+  const st = await snap(info);
+  check('failed revisions applied NOTHING (no answer, no options)', st.threads[0].state === 'answering' && st.request.options.length === 2 && st.revisions.length === 0);
+  const unk = await continueDecision({ decisionId: info.id, answers: [{ threadId: 't9', answer: 'a' }] });
+  check('unknown threadId -> error', !unk.ok && unk.error.includes('t9'));
+  const gone = await continueDecision({ decisionId: '0'.repeat(16), answers: [] });
+  check('unknown decisionId -> error', !gone.ok && gone.error.includes('Unknown'));
+  await http('POST', `/api/decisions/${info.id}/cancel`, { token: info.token, body: {} });
+}
+
+// 3. Developer decides while the agent is researching
+{
+  const s = start();
+  const info = await s.ready;
+  await ask(info, { topic: 'Q', text: 'q?' });
+  await s.run;
+  await submit(info, 'jotai');
+  const r = await continueDecision({ decisionId: info.id, answers: [{ threadId: 't1', answer: 'late answer' }], revise: { updateOptions: [], addOptions: [option('jotai', { id: 'late', name: 'Late' })] } });
+  check('continue after the developer decided -> decided, no wait', r.ok && r.outcome.status === 'decided');
+  check('late revision ignored with a warning', r.warnings.some((w) => w.includes('closed')) && r.decision.request.options.length === 2);
+  check('late answer still recorded (for the ADR)', r.decision.threads[0].messages.at(-1).text === 'late answer');
+}
+
+// 4. Limits and validation on the developer side
+{
+  const s = start();
+  const info = await s.ready;
+  check('message with both threadId and topic -> 400', (await ask(info, { threadId: 't1', topic: 'x', text: 'y' })).status === 400);
+  check('message without text -> 400', (await ask(info, { topic: 'x', text: '   ' })).status === 400);
+  check('reply to unknown thread -> 400', (await ask(info, { threadId: 't5', text: 'y' })).status === 400);
+  check('topic over 80 chars -> 400', (await ask(info, { topic: 'x'.repeat(81), text: 'y' })).status === 400);
+  for (let i = 1; i <= MAX_TOPICS; i++) await ask(info, { topic: `T${i}`, text: 'q' });
+  check(`topic #${MAX_TOPICS + 1} -> 429`, (await ask(info, { topic: 'one too many', text: 'q' })).status === 429);
+  for (let i = MAX_TOPICS; i < MAX_QUESTIONS; i++) await ask(info, { threadId: 't1', text: `more ${i}` });
+  check(`question #${MAX_QUESTIONS + 1} -> 429`, (await ask(info, { threadId: 't1', text: 'too many' })).status === 429);
+  await s.run;
+  await http('POST', `/api/decisions/${info.id}/cancel`, { token: info.token, body: {} });
+  check('messages after close -> 409', (await ask(info, { threadId: 't1', text: 'hello?' })).status === 409);
+}
+
+// 5. Abort and double-wait
+{
+  const s = start();
+  const info = await s.ready;
+  await ask(info, { topic: 'Q', text: 'q?' });
+  await s.run;
+  const ac = new AbortController();
+  const w = continueDecision({ decisionId: info.id, answers: [{ threadId: 't1', answer: 'a' }] }, { signal: ac.signal });
+  await tick();
+  const dbl = await continueDecision({ decisionId: info.id, answers: [] });
+  check('second concurrent wait on the same decision -> error', !dbl.ok && dbl.error.includes('already waiting'));
+  ac.abort();
+  const r = await w;
+  check('abort during continue -> aborted', r.ok && r.outcome.status === 'aborted');
+}
+
+// 6. Optional timeout still works when configured
+{
+  const s = start({ timeoutMs: 120 });
+  const info = await s.ready;
+  check('deadline exposed when a timeout is set', (await snap(info)).deadline !== null);
+  check('timeout when configured', (await s.run).outcome.status === 'timeout');
+}
+
+// 7. Auto-named topics
+{
+  const { autoTopic } = await import('../dist/store.js');
+  check('autoTopic keeps a short question as-is', autoTopic('Is jotai smaller?') === 'Is jotai smaller?');
+  const long = autoTopic('How would our persist middleware and the devtools integration migrate if we moved every store to jotai atoms?');
+  check('autoTopic cuts long text at a word boundary with …', long.length <= 48 && long.endsWith('…') && !long.includes('  '), long);
+  check('autoTopic uses only the first sentence', autoTopic('Bundle size. Also, what about SSR?') === 'Bundle size.');
+
+  const s = start();
+  const info = await s.ready;
+  const r = await ask(info, { text: 'What happens to our persist middleware?' });
+  check('new topic without a title -> 200', r.status === 200);
+  const { outcome: q } = await s.run;
+  check('question marks the topic as auto-named', q.questions[0].autoTopic === true && q.questions[0].topic === 'What happens to our persist middleware?');
+  const w = continueDecision({ decisionId: info.id, answers: [{ threadId: 't1', answer: 'a', topic: 'Persist middleware migration' }] });
+  await tick();
+  let st = await snap(info);
+  check('agent renamed the auto-named topic', st.threads[0].topic === 'Persist middleware migration' && st.threads[0].topicAuto === false);
+
+  await ask(info, { topic: 'My own title', text: 'q2' });
+  const { outcome: q2 } = await w;
+  const w2 = continueDecision({ decisionId: info.id, answers: [{ threadId: q2.questions[0].threadId, answer: 'a', topic: 'Agent title' }] });
+  await tick();
+  st = await snap(info);
+  check('agent can NOT rename a topic the developer named', st.threads[1].topic === 'My own title');
+  await http('POST', `/api/decisions/${info.id}/cancel`, { token: info.token, body: {} });
+  const done = await w2;
+  check('...and gets a warning about it', done.warnings.some((x) => x.includes('named topic')));
+}
+
+// 8. Cancelling (withdrawing) messages
+{
+  const s = start();
+  const info = await s.ready;
+  await ask(info, { topic: 'First', text: 'delivered question' }); // delivered immediately (agent waiting)
+  await s.run;
+  // agent is now researching; these two queue
+  const queuedNew = await ask(info, { text: 'oops, wrong question' }); // new auto topic t2, queued
+  await ask(info, { threadId: 't1', text: 'queued follow-up' });
+  let st = await snap(info);
+  const asked = st.questionsAsked;
+
+  const wq = (threadId, messageId) => http('POST', `/api/decisions/${info.id}/withdraw`, { token: info.token, body: { threadId, messageId } });
+  const r1 = await wq('t2', queuedNew.json.messageId);
+  check('cancel a queued message -> removed, text returned, emptied topic removed',
+    r1.status === 200 && r1.json.removed === true && r1.json.text === 'oops, wrong question' && r1.json.threadRemoved === true, JSON.stringify(r1.json));
+  st = await snap(info);
+  check('queued cancel refunds the question and drops the topic', st.questionsAsked === asked - 1 && st.threads.length === 1);
+
+  const followUp = st.threads[0].messages.find((m) => m.text === 'queued follow-up');
+  await wq('t1', followUp.id);
+  const delivered = st.threads[0].messages.find((m) => m.text === 'delivered question');
+  const r2 = await wq('t1', delivered.id);
+  check('cancel a delivered message -> marked withdrawn (agent already has it)', r2.status === 200 && r2.json.removed === false);
+  st = await snap(info);
+  check('thread is no longer waiting for an answer', st.threads[0].state === 'answered' && st.threads[0].messages.some((m) => m.withdrawn));
+  check('cancel twice -> 409', (await wq('t1', delivered.id)).status === 409);
+
+  const t2 = await ask(info, { topic: 'Second', text: 'real question' });
+  const c = continueDecision({ decisionId: info.id, answers: [{ threadId: 't1', answer: 'answer to a cancelled question' }] });
+  const res = await c;
+  check('answer to a cancelled question is dropped with a warning', res.ok && res.warnings.some((x) => x.includes('cancelled')), JSON.stringify(res.warnings ?? res));
+  st = await snap(info);
+  check('dropped answer is not in the thread', !st.threads[0].messages.some((m) => m.from === 'agent'));
+  check('the next queued question still arrives', res.outcome.status === 'question' && res.outcome.questions[0].threadId === t2.json.threadId);
+
+  const ans = continueDecision({ decisionId: info.id, answers: [{ threadId: t2.json.threadId, answer: 'ok' }] });
+  await tick();
+  st = await snap(info);
+  const answeredMsg = st.threads.find((t) => t.id === t2.json.threadId).messages[0];
+  check('cancel an already answered message -> 409', (await wq(t2.json.threadId, answeredMsg.id)).status === 409);
+  check('cancel with a bad messageId -> 400', (await wq('t1', 'nope')).status === 400);
+
+  // 9. Stop task
+  const stop = await http('POST', `/api/decisions/${info.id}/stop`, { token: info.token, body: {} });
+  check('stop -> 200', stop.status === 200);
+  const fin = await ans;
+  check('agent gets outcome "stopped"', fin.ok && fin.outcome.status === 'stopped');
+  check('stop after closed -> 409', (await http('POST', `/api/decisions/${info.id}/stop`, { token: info.token, body: {} })).status === 409);
+}
+
+await stopServer();
+console.log(failed ? `\n${failed} FAILED` : '\nall passed');
+process.exit(failed ? 1 : 0);

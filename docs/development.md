@@ -1,0 +1,84 @@
+# Development
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run build` | Compile `src/` to `dist/` |
+| `npm run dev` | Compile on every change (`tsc --watch`) |
+| `npm run preview -- [payload.json] [--no-open]` | Open the decision view without an agent (see below) |
+| `npm test` | Run the three smoke suites |
+| `node scripts/call.mjs <payload.json> [tool]` | Start the server, call one tool, print the result |
+| `node scripts/call.mjs --list` | Print the tools and their generated JSON Schemas |
+
+## Preview mode
+
+```bash
+npm run preview -- examples/zustand-to-jotai.json
+```
+
+This opens the decision view for a payload, with a **simulated agent**:
+
+- Questions get a canned answer after about 2.5 seconds.
+- Auto-named topics get renamed.
+- Asking about an "alternative" adds an option, so you can see revisions.
+- When you click, the outcome is printed in the terminal.
+
+In preview mode the `ui/` files are re-read on every request, so you can **edit the UI and just reload the
+page**. Changes to `src/` need `npm run build` and a restart of the preview.
+
+## Tests
+
+`npm test` runs three suites against the built code. Build first.
+
+| Suite | Covers |
+|---|---|
+| `scripts/smoke-http.mjs` | Tokens, Host check, CSP, assets, path traversal, expiry, no HTML assignment in the page code |
+| `scripts/smoke-handoff.mjs` | Choose, cancel, timeout, abort, progress heartbeats, CSRF checks, first-outcome-wins |
+| `scripts/smoke-threads.mjs` | The discussion: queueing, reminders, revisions and their guardrails, limits, auto-named topics, cancelling messages, stop |
+
+They play both sides: the developer with raw HTTP requests, like the page, and the agent through the same
+functions the MCP tools use.
+
+## Talking to the server by hand
+
+A stdio MCP server reads one JSON-RPC message per line. Start `node dist/index.js` and paste, in order:
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"manual","version":"0"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"tools/list"}
+```
+
+For a graphical client, use the MCP Inspector: `npx @modelcontextprotocol/inspector node dist/index.js`.
+
+## Rules for working on the code
+
+- **Never write to stdout** in the server (`console.log`). Stdout carries the MCP protocol, and a stray line
+  breaks the connection. Use `console.error`.
+- **Never render agent text as HTML** in `ui/app.js`. Use the `h()` helper and text nodes. There are no
+  `style` attributes either, because the CSP blocks them: use classes, or `element.style` from JavaScript.
+- **After changing `src/`**, rebuild, and reconnect the MCP server in Claude Code.
+
+## Logs
+
+Everything arqui writes to stderr (decisions opened, outcomes, HTTP errors) ends up in Claude Code's MCP logs.
+On Windows they're under:
+
+```
+%LOCALAPPDATA%\claude-cli-nodejs\Cache\<project>\mcp-logs-arqui\
+```
+
+Those logs also record every tool call (`Calling MCP tool: request_decision`), which is the quickest way to
+tell whether the agent actually called arqui.
+
+## Troubleshooting
+
+| Symptom | Likely cause and fix |
+|---|---|
+| The agent answers in text and no browser opens | The agent didn't call the tool (check the logs). Name it in your prompt: "use the arqui request_decision tool" |
+| The page loads but shows an error, or no option cards | The running server is older than the page. Reconnect it with `/mcp` |
+| The browser doesn't open | Headless machine, or `ARQUI_NO_OPEN` is set. Open the URL from the first progress message |
+| A tool that exists isn't listed | Claude Code cached the tool list. Reconnect with `/mcp` |
+| The agent keeps waiting after you closed the tab | Expected, since there's no timeout by default. Press Esc in Claude Code, or set `ARQUI_TIMEOUT_MS` |
+| `npm run preview` fails with a module or import error | Run `npm run build`: the preview runs the compiled code in `dist/` |

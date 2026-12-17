@@ -1,0 +1,63 @@
+# arqui
+
+**arqui** is an MCP server that turns a project decision into something the developer can *see and click*,
+instead of a wall of agent text.
+
+When a developer asks their coding agent about a trade-off ("should we move from zustand to jotai?",
+"should auth live in the frontend or the API?"), the agent calls arqui with structured options. arqui opens
+an interactive page in the developer's browser with option cards, pros and cons, a weighted comparison and
+architecture diagrams. The developer can discuss the options with the agent right there, then clicks their
+choice, and the decision goes back to the agent.
+
+```
+developer ──asks──▶ agent ──request_decision──▶ arqui ──opens──▶ browser view
+                      ▲                                             │
+                      └──────── choice (or questions) ◀─────────────┘
+```
+
+## Main features
+
+| Feature | What it gives you |
+|---|---|
+| **Structured decisions** | The agent sends options, pros/cons, effort/risk/reversibility, weighted criteria and topology, all validated before anything opens. |
+| **Interactive view** | Option cards, a comparison matrix, and architecture diagrams that highlight what each option adds, changes or removes. |
+| **Discussion panel** | Ask the agent questions while you read. It can read your code before answering, and can revise or add options. |
+| **The developer decides** | The agent's recommendation is shown but never preselected. Only a click in the browser produces a decision. |
+| **Stop task** | One button tells the agent to stop working on the task entirely. |
+| **Local and private** | Everything runs on `127.0.0.1`, behind a per-decision secret token and a strict security policy. |
+
+## Documentation
+
+| Page | Read it for |
+|---|---|
+| [How it works](how-it-works.md) | Architecture, the decision lifecycle, and a map of the source files |
+| [MCP tools](tools.md) | `request_decision` and `continue_decision`: inputs, results, outcomes |
+| [The decision view](decision-view.md) | Everything on the page and how to use it |
+| [Discussion](discussion.md) | How questions, answers, revisions and cancelling work |
+| [Security](security.md) | The security model and why each measure exists |
+| [Configuration](configuration.md) | Installing, registering with Claude Code, environment variables, limits |
+| [Development](development.md) | Scripts, tests, the preview mode, debugging and troubleshooting |
+
+## Quick start
+
+```bash
+npm install
+npm run build
+claude mcp add --scope user arqui -- node /absolute/path/to/arqui/dist/index.js
+```
+
+Then, in a new Claude Code session inside one of your projects:
+
+> I'm not sure whether to keep X or move to Y. Use the arqui request_decision tool to present the options.
+
+Want to try the page without an agent? Run `npm run preview`. A simulated agent answers your questions.
+See [Development](development.md#preview-mode).
+
+## Status
+
+| Area | State |
+|---|---|
+| Decision schema, local server, browser handoff, view, discussion | Done |
+| ADR generation and structured tool output | Planned: tool results are plain text for now |
+| Tool descriptions tuned so agents call arqui on their own | Planned: for now, name the tool in your prompt |
+| Packaging for `npx` | Planned |
