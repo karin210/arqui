@@ -24,7 +24,21 @@ read arbitrary code. Both deserve care. These are the measures and the threat ea
 | `Origin` check on every `POST` | Cross-site request forgery |
 | POST bodies must be `application/json` (`415` otherwise) | Form-based CSRF |
 | 64 KB body limit (`413`) | Oversized payloads |
-| Only exact file names are served (`/assets/app.js`, `/assets/styles.css`) | Path traversal: no file paths are ever built from a URL |
+| Only exact file names are served (`app.js`, `shared.js`, `dive.js`, `styles.css`) | Path traversal: no file paths are ever built from a URL |
+| Deep-dive pages need the same token, and the option must exist in the decision | Probing routes or loading pages for made-up options |
+
+## Reading project files
+
+The deep dive shows the project tree and the **current** version of files the agent says it changes, read
+from disk by arqui so that "today" is always real code.
+
+| Measure | Protects against |
+|---|---|
+| The page can only fetch a file that a ready deep dive of **that decision** lists as edited, moved or removed | The page, or anything holding the token, reading arbitrary files |
+| Paths must be relative, with forward slashes and no `..`. The resolved path, symlinks included, must stay inside the project root | Path traversal and symlink escapes |
+| Files that look like secrets are never read (`.env*`, `*.pem`, `*.key`, SSH keys, `.npmrc`, `credentials`…) | Secrets ending up on a page, even a local one |
+| Files over 300 KB and binary files are refused | Huge or unreadable payloads |
+| The tree lists names only, from `git ls-files` (or a bounded walk that skips `node_modules`, `dist`…) | Leaking ignored or vendored content |
 
 ## What the page does with agent text
 

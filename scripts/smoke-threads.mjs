@@ -269,6 +269,127 @@ const check = (name, ok, extra = '') => {
   check('stop after closed -> 409', (await http('POST', `/api/decisions/${info.id}/stop`, { token: info.token, body: {} })).status === 409);
 }
 
+// 10. Deep dives
+{
+  const { DeepDive } = await import('../dist/schema.js');
+  const dd = (optionId, extra = {}) =>
+    DeepDive.parse({
+      optionId,
+      uiChanges: false,
+      benefits: ['Atom-level updates'],
+      impact: [
+        { dimension: 'Scalability', score: 1, note: 'n' },
+        { dimension: 'Security', score: 0, note: 'n' },
+        { dimension: 'Performance', score: 2, note: 'n' },
+      ],
+      ...extra,
+    });
+
+  const s = start();
+  const info = await s.ready;
+  const dive = (optionId) => http('POST', `/api/decisions/${info.id}/dives`, { token: info.token, body: { optionId } });
+
+  const r1 = await dive('jotai');
+  check('dive request -> 200 created', r1.status === 200 && r1.json.created === true);
+  const { outcome: q } = await s.run;
+  check('waiting agent receives the dive request', q.status === 'question' && q.dives[0]?.optionId === 'jotai' && q.dives[0]?.name === 'Migrate to jotai' && q.questions.length === 0);
+  check('second request for the same option is a no-op', (await dive('jotai')).json.created === false);
+  check('dive for an unknown option -> 400', (await dive('redux')).status === 400);
+  let st = await snap(info);
+  check('snapshot shows the dive as preparing', st.dives[0]?.status === 'preparing' && st.dives[0].data === null);
+
+  // the agent researches; meanwhile the developer asks a question and requests another dive
+  await ask(info, { topic: 'Q', text: 'And SSR?' });
+  await dive('stay-zustand');
+  const none = await continueDecision({ decisionId: info.id, answers: [] });
+  check('continue with nothing while a dive is pending -> error naming it', !none.ok && none.error.includes('deep dive for "jotai"'), none.error);
+
+  const c1 = await continueDecision({ decisionId: info.id, deepDives: [dd('jotai')] });
+  check('delivering the dive returns the queued question + dive', c1.ok && c1.outcome.questions.length === 1 && c1.outcome.dives[0]?.optionId === 'stay-zustand');
+  st = await snap(info);
+  check('snapshot has the ready dive with its data', st.dives.find((x) => x.optionId === 'jotai')?.status === 'ready' && st.dives.find((x) => x.optionId === 'jotai').data.benefits[0] === 'Atom-level updates');
+
+  const partial = await continueDecision({ decisionId: info.id, answers: [{ threadId: 't1', answer: 'a' }] });
+  check('answering the question but not the dive -> reminder for the dive', partial.ok && partial.outcome.reminder && partial.outcome.dives[0]?.optionId === 'stay-zustand' && partial.outcome.questions.length === 0);
+
+  const badGraph = await continueDecision({
+    decisionId: info.id,
+    deepDives: [{ ...dd('stay-zustand'), optionId: 'ghost-option' }],
+  });
+  check('deep dive for an unknown option id -> error, nothing applied', !badGraph.ok && badGraph.error.includes('ghost-option'));
+  check('schema rejects a data-flow edge to a missing node', !DeepDive.safeParse({ ...dd('jotai'), dataFlow: { graph: { nodes: [{ id: 'a', label: 'A' }], edges: [{ from: 'a', to: 'zzz' }] } } }).success);
+  const wire = { screen: 's', after: { blocks: [{ kind: 'text', label: 'x' }] } };
+  check('schema rejects more than 3 wireframe examples', !DeepDive.safeParse({ ...dd('jotai'), uiChanges: true, wireframes: Array(4).fill(wire) }).success);
+  check('uiChanges is required', !DeepDive.safeParse({ ...dd('jotai'), uiChanges: undefined }).success);
+  const noUi = DeepDive.safeParse({ ...dd('jotai'), uiChanges: false, wireframes: [wire] });
+  check('no UI change + wireframes -> rejected with a clear message', !noUi.success && noUi.error.issues[0].message.includes('uiChanges is false'));
+  const ui = DeepDive.safeParse({ ...dd('jotai'), uiChanges: true, wireframes: [] });
+  check('UI change without wireframes -> rejected', !ui.success && ui.error.issues[0].message.includes('uiChanges is true'));
+  check('UI change with 1 example wireframe -> accepted', DeepDive.safeParse({ ...dd('jotai'), uiChanges: true, wireframes: [wire] }).success);
+  const fc = (x) => DeepDive.safeParse({ ...dd('jotai'), fileChanges: Array.isArray(x) ? x : [x] });
+  const H = (startLine, endLine, content = 'x') => ({ startLine, endLine, content });
+  check('edited with hunks -> accepted', fc({ path: 'app/stores/cart.ts', status: 'edited', hunks: [H(2, 4), H(10, 12)] }).success);
+  check('insertion hunk (endLine = startLine - 1) -> accepted', fc({ path: 'a.ts', status: 'edited', hunks: [H(5, 4)] }).success);
+  check('edited without hunks -> rejected', !fc({ path: 'a.ts', status: 'edited' }).success);
+  check('edited with complete content -> rejected (hunks only)', !fc({ path: 'a.ts', status: 'edited', content: 'x' }).success);
+  check('overlapping hunks -> rejected', !fc({ path: 'a.ts', status: 'edited', hunks: [H(2, 8), H(6, 9)] }).success);
+  check('more than 3 hunks -> rejected', !fc({ path: 'a.ts', status: 'edited', hunks: [H(1, 1), H(3, 3), H(5, 5), H(7, 7)] }).success);
+  check('a hunk over 60 lines -> rejected', !fc({ path: 'a.ts', status: 'edited', hunks: [H(1, 1, Array(61).fill('x').join('\n'))] }).success);
+  check('new file: main part up to 80 lines -> accepted', fc({ path: 'n.ts', status: 'new', content: Array(80).fill('x').join('\n') }).success);
+  check('new file over 80 lines -> rejected', !fc({ path: 'n.ts', status: 'new', content: Array(81).fill('x').join('\n') }).success);
+  check('file change: path with ".." -> rejected', !fc({ path: 'app/../../etc/passwd', status: 'removed' }).success);
+  check('file change: moved without "from" -> rejected', !fc({ path: 'a.ts', status: 'moved' }).success);
+  check('more than 4 file changes -> rejected', !fc([1, 2, 3, 4, 5].map((i) => ({ path: `f${i}.ts`, status: 'removed' }))).success);
+  check('the same path twice -> rejected', !fc([{ path: 'a.ts', status: 'removed' }, { path: 'a.ts', status: 'removed' }]).success);
+
+  const w = continueDecision({
+    decisionId: info.id,
+    deepDives: [
+      dd('stay-zustand', {
+        fileChanges: [
+          { path: 'package.json', status: 'edited', hunks: [{ startLine: 2, endLine: 2, content: '  "name": "forecast",' }] },
+          { path: 'src/new-thing.ts', status: 'new', content: 'export {}' },
+          { path: '.env', status: 'removed' },
+          { path: 'not-there.txt', status: 'removed' },
+        ],
+      }),
+    ],
+  });
+  await tick();
+  st = await snap(info);
+  check('all dives ready, agent waiting again', st.dives.every((x) => x.status === 'ready') && st.agentWaiting === true);
+
+  // polling shortcut
+  const same = await http('GET', `/api/decisions/${info.id}?v=${st.version}`, { token: info.token });
+  check('?v=<current version> -> unchanged', same.json?.unchanged === true && same.json.request === undefined);
+  const older = await http('GET', `/api/decisions/${info.id}?v=0`, { token: info.token });
+  check('?v=<older version> -> full snapshot', older.json?.unchanged === undefined && Array.isArray(older.json?.dives));
+
+  // project tree + current file content (only for files a ready deep dive lists)
+  const treeRes = await http('GET', `/api/decisions/${info.id}/tree`, { token: info.token });
+  check('tree lists the project files', treeRes.status === 200 && treeRes.json.files.includes('package.json'), JSON.stringify(treeRes.json).slice(0, 120));
+  check('tree without token -> 404', (await http('GET', `/api/decisions/${info.id}/tree`)).status === 404);
+  const fileGet = (p, token = info.token) => http('GET', `/api/decisions/${info.id}/file?path=${encodeURIComponent(p)}`, { token });
+  const pkg = await fileGet('package.json');
+  check('listed file -> its CURRENT content from disk', pkg.status === 200 && pkg.json.content.includes('"name": "arqui"'));
+  check('file not listed in any deep dive -> 404', (await fileGet('tsconfig.json')).status === 404);
+  check('a new file has no "today" version -> 404', (await fileGet('src/new-thing.ts')).status === 404);
+  check('listed secrets file (.env) -> 403, never read', (await fileGet('.env')).status === 403);
+  check('listed but missing file -> 404', (await fileGet('not-there.txt')).status === 404);
+  check('traversal attempt -> 404', (await fileGet('../package.json')).status === 404);
+  check('file without token -> 404', (await fileGet('package.json', null)).status === 404);
+
+  // dive page route
+  const page = await http('GET', `/d/${info.id}/options/jotai?t=${info.token}`);
+  check('dive page for a real option -> 200', page.status === 200);
+  check('dive page for an unknown option -> 404', (await http('GET', `/d/${info.id}/options/redux?t=${info.token}`)).status === 404);
+  check('dive page without token -> 404', (await http('GET', `/d/${info.id}/options/jotai`)).status === 404);
+
+  await http('POST', `/api/decisions/${info.id}/cancel`, { token: info.token, body: {} });
+  await w;
+  check('dive request after close -> 409', (await dive('jotai')).status === 409);
+}
+
 await stopServer();
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');
 process.exit(failed ? 1 : 0);

@@ -36,6 +36,7 @@ Check it with `claude mcp list` (it should say `✔ Connected`). Remove it with
 | `ARQUI_TIMEOUT_MS` | *(unset: no timeout)* | Give up waiting for the developer after this many milliseconds (outcome `timeout`). Applies to each wait |
 | `ARQUI_NO_OPEN` | *(unset)* | Don't open the browser. The URL still appears in the first progress message. Useful on headless machines and in tests |
 | `ARQUI_IDLE_SHUTDOWN_MS` | `30000` | How long the HTTP server stays up after the last open decision settles |
+| `ARQUI_PROJECT_ROOT` | *(the directory arqui was started in)* | The project whose tree and current files the deep dive shows. Claude Code starts arqui in your session's folder, so you rarely need this |
 | `ARQUI_UI_LIVE` | *(unset)* | Re-read `ui/` files on every request instead of once at startup. Set automatically by `npm run preview` |
 
 To pass one through Claude Code:

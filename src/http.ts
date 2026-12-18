@@ -2,9 +2,11 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
-import { DecisionSubmission, DeveloperMessage, WithdrawMessage } from './schema.js';
+import { DecisionSubmission, DeveloperMessage, DiveRequest, WithdrawMessage } from './schema.js';
+import { listProjectFiles, readProjectFile } from './files.js';
 import {
   addDeveloperMessage,
+  addDiveRequest,
   getAuthorized,
   hasOpenDecisions,
   settle,
@@ -76,8 +78,11 @@ async function start(): Promise<{ server: Server; origin: string }> {
 const MAX_BODY = 64 * 1024;
 const ID = '([a-f0-9]{16})';
 const PAGE_ROUTE = new RegExp(`^/d/${ID}$`);
+const DIVE_ROUTE = new RegExp(`^/d/${ID}/options/([a-z0-9][a-z0-9-]{0,40})$`);
 const API_ROUTE = new RegExp(`^/api/decisions/${ID}$`);
-const ACTION_ROUTE = new RegExp(`^/api/decisions/${ID}/(submit|cancel|stop|messages|withdraw)$`);
+const TREE_ROUTE = new RegExp(`^/api/decisions/${ID}/tree$`);
+const FILE_ROUTE = new RegExp(`^/api/decisions/${ID}/file$`);
+const ACTION_ROUTE = new RegExp(`^/api/decisions/${ID}/(submit|cancel|stop|messages|withdraw|dives)$`);
 
 // The view lives in ui/ (package root, next to dist/). Only these exact names are served: no path
 // handling at all. The files are loaded ONCE, when this module loads, so a running server always
@@ -87,12 +92,14 @@ const UI_DIR = new URL('../ui/', import.meta.url);
 const UI_LIVE = !!process.env.ARQUI_UI_LIVE;
 const ASSETS: Record<string, string> = {
   'app.js': 'text/javascript; charset=utf-8',
+  'dive.js': 'text/javascript; charset=utf-8',
+  'shared.js': 'text/javascript; charset=utf-8',
   'styles.css': 'text/css; charset=utf-8',
 };
-const UI_FILES = ['index.html', ...Object.keys(ASSETS)];
+const UI_FILES = ['index.html', 'dive.html', ...Object.keys(ASSETS)];
 const uiCache = new Map(UI_FILES.map((name) => [name, readFileSync(new URL(name, UI_DIR), 'utf8')]));
 const uiFile = async (name: string) => (UI_LIVE ? readFile(new URL(name, UI_DIR), 'utf8') : uiCache.get(name)!);
-const ASSET_ROUTE = /^\/assets\/(app\.js|styles\.css)$/;
+const ASSET_ROUTE = /^\/assets\/(app\.js|dive\.js|shared\.js|styles\.css)$/;
 const PAGE_CSP =
   "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
   "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -122,6 +129,15 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return send(res, 200, 'text/html; charset=utf-8', html, { 'Content-Security-Policy': PAGE_CSP });
   }
 
+  const dive = DIVE_ROUTE.exec(url.pathname);
+  if (dive) {
+    if (!isGet) return methodNotAllowed('GET');
+    const d = getAuthorized(dive[1]!, url.searchParams.get('t'));
+    if (!d || !d.request.options.some((o) => o.id === dive[2])) return notFound(res);
+    const html = await uiFile('dive.html');
+    return send(res, 200, 'text/html; charset=utf-8', html, { 'Content-Security-Policy': PAGE_CSP });
+  }
+
   const asset = ASSET_ROUTE.exec(url.pathname);
   if (asset) {
     if (!isGet) return methodNotAllowed('GET');
@@ -134,7 +150,33 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (!isGet) return methodNotAllowed('GET');
     const d = getAuthorized(api[1]!, tokenHeader(req));
     if (!d) return notFound(res);
+    // Pages poll every 2 s: if they already have this version, skip the (possibly large) snapshot.
+    if (url.searchParams.get('v') === String(d.version)) return sendJson(res, 200, { unchanged: true, version: d.version });
     return sendJson(res, 200, snapshot(d));
+  }
+
+  // Deep dive "How the code would look": the project tree (names only) ...
+  const tree = TREE_ROUTE.exec(url.pathname);
+  if (tree) {
+    if (!isGet) return methodNotAllowed('GET');
+    const d = getAuthorized(tree[1]!, tokenHeader(req));
+    if (!d) return notFound(res);
+    return sendJson(res, 200, await listProjectFiles());
+  }
+
+  // ... and the current content of a file, ONLY if a ready deep dive of this decision lists it.
+  const file = FILE_ROUTE.exec(url.pathname);
+  if (file) {
+    if (!isGet) return methodNotAllowed('GET');
+    const d = getAuthorized(file[1]!, tokenHeader(req));
+    if (!d) return notFound(res);
+    const rel = url.searchParams.get('path') ?? '';
+    const listed = d.dives.some((x) =>
+      x.data?.fileChanges.some((c) => (c.status === 'moved' || c.status === 'moved-edited' ? c.from : c.status === 'new' ? null : c.path) === rel)
+    );
+    if (!listed) return sendJson(res, 404, { error: 'not part of a deep dive' });
+    const r = await readProjectFile(rel);
+    return r.ok ? sendJson(res, 200, { path: rel, content: r.content }) : sendJson(res, r.status, { error: r.error });
   }
 
   const action = ACTION_ROUTE.exec(url.pathname);
@@ -148,7 +190,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   return notFound(res);
 }
 
-type Action = 'submit' | 'cancel' | 'stop' | 'messages' | 'withdraw';
+type Action = 'submit' | 'cancel' | 'stop' | 'messages' | 'withdraw' | 'dives';
 
 async function handleAction(req: IncomingMessage, res: ServerResponse, d: PendingDecision, kind: Action) {
   // Browsers always send Origin on cross-origin POSTs; reject anything that is not us.
@@ -175,6 +217,14 @@ async function handleAction(req: IncomingMessage, res: ServerResponse, d: Pendin
     const r = addDeveloperMessage(d, msg.data);
     if ('error' in r) return sendJson(res, r.status, { error: r.error });
     return sendJson(res, 200, { ok: true, threadId: r.threadId, messageId: r.messageId });
+  }
+
+  if (kind === 'dives') {
+    const r0 = DiveRequest.safeParse(body.value);
+    if (!r0.success) return sendJson(res, 400, { error: 'invalid deep-dive request' });
+    const r = addDiveRequest(d, r0.data.optionId);
+    if ('error' in r) return sendJson(res, r.status, { error: r.error });
+    return sendJson(res, 200, { ok: true, ...r });
   }
 
   if (kind === 'withdraw') {

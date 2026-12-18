@@ -1,5 +1,5 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { DecisionRequest, type ContinueDecision, type DeveloperMessage, type WithdrawMessage } from './schema.js';
+import { DecisionRequest, type ContinueDecision, type DeepDive, type DeveloperMessage, type WithdrawMessage } from './schema.js';
 
 // In-memory store of open decisions and their discussion threads.
 //
@@ -26,7 +26,11 @@ export interface Question {
   autoTopic: boolean; // the agent may rename it
   text: string;
 }
-export type QuestionResult = { status: 'question'; questions: Question[]; reminder: boolean };
+export interface DiveAsk {
+  optionId: string;
+  name: string;
+}
+export type QuestionResult = { status: 'question'; questions: Question[]; dives: DiveAsk[]; reminder: boolean };
 export type WaitResult = Outcome | QuestionResult;
 
 export interface Message {
@@ -43,6 +47,13 @@ export interface Thread {
   topicAuto: boolean; // generated from the question; the agent may rename it once
   createdAt: number;
   messages: Message[];
+}
+export interface Dive {
+  optionId: string;
+  requestedAt: number;
+  delivered: boolean; // has the agent received the request?
+  readyAt?: number;
+  data?: DeepDive;
 }
 export interface Revision {
   at: number;
@@ -64,6 +75,7 @@ export interface PendingDecision {
   outcome?: Outcome;
   threads: Thread[];
   revisions: Revision[];
+  dives: Dive[];
   rounds: number; // question deliveries to the agent
   questionsAsked: number;
   threadSeq: number;
@@ -86,6 +98,7 @@ export function createPending(request: DecisionRequest, ttlMs = IDLE_TTL_MS): Pe
     expiresAt: now + ttlMs,
     threads: [],
     revisions: [],
+    dives: [],
     rounds: 0,
     questionsAsked: 0,
     threadSeq: 0,
@@ -221,6 +234,30 @@ export function withdrawMessage(
   return { removed: !m.delivered, text: m.text, threadRemoved };
 }
 
+const diveAsk = (d: PendingDecision, x: Dive): DiveAsk => ({
+  optionId: x.optionId,
+  name: d.request.options.find((o) => o.id === x.optionId)?.name ?? x.optionId,
+});
+
+/** The developer asks for a deep dive of one option. Idempotent: asking twice is a no-op. */
+export function addDiveRequest(d: PendingDecision, optionId: string): { created: boolean } | { error: string; status: number } {
+  if (d.outcome) return { error: 'decision already closed', status: 409 };
+  if (!d.request.options.some((o) => o.id === optionId)) return { error: 'unknown option', status: 400 };
+  if (d.dives.some((x) => x.optionId === optionId)) return { created: false };
+  d.dives.push({ optionId, requestedAt: Date.now(), delivered: false });
+  touch(d);
+  if (d.waiter) {
+    const q = deliverQueued(d);
+    if (q) d.waiter(q);
+  }
+  return { created: true };
+}
+
+/** Deep dives the agent received but has not delivered yet. */
+export function pendingDives(d: PendingDecision): DiveAsk[] {
+  return d.dives.filter((x) => x.delivered && !x.data).map((x) => diveAsk(d, x));
+}
+
 /** Hand every not-yet-delivered developer message to the agent, grouped by thread. */
 function deliverQueued(d: PendingDecision): QuestionResult | null {
   const questions: Question[] = [];
@@ -230,10 +267,13 @@ function deliverQueued(d: PendingDecision): QuestionResult | null {
     fresh.forEach((m) => (m.delivered = true));
     questions.push({ threadId: t.id, topic: t.topic, autoTopic: t.topicAuto, text: fresh.map((m) => m.text).join('\n\n') });
   }
-  if (!questions.length) return null;
+  const freshDives = d.dives.filter((x) => !x.delivered && !x.data);
+  freshDives.forEach((x) => (x.delivered = true));
+  const dives = freshDives.map((x) => diveAsk(d, x));
+  if (!questions.length && !dives.length) return null;
   d.rounds++;
   touch(d);
-  return { status: 'question', questions, reminder: false };
+  return { status: 'question', questions, dives, reminder: false };
 }
 
 /** Questions the agent received but has not answered yet (cancelled ones excluded). */
@@ -289,7 +329,8 @@ export function waitForNext(d: PendingDecision, opts: { signal?: AbortSignal; ti
 export function applyAgentReply(
   d: PendingDecision,
   answers: ContinueDecision['answers'],
-  revise: ContinueDecision['revise']
+  revise: ContinueDecision['revise'],
+  deepDives: DeepDive[] = []
 ): { ok: true; warnings: string[] } | { ok: false; error: string } {
   const warnings: string[] = [];
   const accepted: { t: Thread; a: ContinueDecision['answers'][number] }[] = [];
@@ -335,8 +376,17 @@ export function applyAgentReply(
     added = revise.addOptions.map((o) => o.id);
   }
 
+  const optionIds = new Set((next ?? d.request).options.map((o) => o.id));
+  for (const dd of deepDives)
+    if (!optionIds.has(dd.optionId)) return { ok: false, error: `deepDives: "${dd.optionId}" is not an option id` };
+
   // commit
   const now = Date.now();
+  for (const dd of deepDives) {
+    const existing = d.dives.find((x) => x.optionId === dd.optionId);
+    if (existing) Object.assign(existing, { data: dd, readyAt: now, delivered: true });
+    else d.dives.push({ optionId: dd.optionId, requestedAt: now, delivered: true, readyAt: now, data: dd });
+  }
   for (const { t, a } of accepted) {
     t.messages.push({ id: `m${++d.messageSeq}`, from: 'agent', text: a.answer, at: now, delivered: true });
     if (a.topic && t.topicAuto) {
@@ -373,6 +423,12 @@ export function snapshot(d: PendingDecision) {
     request: d.request,
     revisions: d.revisions,
     threads: d.threads.map((t) => ({ id: t.id, topic: t.topic, topicAuto: t.topicAuto, state: threadState(t), messages: t.messages })),
+    dives: d.dives.map((x) => ({
+      optionId: x.optionId,
+      status: x.data ? 'ready' : x.delivered ? 'preparing' : 'queued',
+      readyAt: x.readyAt ?? null,
+      data: x.data ?? null,
+    })),
   };
 }
 

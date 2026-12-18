@@ -22,6 +22,7 @@ This opens the decision view for a payload, with a **simulated agent**:
 - Questions get a canned answer after about 2.5 seconds.
 - Auto-named topics get renamed.
 - Asking about an "alternative" adds an option, so you can see revisions.
+- **Dive into** gets a complete, made-up deep dive, so every section of the deep-dive page shows.
 - When you click, the outcome is printed in the terminal.
 
 In preview mode the `ui/` files are re-read on every request, so you can **edit the UI and just reload the
@@ -35,7 +36,7 @@ page**. Changes to `src/` need `npm run build` and a restart of the preview.
 |---|---|
 | `scripts/smoke-http.mjs` | Tokens, Host check, CSP, assets, path traversal, expiry, no HTML assignment in the page code |
 | `scripts/smoke-handoff.mjs` | Choose, cancel, timeout, abort, progress heartbeats, CSRF checks, first-outcome-wins |
-| `scripts/smoke-threads.mjs` | The discussion: queueing, reminders, revisions and their guardrails, limits, auto-named topics, cancelling messages, stop |
+| `scripts/smoke-threads.mjs` | The discussion: queueing, reminders, revisions and their guardrails, limits, auto-named topics, cancelling messages, stop, deep dives and their validation |
 
 They play both sides: the developer with raw HTTP requests, like the page, and the agent through the same
 functions the MCP tools use.

@@ -3,6 +3,7 @@ import {
   applyAgentReply,
   createPending,
   getById,
+  pendingDives,
   unansweredQuestions,
   waitForNext,
   type PendingDecision,
@@ -77,7 +78,10 @@ export async function continueDecision(
   const d = getById(input.decisionId);
   if (!d) return { ok: false, error: `Unknown or expired decisionId "${input.decisionId}". Start a new one with request_decision.` };
 
-  const applied = applyAgentReply(d, input.answers, input.revise);
+  // Lists default to empty: the MCP schema fills them in, direct callers (preview, tests) may not.
+  const answers = input.answers ?? [];
+  const deepDives = input.deepDives ?? [];
+  const applied = applyAgentReply(d, answers, input.revise, deepDives);
   if (!applied.ok) return { ok: false, error: `${applied.error}. Nothing was applied; fix it and call continue_decision again.` };
   const { warnings } = applied;
 
@@ -87,14 +91,18 @@ export async function continueDecision(
     return { ok: true, outcome: d.outcome, decision: d, warnings };
   }
 
-  // Every question the agent received must get an answer before it waits again.
+  // Every question and deep dive the agent received must be delivered before it waits again.
   const open = unansweredQuestions(d);
-  if (open.length && input.answers.length === 0)
+  const dives = pendingDives(d);
+  if ((open.length || dives.length) && answers.length === 0 && deepDives.length === 0) {
+    const missing = [...open.map((q) => `question ${q.threadId}`), ...dives.map((x) => `deep dive for "${x.optionId}"`)];
     return {
       ok: false,
-      error: `Open question(s) still need an answer: ${open.map((q) => q.threadId).join(', ')}. Call continue_decision with one answer per threadId.`,
+      error: `Still open: ${missing.join(', ')}. Call continue_decision with one answer per threadId and one deepDives entry per requested option.`,
     };
-  if (open.length) return { ok: true, outcome: { status: 'question', questions: open, reminder: true }, decision: d, warnings };
+  }
+  if (open.length || dives.length)
+    return { ok: true, outcome: { status: 'question', questions: open, dives, reminder: true }, decision: d, warnings };
 
   try {
     await safeProgress(opts)('Answer delivered to the decision view.');

@@ -31,23 +31,26 @@ export const TopologyEdge = z.object({
   label: z.string().max(40).optional().describe('e.g. "subscribes", "imports", "HTTP"'),
 });
 
+// Unique node ids, and every edge points at an existing node.
+function checkGraph(t: { nodes: { id: string }[]; edges: { from: string; to: string }[] }, ctx: z.RefinementCtx) {
+  const ids = new Set<string>();
+  t.nodes.forEach((n, i) => {
+    if (ids.has(n.id)) ctx.addIssue({ code: 'custom', message: `duplicate node id "${n.id}"`, path: ['nodes', i, 'id'] });
+    ids.add(n.id);
+  });
+  t.edges.forEach((e, i) => {
+    for (const end of ['from', 'to'] as const) {
+      if (!ids.has(e[end])) ctx.addIssue({ code: 'custom', message: `edge ${end} "${e[end]}" is not a node id`, path: ['edges', i, end] });
+    }
+  });
+}
+
 export const Topology = z
   .object({
     nodes: z.array(TopologyNode).min(1).max(30),
     edges: z.array(TopologyEdge).max(60).default([]),
   })
-  .superRefine((t, ctx) => {
-    const ids = new Set<string>();
-    t.nodes.forEach((n, i) => {
-      if (ids.has(n.id)) ctx.addIssue({ code: 'custom', message: `duplicate node id "${n.id}"`, path: ['nodes', i, 'id'] });
-      ids.add(n.id);
-    });
-    t.edges.forEach((e, i) => {
-      for (const end of ['from', 'to'] as const) {
-        if (!ids.has(e[end])) ctx.addIssue({ code: 'custom', message: `edge ${end} "${e[end]}" is not a node id`, path: ['edges', i, end] });
-      }
-    });
-  });
+  .superRefine(checkGraph);
 
 // ---------- Criteria & options ----------
 
@@ -81,7 +84,16 @@ export const Option = z.object({
 
 export const DecisionRequest = z
   .object({
-    title: z.string().min(1).max(120).describe('The question, e.g. "Global state: stay on zustand or move to jotai?"'),
+    title: z
+      .string()
+      .min(1)
+      .max(120)
+      .refine((t) => !t.trim().endsWith('?'), {
+        message: 'phrase the title as a sentence, not a question (no "?"), e.g. "Choose the global state approach: zustand or jotai"',
+      })
+      .describe(
+        'The decision, phrased as a SENTENCE, not a question, e.g. "Choose the global state approach: zustand or jotai" or "Decide where authentication lives"'
+      ),
     context: z
       .string()
       .min(1)
@@ -131,6 +143,227 @@ export const DecisionSubmission = z.object({
   optionId: Id,
   rationale: z.string().max(2000).default(''),
 });
+
+// ---------- Deep dive (one option, explored on demand) ----------
+// Everything is structured so the page can render it graphically: keep every string short.
+
+const Change = z.enum(['unchanged', 'added', 'modified', 'removed']).default('unchanged');
+
+export const FlowGraph = z
+  .object({
+    nodes: z.array(TopologyNode).min(1).max(24),
+    edges: z
+      .array(
+        z.object({
+          from: Id,
+          to: Id,
+          label: z.string().max(40).optional().describe('What flows, e.g. "JWT", "cart items", "subscribe"'),
+          change: Change.describe('added / removed compared with today'),
+        })
+      )
+      .max(40)
+      .default([]),
+  })
+  .superRefine(checkGraph);
+
+const WireScreen = z.object({
+  blocks: z
+    .array(
+      z.object({
+        kind: z.enum(['header', 'nav', 'text', 'input', 'button', 'list', 'card', 'image', 'tabs', 'form', 'toast', 'modal']),
+        label: z.string().min(1).max(40),
+        change: Change,
+      })
+    )
+    .min(1)
+    .max(10)
+    .describe('Top-to-bottom blocks of a low-fidelity wireframe'),
+});
+
+// A path inside the project: relative, forward slashes, no "..".
+const RelPath = z
+  .string()
+  .min(1)
+  .max(200)
+  .refine((p) => !/^([a-zA-Z]:|[\\/])/.test(p) && !p.includes('\\') && !p.split('/').includes('..') && !p.includes('\0'), {
+    message: 'a path relative to the project root with forward slashes, e.g. "app/stores/cart.ts"',
+  });
+
+const lineCount = (s: string) => (s === '' ? 0 : s.replace(/\n$/, '').split('\n').length);
+
+// One changed region of today's file: lines startLine..endLine (1-based, inclusive) become `content`.
+// To insert without replacing anything, use endLine = startLine - 1. Empty content deletes the lines.
+const Hunk = z
+  .object({
+    startLine: z.number().int().min(1).max(100_000),
+    endLine: z.number().int().min(0).max(100_000),
+    label: z.string().max(80).optional().describe('What this change does, e.g. "Totals become a derived atom"'),
+    content: z
+      .string()
+      .max(6000)
+      .refine((s) => lineCount(s) <= 60, { message: 'at most 60 lines per hunk: show only the part that changes' })
+      .describe('The new lines that replace startLine..endLine of the current file ("" deletes them)'),
+  })
+  .superRefine((h, ctx) => {
+    if (h.endLine < h.startLine - 1)
+      ctx.addIssue({ code: 'custom', path: ['endLine'], message: 'endLine must be >= startLine (or startLine - 1 to insert without replacing)' });
+  });
+
+const FileChange = z
+  .object({
+    path: RelPath.describe('Where the file lives WITH this option'),
+    status: z.enum(['new', 'edited', 'moved', 'moved-edited', 'removed']),
+    from: RelPath.optional().describe('For moved / moved-edited only: the current path'),
+    hunks: z
+      .array(Hunk)
+      .min(1)
+      .max(3)
+      .optional()
+      .describe(
+        'For edited and moved-edited: only the MAIN changed regions (up to 3), as line ranges of the CURRENT file (of "from" when moved). Use the real line numbers you read. The rest of the file is taken from disk'
+      ),
+    content: z
+      .string()
+      .max(8000)
+      .refine((s) => lineCount(s) <= 80, { message: 'at most 80 lines: show the main part of the new file' })
+      .optional()
+      .describe('For new files only: the main part of the file (up to 80 lines)'),
+    note: z.string().max(140).optional(),
+  })
+  .superRefine((c, ctx) => {
+    const moved = c.status === 'moved' || c.status === 'moved-edited';
+    if (moved && !c.from) ctx.addIssue({ code: 'custom', path: ['from'], message: `${c.status} needs "from" (the current path)` });
+    if (!moved && c.from) ctx.addIssue({ code: 'custom', path: ['from'], message: '"from" is only for moved files' });
+    const needsHunks = c.status === 'edited' || c.status === 'moved-edited';
+    if (needsHunks && !c.hunks) ctx.addIssue({ code: 'custom', path: ['hunks'], message: `${c.status} needs "hunks" (the changed line ranges)` });
+    if (!needsHunks && c.hunks) ctx.addIssue({ code: 'custom', path: ['hunks'], message: `${c.status} files take no "hunks"` });
+    if (c.status === 'new' && !c.content) ctx.addIssue({ code: 'custom', path: ['content'], message: 'new needs "content" (the main part of the file)' });
+    if (c.status !== 'new' && c.content) ctx.addIssue({ code: 'custom', path: ['content'], message: `${c.status} files take no "content" (use hunks for edits)` });
+    // hunks in file order, not overlapping
+    c.hunks?.forEach((h, i) => {
+      const prev = c.hunks![i - 1];
+      if (prev && !(h.startLine > prev.endLine && h.startLine > prev.startLine))
+        ctx.addIssue({ code: 'custom', path: ['hunks', i, 'startLine'], message: 'hunks must be in file order and must not overlap' });
+    });
+  });
+
+export const DeepDive = z
+  .object({
+  optionId: Id.describe('The option this deep dive is for (must match options[].id)'),
+  benefits: z
+    .array(z.string().min(1).max(60))
+    .min(1)
+    .max(6)
+    .describe('Main benefits of going with this option, as short chips of 2-6 words'),
+  impact: z
+    .array(
+      z.object({
+        dimension: z.string().min(1).max(32).describe('e.g. "Scalability", "Security", "Performance", "Debugging", "UX/UI"'),
+        score: z.number().int().min(-2).max(2).describe('-2 much worse, 0 no change, +2 much better, compared with today'),
+        note: z.string().min(1).max(110).describe('One short line: why'),
+      })
+    )
+    .min(3)
+    .max(10)
+    .describe('Impact on scalability, security, performance, debugging, UX/UI, plus any criteria critical for THIS project'),
+  dataFlow: z
+    .object({ caption: z.string().max(120).optional(), graph: FlowGraph })
+    .optional()
+    .describe('How data moves with this option, only if it changes. Mark added/removed/modified nodes and edges'),
+  mentalModel: z
+    .object({ caption: z.string().max(160).optional(), graph: FlowGraph })
+    .optional()
+    .describe('The concepts a developer has to keep in mind with this option, only if they change'),
+  uiChanges: z
+    .boolean()
+    .describe(
+      'true ONLY if users would see or do something different (screens, components, flows). false for internal changes: state management, backend, infrastructure, refactors'
+    ),
+  wireframes: z
+    .array(
+      z.object({
+        screen: z.string().min(1).max(40),
+        note: z.string().max(120).optional(),
+        before: WireScreen.optional(),
+        after: WireScreen,
+      })
+    )
+    .max(3)
+    .default([])
+    .describe('Only when uiChanges is true: 1 to 3 EXAMPLE screens whose look or flow changes. Examples only: do not try to cover every change'),
+  fileChanges: z
+    .array(FileChange)
+    .max(4)
+    .default([])
+    .superRefine((list, ctx) => {
+      const seen = new Set<string>();
+      list.forEach((c, i) => {
+        if (seen.has(c.path)) ctx.addIssue({ code: 'custom', path: [i, 'path'], message: `"${c.path}" is listed twice` });
+        seen.add(c.path);
+      });
+    })
+    .describe(
+      'The MAIN files this option adds, edits, moves or removes (up to 4), paths relative to the project root. Shown as a before/after project tree; edits are shown next to the current code read from disk'
+    ),
+  journeys: z
+    .array(
+      z.object({
+        feature: z.string().min(1).max(40).describe('A main user-facing feature, e.g. "Login flow", "Cart flow", "Item posting flow"'),
+        summary: z.string().max(140).optional(),
+        steps: z
+          .array(
+            z.object({
+              label: z.string().min(1).max(48),
+              actor: z.enum(['user', 'system']).default('user'),
+              change: Change,
+              note: z.string().max(100).optional(),
+            })
+          )
+          .min(2)
+          .max(12),
+      })
+    )
+    .max(6)
+    .default([])
+    .describe('Customer journeys of the main features whose user flow or perception changes, as ordered steps'),
+  roadmap: z
+    .array(z.object({ phase: z.string().min(1).max(40), weeks: z.number().min(0.5).max(52) }))
+    .max(8)
+    .default([])
+    .describe('Implementation phases in order, with rough effort in weeks'),
+  risks: z
+    .array(
+      z.object({
+        risk: z.string().min(1).max(80),
+        likelihood: Level,
+        impact: Level,
+        mitigation: z.string().max(100).optional(),
+      })
+    )
+    .max(8)
+    .default([]),
+  codeImpact: z
+    .array(
+      z.object({
+        area: z.string().min(1).max(48).describe('A module, folder or layer, e.g. "app/stores", "auth middleware"'),
+        size: z.enum(['small', 'medium', 'large']),
+        files: z.number().int().min(0).max(999).optional(),
+      })
+    )
+    .max(10)
+    .default([])
+    .describe('Which parts of the codebase change, and how much'),
+  })
+  .superRefine((d, ctx) => {
+    // "How the app would look" only exists when the UI is actually involved.
+    if (!d.uiChanges && d.wireframes.length)
+      ctx.addIssue({ code: 'custom', path: ['wireframes'], message: 'uiChanges is false: leave wireframes empty (users see no difference)' });
+    if (d.uiChanges && !d.wireframes.length)
+      ctx.addIssue({ code: 'custom', path: ['wireframes'], message: 'uiChanges is true: add 1 to 3 example wireframes' });
+  });
+
+// The browser asks for a deep dive of one option.
+export const DiveRequest = z.object({ optionId: Id });
 
 // ---------- Discussion ----------
 
@@ -197,12 +430,18 @@ export const ContinueDecision = z.object({
     })
     .optional()
     .describe('Optional changes to the options. Options cannot be removed. Changes are highlighted to the developer'),
+  deepDives: z
+    .array(DeepDive)
+    .max(6)
+    .default([])
+    .describe('Deep dives the developer requested, one per optionId. Keep text minimal: the page renders everything graphically'),
 });
 
 export type DecisionRequest = z.infer<typeof DecisionRequest>;
 export type DecisionSubmission = z.infer<typeof DecisionSubmission>;
 export type DeveloperMessage = z.infer<typeof DeveloperMessage>;
 export type WithdrawMessage = z.infer<typeof WithdrawMessage>;
+export type DeepDive = z.infer<typeof DeepDive>;
 export type ContinueDecision = z.infer<typeof ContinueDecision>;
 export type Option = z.infer<typeof Option>;
 export type Topology = z.infer<typeof Topology>;

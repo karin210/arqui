@@ -22,6 +22,7 @@ developer ──asks──▶ agent ──request_decision──▶ arqui ──
 | **Structured decisions** | The agent sends options, pros/cons, effort/risk/reversibility, weighted criteria and topology, all validated before anything opens. |
 | **Interactive view** | Option cards, a comparison matrix, and architecture diagrams that highlight what each option adds, changes or removes. |
 | **Discussion panel** | Ask the agent questions while you read. It can read your code before answering, and can revise or add options. |
+| **Deep dive** | Open any option in its own tab: benefits, impact chart, example wireframes, data flow, customer journeys, roadmap, risks and code impact. |
 | **The developer decides** | The agent's recommendation is shown but never preselected. Only a click in the browser produces a decision. |
 | **Stop task** | One button tells the agent to stop working on the task entirely. |
 | **Local and private** | Everything runs on `127.0.0.1`, behind a per-decision secret token and a strict security policy. |
@@ -34,6 +35,7 @@ developer ──asks──▶ agent ──request_decision──▶ arqui ──
 | [MCP tools](tools.md) | `request_decision` and `continue_decision`: inputs, results, outcomes |
 | [The decision view](decision-view.md) | Everything on the page and how to use it |
 | [Discussion](discussion.md) | How questions, answers, revisions and cancelling work |
+| [Deep dive](deep-dive.md) | The per-option deep-dive pages and what they show |
 | [Security](security.md) | The security model and why each measure exists |
 | [Configuration](configuration.md) | Installing, registering with Claude Code, environment variables, limits |
 | [Development](development.md) | Scripts, tests, the preview mode, debugging and troubleshooting |
@@ -57,7 +59,7 @@ See [Development](development.md#preview-mode).
 
 | Area | State |
 |---|---|
-| Decision schema, local server, browser handoff, view, discussion | Done |
+| Decision schema, local server, browser handoff, view, discussion, deep dives | Done |
 | ADR generation and structured tool output | Planned: tool results are plain text for now |
 | Tool descriptions tuned so agents call arqui on their own | Planned: for now, name the tool in your prompt |
 | Packaging for `npx` | Planned |

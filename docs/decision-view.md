@@ -13,11 +13,11 @@ The page arqui opens in the browser. It follows your system's light or dark them
 
 ## Header
 
-The question and its context. The context is rendered as Markdown: headings, lists, bold, italics, code,
+The decision title (always a sentence, never a question) and its context. The context is rendered as Markdown: headings, lists, bold, italics, code,
 quotes and code blocks. Long context collapses behind **Show full context** so the options stay on the first
 screen.
 
-The agent's **recommendation** appears as a callout. It's never preselected.
+The agent's **recommendation** appears as a callout with a highlighted header naming the option. It's never preselected.
 
 ## Option cards
 
@@ -26,9 +26,10 @@ Each card shows:
 - the name, a summary, and tags (*Recommended*, *New* or *Updated* when the agent changed it during the discussion);
 - badges for **effort**, **risk** and **reversibility**, coloured by level;
 - **weighted fit**, the option's scores weighted by criterion importance, as a percentage;
-- pros (+) and cons (−).
+- pros (+) and cons (−);
+- a **Dive into →** link that opens the option in its own tab, with the deep dive's status next to it (*Preparing deep dive…*, *Deep dive ready*). See [Deep dive](deep-dive.md).
 
-Select a card by clicking it or pressing <kbd>1</kbd>–<kbd>6</kbd>. Arrow keys move between cards. Selecting
+Select a card by clicking it or pressing <kbd>1</kbd>–<kbd>6</kbd>. The cards are standard radio buttons, so <kbd>Tab</kbd> reaches the group and arrow keys move the selection. Selecting
 a card also highlights its column in the matrix and switches the diagram to that option.
 
 ## Comparison

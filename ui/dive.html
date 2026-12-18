@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>arqui · deep dive</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233b5bdb'/%3E%3Cpath d='M9 23 16 8l7 15M12 17h8' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script type="module" src="/assets/dive.js"></script>
+</head>
+<body class="dive-page">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <p class="brand"><span class="brand-mark" aria-hidden="true">a</span>arqui <span class="crumb">Deep dive</span></p>
+      <div class="topbar-right">
+        <p id="timer" class="timer" role="status"></p>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap" id="main">
+    <section id="banner" class="banner" role="status" aria-live="polite" hidden></section>
+
+    <header class="intro dive-intro">
+      <p class="eyebrow" id="eyebrow">Deep dive</p>
+      <h1 id="title">Loading deep dive…</h1>
+      <p id="decision-title" class="dive-decision"></p>
+      <p id="summary" class="lede"></p>
+      <dl id="badges" class="badges"></dl>
+      <section id="benefits-block" class="benefits-block" aria-labelledby="benefits-h" hidden>
+        <h2 id="benefits-h" class="mini-h">Main benefits</h2>
+        <ul id="benefits" class="benefits"></ul>
+      </section>
+    </header>
+
+    <section id="preparing" class="preparing" role="status" aria-live="polite" hidden></section>
+
+    <nav id="toc" class="toc" aria-label="Sections" hidden></nav>
+    <div id="content" class="dive-content"></div>
+  </main>
+
+  <footer id="dive-bar" class="bar" hidden>
+    <div class="bar-inner dive-bar-inner">
+      <p class="bar-choice">
+        <span class="bar-label" id="dive-option-label">Deep dive of</span>
+        <output id="dive-option" aria-labelledby="dive-option-label"></output>
+      </p>
+      <p id="dive-hint" class="hint" aria-live="polite">You confirm the decision on the decision page.</p>
+      <div class="bar-actions">
+        <button id="select-btn" class="btn btn-primary" type="button">Select this option</button>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -37,6 +37,11 @@ const js = await get('/assets/app.js');
 check('app.js served as javascript', js.status === 200 && js.headers['content-type'].startsWith('text/javascript'));
 check('styles.css served as css', (await get('/assets/styles.css')).headers['content-type']?.startsWith('text/css') === true);
 check('app.js never uses innerHTML', !/\.(innerHTML|outerHTML)\s*[+]?=|insertAdjacentHTML\s*\(|document\.write\s*\(|setAttribute\(\s*['"]style/.test(js.body));
+for (const name of ['shared.js', 'dive.js']) {
+  const a = await get(`/assets/${name}`);
+  check(`${name} served as javascript, no HTML assignment`, a.status === 200 && a.headers['content-type'].startsWith('text/javascript') && !/\.(innerHTML|outerHTML)\s*[+]?=|insertAdjacentHTML\s*\(|document\.write\s*\(|setAttribute\(\s*['"]style/.test(a.body));
+}
+check('dive.html is not served as an asset', (await get('/assets/dive.html')).status === 404);
 check('unknown asset -> 404', (await get('/assets/evil.js')).status === 404);
 check('asset traversal -> 404', (await get('/assets/../src/index.ts')).status === 404);
 check('index.html not served as asset', (await get('/assets/index.html')).status === 404);

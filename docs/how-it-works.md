@@ -78,8 +78,12 @@ While a decision is open, the agent is in one of two states:
 | `src/handoff.ts` | Opens the decision, opens the browser, heartbeats, `continueDecision` rules |
 | `src/http.ts` | The local HTTP server: routes, security checks, serving the page |
 | `src/open.ts` | Opens the default browser without a shell |
-| `ui/index.html` | Page skeleton |
-| `ui/app.js` | Everything on the page: rendering, diagrams, discussion panel, polling |
+| `src/files.ts` | Read-only project access for deep dives: the file tree, and the current content of listed files, with the safety checks |
+| `ui/index.html` | Decision page skeleton |
+| `ui/dive.html` | Deep-dive page skeleton |
+| `ui/shared.js` | Shared by both pages: DOM helpers, API client, Markdown, the graph renderer and layout |
+| `ui/app.js` | The decision page: cards, matrix, discussion panel, decision bar |
+| `ui/dive.js` | The deep-dive page: impact chart, wireframes, journeys, roadmap, risks, code impact |
 | `ui/styles.css` | Styles, light and dark |
 | `examples/*.json` | Example decision payloads |
 | `scripts/` | Preview mode, test suites, a manual tool caller |
@@ -88,8 +92,10 @@ While a decision is open, the agent is in one of two states:
 
 - **The tool call blocks while the developer reads.** The agent gets the answer as the tool result, so it can
   keep going in the same turn with no polling and no second message.
-- **The page polls every 2 seconds** instead of using WebSockets. It's a local connection, the data is tiny,
-  and polling needs no extra protocol.
+- **The page polls every 2 seconds** instead of using WebSockets. It sends the version it already has
+  (`?v=`), so an unchanged decision costs a tiny `{ unchanged: true }` answer.
+- **Deep dives are separate routes**, one browser tab per option, so options can be compared side by side.
+  Tabs talk to each other with `BroadcastChannel` ("Select this option").
 - **The UI is loaded once, at startup.** A running server always serves the page that matches its own code.
   After a rebuild, reconnect the MCP server (`/mcp` in Claude Code) to get the new page.
 - **The diagram's edge changes are computed by the page.** Nodes carry a `change` flag, but edges don't: the

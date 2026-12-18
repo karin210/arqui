@@ -12,9 +12,9 @@
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <span class="brand"><span class="brand-mark" aria-hidden="true">a</span>arqui</span>
+      <p class="brand"><span class="brand-mark" aria-hidden="true">a</span>arqui</p>
       <div class="topbar-right">
-        <span id="timer" class="timer" role="timer" aria-live="off"></span>
+        <p id="timer" class="timer" role="timer" aria-live="off"></p>
         <button id="stop-btn" class="btn-stop" type="button" hidden title="Tell the agent to stop working on this task">
           <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
           <span id="stop-label">Stop task</span>
@@ -24,47 +24,49 @@
   </header>
 
   <main class="wrap" id="main">
-    <div id="banner" class="banner" role="status" hidden></div>
+    <section id="banner" class="banner" role="status" aria-live="polite" hidden></section>
 
-    <section class="intro">
+    <header class="intro">
       <p class="eyebrow">Decision needed</p>
       <h1 id="title">Loading decision…</h1>
       <div id="context" class="prose"></div>
       <button id="ctx-toggle" class="more" type="button" aria-controls="context" hidden></button>
-    </section>
+    </header>
 
-    <aside id="rec" class="rec" hidden></aside>
+    <aside id="rec" class="rec" aria-labelledby="rec-h" hidden></aside>
 
     <section class="block" aria-labelledby="options-h">
-      <div class="block-head">
+      <header class="block-head">
         <h2 id="options-h">Options</h2>
-        <span class="hint">Click a card or press <kbd>1</kbd>–<kbd id="maxkey">3</kbd></span>
-      </div>
-      <div id="options" class="options" role="radiogroup" aria-labelledby="options-h"></div>
+        <p class="hint">Click a card or press <kbd>1</kbd>–<kbd id="maxkey">3</kbd></p>
+      </header>
+      <fieldset class="options-set">
+        <legend class="visually-hidden">Choose an option</legend>
+        <div id="options" class="options"></div>
+      </fieldset>
     </section>
 
     <section id="matrix-block" class="block" aria-labelledby="matrix-h" hidden>
-      <div class="block-head">
+      <header class="block-head">
         <h2 id="matrix-h">Comparison</h2>
-        <span class="hint">Scores 1–5 · weighted by importance</span>
-      </div>
+        <p class="hint">Scores 1–5 · weighted by importance</p>
+      </header>
       <div class="table-wrap"><table id="matrix" class="matrix"></table></div>
     </section>
 
     <section id="topo-block" class="block" aria-labelledby="topo-h" hidden>
-      <div class="block-head">
+      <header class="block-head">
         <h2 id="topo-h">Architecture</h2>
-        <span id="topo-diff" class="hint"></span>
-      </div>
-      <div id="topo-tabs" class="tabs" role="tablist" aria-labelledby="topo-h"></div>
-      <div id="topo" class="topo" role="tabpanel"></div>
+      </header>
+      <nav id="topo-tabs" class="tabs" role="tablist" aria-label="Architecture views"></nav>
+      <figure id="topo" class="topo" role="tabpanel"></figure>
       <ul class="legend" aria-label="Legend">
-        <li><span class="sw sw-added"></span>Added</li>
-        <li><span class="sw sw-modified"></span>Modified</li>
-        <li><span class="sw sw-removed"></span>Removed</li>
-        <li><span class="sw sw-unchanged"></span>Unchanged</li>
-        <li><span class="ln ln-added"></span>New connection</li>
-        <li><span class="ln ln-removed"></span>Dropped connection</li>
+        <li><span class="sw sw-added" aria-hidden="true"></span>Added</li>
+        <li><span class="sw sw-modified" aria-hidden="true"></span>Modified</li>
+        <li><span class="sw sw-removed" aria-hidden="true"></span>Removed</li>
+        <li><span class="sw sw-unchanged" aria-hidden="true"></span>Unchanged</li>
+        <li><span class="ln ln-added" aria-hidden="true"></span>New connection</li>
+        <li><span class="ln ln-removed" aria-hidden="true"></span>Dropped connection</li>
         <li class="legend-toggle"><label><input type="checkbox" id="show-dropped" checked> Show dropped connections</label></li>
       </ul>
     </section>
@@ -86,27 +88,27 @@
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
       </button>
     </header>
-    <div id="panel-tabs" class="panel-tabs" role="tablist" aria-label="Topics"></div>
-    <div id="panel-body" class="panel-body" role="tabpanel" aria-live="polite"></div>
-    <form id="composer" class="composer">
+    <nav id="panel-tabs" class="panel-tabs" role="tablist" aria-label="Topics"></nav>
+    <section id="panel-body" class="panel-body" role="tabpanel" aria-live="polite"></section>
+    <form id="composer" class="composer" aria-label="Ask the agent">
       <label class="visually-hidden" for="topic">Topic</label>
       <input id="topic" class="topic-input" maxlength="80" autocomplete="off" placeholder="Topic (optional: named for you if empty)">
       <label class="visually-hidden" for="msg">Message</label>
       <textarea id="msg" rows="3" maxlength="2000" placeholder="Your question…"></textarea>
-      <div class="composer-foot">
-        <span id="quota" class="hint"></span>
+      <footer class="composer-foot">
+        <p id="quota" class="hint" aria-live="polite"></p>
         <button id="send" class="btn btn-primary" type="submit">Send</button>
-      </div>
+      </footer>
       <p id="composer-error" class="bar-error" role="alert" hidden></p>
     </form>
   </aside>
 
-  <form id="bar" class="bar" hidden>
+  <form id="bar" class="bar" aria-label="Your decision" hidden>
     <div class="bar-inner">
-      <div class="bar-choice">
-        <span class="bar-label">Your choice</span>
-        <strong id="choice" class="choice-none">Select an option above</strong>
-      </div>
+      <p class="bar-choice">
+        <span class="bar-label" id="choice-label">Your choice</span>
+        <output id="choice" class="choice-none" aria-labelledby="choice-label">Select an option above</output>
+      </p>
       <label class="bar-why">
         <span class="visually-hidden">Why this option?</span>
         <textarea id="why" rows="2" maxlength="2000" placeholder="Why this option? Optional, recorded in the ADR."></textarea>

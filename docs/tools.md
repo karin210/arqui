@@ -11,7 +11,7 @@ Opens a decision in the developer's browser.
 
 | Field | Required | Limits | Notes |
 |---|---|---|---|
-| `title` | yes | 1–120 chars | The question, e.g. "Global state: stay on zustand or move to jotai?" |
+| `title` | yes | 1–120 chars | The decision as a **sentence, not a question** (a trailing `?` is rejected), e.g. "Choose the global state approach: zustand or jotai" |
 | `context` | yes | 1–4000 chars | Markdown: the problem, constraints and facts from the codebase |
 | `options` | yes | 2–6 | See below. Include the status quo when it's a real option |
 | `criteria` | no | ≤ 8 | Decision drivers to score the options against |
@@ -61,10 +61,37 @@ The agent calls it only after a result with status `question`.
 | `revise.updateOptions` | ≤ 6 | Full replacements for **existing** options (same id) |
 | `revise.addOptions` | ≤ 4 | **New** options (the total must stay ≤ 6) |
 | `revise.recommendation` | | Only if the recommendation changed |
+| `deepDives` | ≤ 6 | One entry per requested option: see [Deep dives](#deep-dives) |
 
 `topic` renames a topic marked *auto-named*. Topics the developer named themselves are never renamed.
 
 The rules (all-or-nothing, answer every open question, cannot remove options) are in [Discussion](discussion.md).
+
+## Deep dives
+
+When the developer clicks **Dive into**, the agent receives a deep-dive request and must send a `deepDives`
+entry for that option. Every string is short, because the page renders everything graphically.
+
+| Field | Limits | Notes |
+|---|---|---|
+| `optionId` | | Must match an option (including one added by a revision) |
+| `benefits` | 1–6, ≤ 60 chars | Shown as chips |
+| `impact` | 3–10 | `{ dimension (≤ 32), score −2..+2, note (≤ 110) }`: scalability, security, performance, debugging, UX/UI, plus anything critical for the project |
+| `dataFlow` | optional | `{ caption?, graph }`: only if the option changes how data moves |
+| `mentalModel` | optional | `{ caption?, graph }`: only if it changes the concepts developers work with |
+| `uiChanges` | **required** | `true` only if users would see or do something different. Internal changes (state, backend, infrastructure) are `false` |
+| `wireframes` | **1–3 if `uiChanges`, else none** | `{ screen, note?, before?, after }`: **examples only**, each screen 1–10 blocks. The schema rejects wireframes when `uiChanges` is false, and requires at least one when it's true |
+| `fileChanges` | **≤ 4** | `{ path, status, from?, hunks?, content?, note? }`: the **main** files the option touches. `status` is `new`, `edited`, `moved`, `moved-edited` or `removed`. Paths are relative to the project root with forward slashes, and `..` is rejected. `from` is required for moved files. **Edited and moved-edited** files take `hunks` (see below). **New** files take `content`: only the main part, ≤ 80 lines. Moved and removed files take neither. **Never send the current version:** arqui reads it from disk |
+| `hunks` | 1–3 per file | `{ startLine, endLine, label?, content }`: lines `startLine..endLine` (1-based, inclusive) of the **current** file (of `from` when moved) become `content` (≤ 60 lines; `""` deletes them). `endLine = startLine − 1` inserts without replacing. Hunks must be in file order and must not overlap. Use the real line numbers you read |
+| `journeys` | ≤ 6 | `{ feature, summary?, steps (2–12) }`; a step is `{ label, actor: user/system, change, note? }` |
+| `roadmap` | ≤ 8 | `{ phase, weeks (0.5–52) }` in order |
+| `risks` | ≤ 8 | `{ risk, likelihood, impact (low/medium/high), mitigation? }` |
+| `codeImpact` | ≤ 10 | `{ area, size: small/medium/large, files? }` |
+
+A **graph** is `{ nodes (1–24), edges (≤ 40) }`. Nodes are the same as topology nodes. Edges add
+`change` (`added` / `removed` / …) because there's no "today" graph to compare with. Wireframe blocks are
+`{ kind, label, change }`, with `kind` one of header, nav, text, input, button, list, card, image, tabs,
+form, toast, modal.
 
 ## Results
 
@@ -72,7 +99,7 @@ Both tools return text for the agent. Structured output and an ADR are planned.
 
 | Status | What the agent is told |
 |---|---|
-| `question` | The questions, each with its `threadId` and topic, inside `<developer-question>` tags, plus instructions to research and answer with `continue_decision` |
+| `question` | The questions (each with its `threadId` and topic, inside `<developer-question>` tags) and/or the requested deep dives, plus instructions for answering with `continue_decision` |
 | `decided` | The chosen option, the developer's rationale, and how many discussion topics were held |
 | `cancelled` | No decision was made: ask the developer in chat, do not assume an option |
 | `stopped` | Stop working on the task, do not make the changes, do not retry, end the turn |
