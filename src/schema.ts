@@ -61,7 +61,7 @@ const OptionFields = {
   summary: z.string().min(1).max(300).describe('What choosing it means in practice, 1-2 sentences'),
   pros: z.array(z.string().min(1).max(140)).min(1).max(6),
   cons: z.array(z.string().min(1).max(140)).min(1).max(6),
-  effort: Level,
+  effort: Level.describe('Relative size of the work, never a timeframe'),
   risk: Level,
   reversibility: z.enum(['easy', 'moderate', 'hard']),
   scores: z.array(Score).max(8).default([]),

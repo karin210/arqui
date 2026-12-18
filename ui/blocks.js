@@ -547,22 +547,22 @@ export function legend() {
   );
 }
 
-// Phases on one timeline, proportional to their effort.
+// Phases in order, all the same size: an order of work, never a schedule (no durations, no dates).
 function timelineBlock(phases) {
-  const total = phases.reduce((n, p) => n + p.weeks, 0);
-  const wk = (n) => `${Number.isInteger(n) ? n : n.toFixed(1)} wk`;
   return h(
     'figure',
     { class: 'roadmap' },
-    h('figcaption', { class: 'topo-diff' }, `About ${wk(total)} in total`),
     h(
       'ol',
-      { class: 'timeline' },
-      phases.map((p, i) => {
-        const seg = h('li', { class: `tseg t${i % 4}`, title: `${p.phase}: ${wk(p.weeks)}` }, h('span', { class: 'tname' }, p.phase), h('span', { class: 'tweeks' }, wk(p.weeks)));
-        seg.style.flexGrow = String(p.weeks);
-        return seg;
-      })
+      { class: 'timeline', 'aria-label': 'Phases in order' },
+      phases.map((p, i) =>
+        h(
+          'li',
+          { class: `tseg t${i % 4}`, title: p.note ? `${p.phase}: ${p.note}` : p.phase },
+          h('span', { class: 'tname' }, `${i + 1}. ${p.phase}`),
+          p.note ? h('span', { class: 'tweeks' }, p.note) : null
+        )
+      )
     )
   );
 }

@@ -114,10 +114,10 @@ function simulatedDeepDive(decision, optionId) {
     mitigation: 'Simulated mitigation',
   }));
   const plan = [
-    { phase: 'Spike', weeks: 0.5 },
-    { phase: 'Core change', weeks: 1.5 * heavy },
-    { phase: 'Migrate callers', weeks: heavy },
-    { phase: 'Hardening', weeks: 1 },
+    { phase: 'Spike', note: 'Simulated: prove the core idea' },
+    { phase: 'Core change', note: heavy > 1 ? 'The bulk of the work' : undefined },
+    { phase: 'Migrate callers' },
+    { phase: 'Hardening', note: 'Tests and docs' },
   ];
   const blocks =
     name === 'b'

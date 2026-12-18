@@ -198,8 +198,8 @@ export const BLOCKS = {
     spec: 'anything tabular: endpoints, compatibility, ownership, config, feature support. First column labels the row. {"columns":["Service","Owner","Deploys"],"rows":[["api","backend","on merge"]]}',
   },
   timeline: {
-    schema: z.array(z.object({ phase: short(40), weeks: z.number().min(0.5).max(52) })).min(1).max(8),
-    spec: 'implementation phases in order with rough effort. [{"phase":"Spike","weeks":1}]',
+    schema: z.array(z.object({ phase: short(40), note: z.string().max(80).optional() })).min(1).max(8),
+    spec: 'implementation phases in order, with no durations or dates. [{"phase":"Spike","note":"prove persist works"}]',
   },
   risks: {
     schema: z.array(z.object({ risk: short(80), likelihood: Level, impact: Level, mitigation: z.string().max(100).optional() })).min(1).max(8),
@@ -265,6 +265,10 @@ export type BlockKind = keyof typeof BLOCKS;
 export const BLOCK_KINDS = Object.keys(BLOCKS) as [BlockKind, ...BlockKind[]];
 
 export const MAX_DIVE_BLOCKS = 12;
+
+/** The developer wants no timeframes: the agent is told so wherever it writes content. */
+export const NO_TIME_ESTIMATES =
+  'Never estimate how long the work takes (no hours, days, weeks, sprints or dates); measured durations like build time or latency are fine.';
 
 const BlockInput = z.object({
   kind: z.enum(BLOCK_KINDS),
@@ -435,5 +439,6 @@ export function fullCatalogText(): string {
     'Block kinds and their data:',
     catalogText(),
     'change (optional) is added|modified|removed vs today. Keep strings short: the page draws everything.',
+    NO_TIME_ESTIMATES,
   ].join('\n');
 }

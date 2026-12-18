@@ -159,7 +159,7 @@ Blocks are named after the **shape** of their data, not a topic, so they cover a
 | `sequence` | Participants and messages over time | Request paths, auth, protocols, hand-offs |
 | `entities` | Entity cards with fields, and relations | DB schemas, events, payloads, API resources |
 | `table` | A table | Endpoints, compatibility, ownership, config |
-| `timeline` | Phases sized by effort | Implementation plan |
+| `timeline` | Phases in order, no durations | Order of the work |
 | `risks` | Likelihood × impact matrix and mitigations | Risks, including the health of anything pulled in |
 | `files` | Today's files from disk next to the agent's changes | The main files that change (≤ 4) |
 | `code` | An illustrative snippet, optionally before/after | API usage, config, queries |
@@ -191,6 +191,13 @@ Every token in the tool schemas is in the agent's context on every turn while ar
   of the kind that failed.
 - **Option diagrams are changes** to today's, and **revisions are patches**, so the agent writes less.
 - **The tool descriptions ask for narrow research**: grep and read only the code the decision touches.
+
+## No time estimates
+
+The agent is told, in the tool descriptions, the catalog and every question and deep-dive request, never
+to estimate how long the work takes: no hours, days, weeks, sprints or dates, in answers or on the pages.
+`effort` is a relative size (low / medium / high), and the `timeline` block is an order of phases with no
+durations. Measured durations, like build time or latency in `metrics`, are fine.
 
 The tools' schemas and descriptions together take about 4,100 tokens; before these changes, the schemas
 alone took about 6,400.

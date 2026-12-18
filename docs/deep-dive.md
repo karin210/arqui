@@ -40,7 +40,7 @@ with files, a timeline and a runbook.
 | **Sequence** | Participants as columns and messages top to bottom, with changes marked |
 | **Entities** | A card per entity with its fields, and the relations between them |
 | **Table** | A plain table |
-| **Timeline** | Implementation phases on one timeline, each sized by its effort |
+| **Timeline** | Implementation phases in order, with an optional note each. No durations or dates: arqui never shows time estimates |
 | **Risks** | A likelihood × impact matrix with numbered risks, and the list with mitigations |
 | **Files** | See below |
 | **Code** | An illustrative snippet, optionally *Today* and *With this option* side by side |

@@ -306,7 +306,7 @@ const check = (name, ok, extra = '') => {
   check('the error repeats the format of the kind that failed (and only that one)', badData.error.includes('Format of graph:') && !badData.error.includes('Format of impact:'));
   check('nothing was applied after the error', (await snap(info)).dives.every((x) => x.status !== 'ready'));
 
-  const c1 = await continueDecision({ decisionId: info.id, deepDives: [dd('jotai', { title: 'Plan', blocks: [{ kind: 'timeline', data: [{ phase: 'Spike', weeks: 1 }] }] })] });
+  const c1 = await continueDecision({ decisionId: info.id, deepDives: [dd('jotai', { title: 'Plan', blocks: [{ kind: 'timeline', data: [{ phase: 'Spike' }] }] })] });
   check('delivering the dive returns the queued question + dive', c1.ok && c1.outcome.questions.length === 1 && c1.outcome.dives[0]?.optionId === 'stay-zustand', c1.error);
   st = await snap(info);
   const ready = st.dives.find((x) => x.optionId === 'jotai');
@@ -334,7 +334,7 @@ const check = (name, ok, extra = '') => {
     graph: { nodes: [{ id: 'a', label: 'A' }], edges: [] }, tree: { items: [{ path: 'apps/web', change: 'added' }] },
     sequence: { participants: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }], messages: [{ from: 'a', to: 'b', label: 'call' }] },
     entities: { entities: [{ id: 'o', name: 'Order', fields: [{ name: 'id' }] }], relations: [] }, table: { columns: ['a', 'b'], rows: [['1', '2']] },
-    timeline: [{ phase: 'p', weeks: 1 }], risks: [{ risk: 'r', likelihood: 'low', impact: 'high' }], files: [{ path: 'a.ts', status: 'removed' }],
+    timeline: [{ phase: 'p', note: 'n' }], risks: [{ risk: 'r', likelihood: 'low', impact: 'high' }], files: [{ path: 'a.ts', status: 'removed' }],
     code: { after: 'x' }, wireframes: [{ screen: 's', after: { blocks: [{ kind: 'text', label: 'x' }] } }], steps: [{ title: 't', steps: [{ label: 'a' }, { label: 'b' }] }],
     areas: [{ area: 'src', size: 'small' }], text: { markdown: 'note' } };
   check('the test covers every block kind', Object.keys(kinds).sort().join() === Object.keys(BLOCKS).sort().join());
@@ -343,6 +343,7 @@ const check = (name, ok, extra = '') => {
   check('table: rows must match the columns', !BLOCKS.table.schema.safeParse({ columns: ['a', 'b'], rows: [['1']] }).success);
   check('sequence: messages must use participant ids', !BLOCKS.sequence.schema.safeParse({ participants: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }], messages: [{ from: 'a', to: 'c', label: 'x' }] }).success);
   check('entities: relations must use entity ids', !BLOCKS.entities.schema.safeParse({ entities: [{ id: 'o', name: 'O' }], relations: [{ from: 'o', to: 'x' }] }).success);
+  check('timeline: durations are dropped, never shown', BLOCKS.timeline.schema.parse([{ phase: 'p', weeks: 3 }])[0].weeks === undefined);
   check('code: more than 40 lines -> rejected', !BLOCKS.code.schema.safeParse({ after: Array(41).fill('x').join('\n') }).success);
 
   // files block rules
