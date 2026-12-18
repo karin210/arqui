@@ -258,14 +258,18 @@ export const DeepDive = z
   impact: z
     .array(
       z.object({
-        dimension: z.string().min(1).max(32).describe('e.g. "Scalability", "Security", "Performance", "Debugging", "UX/UI"'),
+        dimension: z.string().min(1).max(32).describe('e.g. "Scalability", "Security", "Performance", "Maintainability", "Debugging", "UX/UI"'),
         score: z.number().int().min(-2).max(2).describe('-2 much worse, 0 no change, +2 much better, compared with today'),
         note: z.string().min(1).max(110).describe('One short line: why'),
       })
     )
     .min(3)
     .max(10)
-    .describe('Impact on scalability, security, performance, debugging, UX/UI, plus any criteria critical for THIS project'),
+    .describe(
+      'Impact on scalability, security, performance, maintainability, debugging, UX/UI, plus any criteria critical for THIS project. ' +
+        'Each dimension rates the project after adopting the option, not a library it brings in. Maintainability = how easy the project\'s own code ' +
+        'would be to understand, change and keep working; package health (unmaintained, deprecated, unpublished) goes in risks'
+    ),
   dataFlow: z
     .object({ caption: z.string().max(120).optional(), graph: FlowGraph })
     .optional()
@@ -341,7 +345,8 @@ export const DeepDive = z
       })
     )
     .max(8)
-    .default([]),
+    .default([])
+    .describe('Risks of going with this option, including the health of any package it brings in (unmaintained, deprecated, unpublished)'),
   codeImpact: z
     .array(
       z.object({

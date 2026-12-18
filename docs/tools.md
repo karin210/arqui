@@ -76,7 +76,7 @@ entry for that option. Every string is short, because the page renders everythin
 |---|---|---|
 | `optionId` | | Must match an option (including one added by a revision) |
 | `benefits` | 1–6, ≤ 60 chars | Shown as chips |
-| `impact` | 3–10 | `{ dimension (≤ 32), score −2..+2, note (≤ 110) }`: scalability, security, performance, debugging, UX/UI, plus anything critical for the project |
+| `impact` | 3–10 | `{ dimension (≤ 32), score −2..+2, note (≤ 110) }`: scalability, security, performance, maintainability, debugging, UX/UI, plus anything critical for the project. Each rates the project after adopting the option, not a library it brings in: maintainability is how easy the project's own code is to change and keep working; package health goes in `risks` |
 | `dataFlow` | optional | `{ caption?, graph }`: only if the option changes how data moves |
 | `mentalModel` | optional | `{ caption?, graph }`: only if it changes the concepts developers work with |
 | `uiChanges` | **required** | `true` only if users would see or do something different. Internal changes (state, backend, infrastructure) are `false` |

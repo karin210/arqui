@@ -24,7 +24,7 @@ Sections appear only when the agent provided them, and a sticky index at the top
 | Section | Shown as |
 |---|---|
 | **Header** | The option, the decision, effort/risk/reversibility, weighted fit, whether the **UI** changes, and **main benefits** as chips |
-| **Impact** | Diverging bars from −2 (much worse) to +2 (much better) per dimension: scalability, security, performance, debugging, UX/UI, plus criteria that matter for the project, with one line each |
+| **Impact** | Diverging bars from −2 (much worse) to +2 (much better) per dimension: scalability, security, performance, maintainability, debugging, UX/UI, plus criteria that matter for the project, with one line each |
 | **How the app would look** | **Only when the option changes what users see or do.** 1–3 **example** screens as low-fidelity wireframes, *Today* → *With this option*, with added, modified and removed blocks marked. These are examples, not a forecast of every change |
 | **How the code would look** | The project tree **today** and **with this option**, side by side, with up to **4** of the main touched files colour-coded: moved, moved and edited, new, edited, removed, with counts. Click a highlighted file to see it next to today's code (read from disk, so it's real). **Main changes** (the default) shows each change with 3 lines of context, its label, its real line numbers, and the skipped lines in between. **Whole file** shows the complete file, rebuilt by applying the agent's changes to today's file. New files show their main part. Changed lines get a light tint that you can turn off. Projects over 300 files show only the files that change |
 | **Data flow** | A graph of how data moves, with new and removed nodes and connections highlighted |

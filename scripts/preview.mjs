@@ -86,6 +86,7 @@ function simulatedDeepDive(decision, optionId) {
       { dimension: 'Scalability', score: 1, note: 'Simulated: more room to grow' },
       { dimension: 'Security', score: o.risk === 'high' ? -1 : 1, note: 'Simulated: depends on the risk level' },
       { dimension: 'Performance', score: 2, note: 'Simulated: fewer round-trips' },
+      { dimension: 'Maintainability', score: -1, note: 'Simulated: more moving parts to keep in sync' },
       { dimension: 'Debugging', score: -1, note: 'Simulated: one more layer to trace' },
       { dimension: 'UX/UI', score: 0, note: 'Simulated: no visible change' },
       { dimension: 'Team effort', score: o.effort === 'high' ? -2 : o.effort === 'medium' ? -1 : 0, note: `Effort is ${o.effort}` },
