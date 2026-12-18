@@ -8,7 +8,7 @@ The page arqui opens in the browser. It follows your system's light or dark them
   - "Agent waiting for you": the agent is blocked on your decision.
   - "Agent is answering…": the agent is researching one of your questions.
   - A countdown, only if a timeout is configured.
-- **Open in**: the editor that project references open (Zed, VS Code, Cursor, JetBrains IDEs…). The choice applies to every open arqui tab.
+- **Open in**: the editor that project references open (Zed, VS Code, Cursor, JetBrains IDEs…). The choice applies to every open arqui tab. It only appears when the page has a reference that can be opened, and shows up as soon as one does (for example when a deep dive's files or an answer with a file path arrive).
 - **Stop task**: tells the agent to stop working on the whole task. It needs two clicks: the first turns it
   red ("Click again to stop"), and it resets by itself after 4 seconds.
 

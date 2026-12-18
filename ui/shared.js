@@ -604,9 +604,25 @@ export async function enhanceRefs(root) {
   }
 }
 
-/** The "Open in" picker in the top bar. */
+/**
+ * The "Open in" picker in the top bar. It only shows while the page has something it applies to: a
+ * project reference that opens in the editor. References appear at different times (after the file
+ * list loads, in deep-dive files, in discussion answers), so the page is watched rather than checked once.
+ */
 export function wireEditorPicker(select) {
   if (!select) return;
+  const pick = select.closest('.editor-pick') ?? select;
+  const sync = () => (pick.hidden = !document.querySelector('a.ref[data-path]'));
+  let queued = false;
+  new MutationObserver(() => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      sync();
+    });
+  }).observe(document.body, { childList: true, subtree: true });
+  sync();
   select.replaceChildren(...Object.entries(EDITORS).map(([id, e]) => h('option', { value: id }, e.name)));
   select.value = refs.editor;
   select.addEventListener('change', async () => {
