@@ -78,7 +78,8 @@ While a decision is open, the agent is in one of two states:
 | `src/handoff.ts` | Opens the decision, opens the browser, heartbeats, `continueDecision` rules |
 | `src/http.ts` | The local HTTP server: routes, security checks, serving the page |
 | `src/open.ts` | Opens the default browser without a shell |
-| `src/files.ts` | Read-only project access for deep dives: the file tree, and the current content of listed files, with the safety checks |
+| `src/editor.ts` | Which editor project references open (picker, `ARQUI_EDITOR`, detection) |
+| `src/files.ts` | Read-only project access: the file tree, the current content of files a deep dive lists, and symbol definitions for editor links, with the safety checks |
 | `ui/index.html` | Decision page skeleton |
 | `ui/dive.html` | Deep-dive page skeleton |
 | `ui/shared.js` | Shared by both pages: DOM helpers, API client, Markdown, the graph renderer and layout |

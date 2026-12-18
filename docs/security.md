@@ -39,6 +39,8 @@ from disk by arqui so that "today" is always real code.
 | Files that look like secrets are never read (`.env*`, `*.pem`, `*.key`, SSH keys, `.npmrc`, `credentials`…) | Secrets ending up on a page, even a local one |
 | Files over 300 KB and binary files are refused | Huge or unreadable payloads |
 | The tree lists names only, from `git ls-files` (or a bounded walk that skips `node_modules`, `dist`…) | Leaking ignored or vendored content |
+| Symbol lookup ("where is `ensureReady` defined?") searches source files inside the project and returns only a **path and line number**, never content. Names must be plain identifiers | Using the lookup to read files |
+| Editor links are built by arqui only for files that exist in the project tree, never from agent text | Links that point outside the project or run something unexpected |
 
 ## What the page does with agent text
 

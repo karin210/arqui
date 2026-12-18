@@ -264,6 +264,21 @@ h2 { font-size: 18px; letter-spacing: -0.01em; }
 .btn-stop.armed { color: #fff; background: var(--bad); border-color: var(--bad); }
 .btn-stop:disabled { opacity: 0.6; cursor: default; }
 
+/* ---------- project references -> editor links ---------- */
+.editor-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.editor-select { padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink); font: inherit; font-size: 12.5px; cursor: pointer; }
+a.ref { color: inherit; text-decoration: underline dotted color-mix(in srgb, var(--accent) 70%, transparent); text-underline-offset: 3px; }
+a.ref:hover { color: var(--accent); text-decoration-style: solid; }
+a.ref code { cursor: pointer; color: var(--accent); box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--accent) 55%, transparent); }
+a.ref:hover code { box-shadow: inset 0 -2px 0 var(--accent); }
+.ref-dir code { box-shadow: inset 0 -1px 0 var(--faint); }
+.ref-dir { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: copy; text-decoration: underline dotted var(--faint); text-underline-offset: 3px; }
+.ref-dir.copied::after { content: " copied"; color: var(--good); font-size: 11px; font-weight: 700; }
+.tree-open { margin-left: 6px; padding: 0 4px; border-radius: 4px; text-decoration: none !important; color: var(--accent) !important; opacity: 0; }
+.tfile:hover .tree-open, .tree-open:focus-visible { opacity: 1; }
+.code-pane figcaption a.ref { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--accent); text-decoration: none; }
+.viewer-head a.ref { text-decoration: none; }
+
 /* ---------- discussion: cancel + auto-named ---------- */
 .msg-actions { display: flex; justify-content: flex-end; margin-top: 3px; }
 .linkbtn { padding: 0 4px; border: 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }

@@ -432,6 +432,11 @@ export function snapshot(d: PendingDecision) {
   };
 }
 
+/** Make every page re-fetch (e.g. after the editor for links changed). */
+export function bumpAll(): void {
+  for (const d of pending.values()) d.version++;
+}
+
 export function removePending(id: string): void {
   pending.delete(id);
 }

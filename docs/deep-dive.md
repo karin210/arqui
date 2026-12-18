@@ -46,6 +46,12 @@ today's file read from disk. That means:
 If the agent's line numbers don't fit the current file, the page says so and shows its changes on their own
 instead of drawing them in the wrong place.
 
+### Opening files in your editor
+
+Hover a file in the tree for an **↗** link that opens it in your editor. On a code pane, **↗ Open** opens
+today's file at the change being shown. References elsewhere on the page work as on the
+[decision page](decision-view.md#project-references).
+
 ## Selecting from a deep dive
 
 Decisions are confirmed in one place, the decision page. **Select this option** on a deep dive selects it

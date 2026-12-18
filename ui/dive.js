@@ -3,7 +3,7 @@
 // prepared, then renders it graphically. Confirming stays on the decision page: "Select this
 // option" selects it there (BroadcastChannel between same-origin tabs).
 // SECURITY: all data was written by an LLM: text nodes only, never HTML, never style attributes.
-import { $, h, api, decisionId, LEVEL, badge, fit, diagram, showBanner } from './shared.js';
+import { $, h, api, decisionId, LEVEL, badge, fit, diagram, showBanner, setWorkspace, enhanceRefs, wireEditorPicker, loadRefs, refs, fileLink } from './shared.js';
 
 const optionId = decodeURIComponent(location.pathname.split('/')[4] ?? '');
 const POLL_MS = 2000;
@@ -22,6 +22,8 @@ async function boot() {
     return showBanner('err', 'Could not load this deep dive.', String(e.message ?? e));
   }
   $('select-btn').addEventListener('click', selectHere);
+  setWorkspace(data.workspace);
+  wireEditorPicker($('editor-select'));
   apply(data);
   if (state.closed) return;
   await requestDive();
@@ -57,6 +59,7 @@ async function poll() {
 function apply(data) {
   state.snap = data;
   state.version = data.version;
+  setWorkspace(data.workspace);
   const req = data.request;
   const idx = req.options.findIndex((o) => o.id === optionId);
   const opt = req.options[idx];
@@ -148,6 +151,7 @@ function renderDive(d) {
   $('toc').replaceChildren(h('ul', {}, rendered.map((x) => h('li', {}, h('a', { href: `#${x.id}` }, x.title)))));
   $('toc').hidden = rendered.length < 2;
   $('content').replaceChildren(...rendered.map((x) => x.el));
+  enhanceRefs($('main'));
 }
 
 function block(id, title, body) {
@@ -259,7 +263,7 @@ function filesSection(changes) {
     before: new Map(), // path -> { content } | { error }
   };
   drawFiles(box);
-  loadTree().then(() => drawFiles(box));
+  Promise.all([loadTree(), loadRefs()]).then(() => drawFiles(box));
   return box;
 }
 
@@ -369,7 +373,10 @@ function treeList(node, prefix, marks) {
       const full = prefix ? `${prefix}/${name}` : name;
       if (child instanceof Map) return h('li', { class: 'tdir' }, h('span', { class: 'tname' }, `${name}/`), treeList(child, full, marks));
       const m = marks.get(full);
-      if (!m) return h('li', { class: 'tfile' }, h('span', { class: 'tname' }, name));
+      const open = refs.files?.has(full) ? fileLink(full, null, '↗', full) : null;
+      open?.classList.add('tree-open');
+      open?.setAttribute('aria-label', `Open ${full} in your editor`);
+      if (!m) return h('li', { class: 'tfile' }, h('span', { class: 'tname' }, name), open);
       return h(
         'li',
         { class: `tfile ${STATUS[m.c.status].cls}` },
@@ -389,7 +396,8 @@ function treeList(node, prefix, marks) {
           },
           h('span', { class: 'tfname' }, name),
           h('span', { class: 'tmark' }, m.text)
-        )
+        ),
+        open
       );
     })
   );
@@ -424,7 +432,10 @@ async function drawViewer(el) {
     'header',
     { class: 'viewer-head' },
     h('span', { class: `st-chip ${STATUS[c.status].cls}` }, STATUS[c.status].label),
-    h('code', {}, beforePath && beforePath !== c.path ? `${beforePath} → ${c.path}` : c.path),
+    (() => {
+      const label = h('code', {}, beforePath && beforePath !== c.path ? `${beforePath} → ${c.path}` : c.path);
+      return beforePath && refs.files?.has(beforePath) ? fileLink(beforePath, c.hunks?.[0]?.startLine, label) : label;
+    })(),
     c.hunks ? h('span', { class: 'hint' }, `${c.hunks.length} change${c.hunks.length > 1 ? 's' : ''}`) : null,
     c.note ? h('span', { class: 'hint' }, c.note) : null,
     h(
@@ -574,6 +585,10 @@ function codePane(title, filePath, rows, side, error) {
   }
   if (!rows) return h('figure', { class: 'code-pane empty' }, head, h('p', { class: 'pane-empty' }, `Current version unavailable: ${error ?? 'unknown error'}.`));
   const tint = state.files.highlight;
+  if (side === 'old' && refs.files?.has(filePath)) {
+    const at = (rows.find((r) => r.changed) ?? rows[0])?.n;
+    head.append(fileLink(filePath, at, '↗ Open', filePath));
+  }
   return h(
     'figure',
     { class: 'code-pane' },

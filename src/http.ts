@@ -3,8 +3,10 @@ import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { DecisionSubmission, DeveloperMessage, DiveRequest, WithdrawMessage } from './schema.js';
-import { listProjectFiles, readProjectFile } from './files.js';
+import { PROJECT_ROOT, isSymbolName, listProjectFiles, readProjectFile, resolveSymbols } from './files.js';
+import { currentEditor, isEditorId, setEditor } from './editor.js';
 import {
+  bumpAll,
   addDeveloperMessage,
   addDiveRequest,
   getAuthorized,
@@ -82,7 +84,7 @@ const DIVE_ROUTE = new RegExp(`^/d/${ID}/options/([a-z0-9][a-z0-9-]{0,40})$`);
 const API_ROUTE = new RegExp(`^/api/decisions/${ID}$`);
 const TREE_ROUTE = new RegExp(`^/api/decisions/${ID}/tree$`);
 const FILE_ROUTE = new RegExp(`^/api/decisions/${ID}/file$`);
-const ACTION_ROUTE = new RegExp(`^/api/decisions/${ID}/(submit|cancel|stop|messages|withdraw|dives)$`);
+const ACTION_ROUTE = new RegExp(`^/api/decisions/${ID}/(submit|cancel|stop|messages|withdraw|dives|editor|resolve)$`);
 
 // The view lives in ui/ (package root, next to dist/). Only these exact names are served: no path
 // handling at all. The files are loaded ONCE, when this module loads, so a running server always
@@ -152,7 +154,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (!d) return notFound(res);
     // Pages poll every 2 s: if they already have this version, skip the (possibly large) snapshot.
     if (url.searchParams.get('v') === String(d.version)) return sendJson(res, 200, { unchanged: true, version: d.version });
-    return sendJson(res, 200, snapshot(d));
+    return sendJson(res, 200, { ...snapshot(d), workspace: workspace() });
   }
 
   // Deep dive "How the code would look": the project tree (names only) ...
@@ -190,7 +192,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   return notFound(res);
 }
 
-type Action = 'submit' | 'cancel' | 'stop' | 'messages' | 'withdraw' | 'dives';
+type Action = 'submit' | 'cancel' | 'stop' | 'messages' | 'withdraw' | 'dives' | 'editor' | 'resolve';
+
+// What the page needs to build "open in editor" links.
+const workspace = () => ({ root: PROJECT_ROOT.replace(/\\/g, '/'), editor: currentEditor().id });
 
 async function handleAction(req: IncomingMessage, res: ServerResponse, d: PendingDecision, kind: Action) {
   // Browsers always send Origin on cross-origin POSTs; reject anything that is not us.
@@ -202,6 +207,20 @@ async function handleAction(req: IncomingMessage, res: ServerResponse, d: Pendin
 
   const body = await readJson(req);
   if (!body.ok) return sendJson(res, body.status, { error: body.status === 413 ? 'body too large' : 'invalid JSON' });
+
+  // Editor links keep working after the decision closes (the page stays readable).
+  if (kind === 'editor') {
+    const editor = (body.value as { editor?: unknown } | null)?.editor;
+    if (!isEditorId(editor)) return sendJson(res, 400, { error: 'unknown editor' });
+    setEditor(editor);
+    bumpAll(); // every open tab re-fetches and updates its links
+    return sendJson(res, 200, { ok: true, editor });
+  }
+  if (kind === 'resolve') {
+    const names = (body.value as { symbols?: unknown } | null)?.symbols;
+    if (!Array.isArray(names) || names.length > 60) return sendJson(res, 400, { error: 'symbols must be an array of up to 60 names' });
+    return sendJson(res, 200, { symbols: await resolveSymbols(names.filter((n): n is string => typeof n === 'string' && isSymbolName(n))) });
+  }
 
   if (d.outcome) return sendJson(res, 409, { error: 'decision already closed', status: d.outcome.status });
 

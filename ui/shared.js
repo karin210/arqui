@@ -422,3 +422,200 @@ function wrap(text, max, maxLines) {
 function truncate(t, max) {
   return t.length > max ? `${t.slice(0, max - 1)}…` : t;
 }
+
+// ---------- "open in editor" links ----------
+// References to project files, folders and functions become links that open the developer's editor.
+// Only REAL references are linked: paths are matched against the project's file list and
+// functions are linked only when the server finds where they are defined.
+// Folders are copied instead of opened: editors open a folder as a new workspace window.
+
+const encPath = (p) => p.split('/').map(encodeURIComponent).join('/').replace(/^([A-Za-z])%3A/, '$1:');
+const fileUrl = (scheme) => (abs, line) => {
+  const p = encPath(abs);
+  return `${scheme}://file${p.startsWith('/') ? '' : '/'}${p}${line ? `:${line}` : ''}`;
+};
+const jetbrains = (scheme) => (abs, line) => `${scheme}://open?file=${encodeURIComponent(abs)}${line ? `&line=${line}` : ''}`;
+export const EDITORS = {
+  zed: { name: 'Zed', url: fileUrl('zed') },
+  vscode: { name: 'VS Code', url: fileUrl('vscode') },
+  cursor: { name: 'Cursor', url: fileUrl('cursor') },
+  windsurf: { name: 'Windsurf', url: fileUrl('windsurf') },
+  vscodium: { name: 'VSCodium', url: fileUrl('vscodium') },
+  idea: { name: 'IntelliJ IDEA', url: jetbrains('idea') },
+  webstorm: { name: 'WebStorm', url: jetbrains('webstorm') },
+  pycharm: { name: 'PyCharm', url: jetbrains('pycharm') },
+  phpstorm: { name: 'PhpStorm', url: jetbrains('phpstorm') },
+  goland: { name: 'GoLand', url: jetbrains('goland') },
+  rider: { name: 'Rider', url: jetbrains('rider') },
+};
+
+export const refs = { root: null, editor: 'vscode', files: null, dirs: null, symbols: new Map(), loading: null };
+
+/** From every snapshot: where the project is and which editor links target. */
+export function setWorkspace(ws) {
+  if (!ws) return;
+  refs.root = ws.root;
+  if (ws.editor && ws.editor !== refs.editor) {
+    refs.editor = ws.editor;
+    for (const s of document.querySelectorAll('.editor-select')) s.value = ws.editor;
+    for (const a of document.querySelectorAll('a.ref[data-path]')) decorate(a, a.dataset.path, a.dataset.line);
+  }
+}
+
+export function editorHref(rel, line) {
+  return refs.root ? EDITORS[refs.editor]?.url(`${refs.root}/${rel}`, line) ?? '#' : '#';
+}
+
+function decorate(a, rel, line, label) {
+  a.href = editorHref(rel, line);
+  a.title = `Open ${label ?? rel}${line ? ` (line ${line})` : ''} in ${EDITORS[refs.editor]?.name ?? 'your editor'}`;
+}
+
+/** A link to a project file in the editor; `content` defaults to the path. */
+export function fileLink(rel, line, content, label) {
+  const a = h('a', { class: 'ref', 'data-path': rel, 'data-line': line ?? null }, content ?? rel);
+  decorate(a, rel, line, label);
+  return a;
+}
+
+function folderButton(rel, content) {
+  const b = h('button', { type: 'button', class: 'ref ref-dir', title: `Copy the folder path ${rel}/` }, content);
+  b.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(refs.root ? `${refs.root}/${rel}` : rel);
+      b.classList.add('copied');
+      setTimeout(() => b.classList.remove('copied'), 1200);
+    } catch {
+      /* clipboard refused: nothing else to do */
+    }
+  });
+  return b;
+}
+
+/** Load the project's file list once (names only). */
+export function loadRefs() {
+  refs.loading ??= (async () => {
+    try {
+      const r = await api('/tree');
+      if (!r.ok) return;
+      const t = await r.json();
+      refs.files = new Set(t.files);
+      refs.dirs = new Set();
+      for (const f of t.files) {
+        const parts = f.split('/');
+        for (let i = 1; i < parts.length; i++) refs.dirs.add(parts.slice(0, i).join('/'));
+      }
+    } catch {
+      /* no links then */
+    }
+  })();
+  return refs.loading;
+}
+
+// "app/stores/auth.ts:42", "./stores/auth.ts", "app/stores/" -> a project file or folder (or null).
+function classifyPath(raw) {
+  let t = raw.trim().replace(/\\/g, '/').replace(/^\.\//, '');
+  if (refs.root && t.toLowerCase().startsWith(`${refs.root.toLowerCase()}/`)) t = t.slice(refs.root.length + 1);
+  const m = /^(.*?)(?::(\d+))?(?::\d+)?$/.exec(t);
+  const path = m?.[1];
+  const line = m?.[2];
+  if (!path || /\s/.test(path) || !refs.files) return null;
+  if (refs.files.has(path)) return { kind: 'file', path, line };
+  const dir = path.replace(/\/$/, '');
+  if (refs.dirs.has(dir) && !refs.files.has(dir)) return { kind: 'dir', path: dir };
+  if (path.includes('/') || /\.[A-Za-z0-9]{1,8}$/.test(path)) {
+    // a partial path is fine when it points at exactly one file
+    let hit = null;
+    for (const f of refs.files) {
+      if (f.endsWith(`/${path}`)) {
+        if (hit) return null;
+        hit = f;
+      }
+    }
+    if (hit) return { kind: 'file', path: hit, line };
+  }
+  return null;
+}
+
+// `ensureReady()`, `RequireUid`, `supabase.auth.get_user(token)` -> the name to look up (or null).
+function symbolName(text) {
+  const m = /^((?:[A-Za-z_$][\w$]*\.)*)([A-Za-z_$][\w$]*)(\(.*\))?$/.exec(text.trim());
+  if (!m || m[2].length < 2) return null;
+  // plain lowercase words ("users", "true") are not symbols unless called like functions
+  return m[3] || /[a-z][A-Z]|^[A-Z][a-z]|_[a-z]/.test(m[2]) ? m[2] : null;
+}
+
+const PATH_IN_TEXT = /(?:\.\/)?(?:[\w@.-]+\/)+[\w@.-]+\.[A-Za-z0-9]{1,8}(?::\d+(?::\d+)?)?/g;
+const SKIP = 'a, button, code, pre, input, textarea, select, .tree';
+
+/** Turn the project references inside `root` into editor links (code spans + paths written in its text). */
+export async function enhanceRefs(root) {
+  if (!root) return;
+  await loadRefs();
+  if (!refs.files || !refs.root) return;
+
+  // 1. inline code: paths, folders, and symbol candidates
+  const pending = [];
+  for (const code of root.querySelectorAll('code:not([data-ref])')) {
+    if (code.closest('a, button, pre, .tree, .viewer-head, .code-pane figcaption')) continue;
+    code.dataset.ref = '1';
+    const target = classifyPath(code.textContent);
+    if (target?.kind === 'file') code.replaceWith(fileLink(target.path, target.line, code.cloneNode(true)));
+    else if (target?.kind === 'dir') code.replaceWith(folderButton(target.path, code.cloneNode(true)));
+    else {
+      const name = symbolName(code.textContent);
+      if (name) pending.push({ code, name });
+    }
+  }
+
+  // 2. paths written in plain text
+  for (const el of [root]) {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) if (!walker.currentNode.parentElement.closest(SKIP)) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const text = node.nodeValue;
+      const parts = [];
+      let last = 0;
+      for (const m of text.matchAll(PATH_IN_TEXT)) {
+        const target = classifyPath(m[0]);
+        if (target?.kind !== 'file') continue;
+        parts.push(text.slice(last, m.index), fileLink(target.path, target.line, m[0]));
+        last = m.index + m[0].length;
+      }
+      if (parts.length) node.replaceWith(...parts, text.slice(last));
+    }
+  }
+
+  // 3. symbols: ask the server where they are defined (cached for the page)
+  const unknown = [...new Set(pending.map((p) => p.name))].filter((n) => !refs.symbols.has(n));
+  if (unknown.length) {
+    try {
+      const r = await api('/resolve', { method: 'POST', body: JSON.stringify({ symbols: unknown.slice(0, 60) }) });
+      const j = r.ok ? await r.json() : { symbols: {} };
+      for (const n of unknown) refs.symbols.set(n, j.symbols?.[n] ?? null);
+    } catch {
+      /* leave them as plain code */
+    }
+  }
+  for (const { code, name } of pending) {
+    const hit = refs.symbols.get(name);
+    if (hit && code.isConnected) code.replaceWith(fileLink(hit.path, hit.line, code.cloneNode(true), `${name} (${hit.path})`));
+  }
+}
+
+/** The "Open in" picker in the top bar. */
+export function wireEditorPicker(select) {
+  if (!select) return;
+  select.replaceChildren(...Object.entries(EDITORS).map(([id, e]) => h('option', { value: id }, e.name)));
+  select.value = refs.editor;
+  select.addEventListener('change', async () => {
+    const editor = select.value;
+    setWorkspace({ root: refs.root, editor });
+    try {
+      await api('/editor', { method: 'POST', body: JSON.stringify({ editor }) });
+    } catch {
+      /* the choice still applies to this tab */
+    }
+  });
+}

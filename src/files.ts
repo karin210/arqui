@@ -78,6 +78,80 @@ async function walk(): Promise<ProjectFiles> {
   return { files, source: files.length ? 'walk' : 'none', truncated };
 }
 
+// ---------- symbol definitions ("open ensureReady() in my editor") ----------
+
+const CODE_EXT = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|vue|svelte|astro|py|go|rs|java|kt|kts|rb|php|cs|swift|scala|dart|ex|exs|c|h|cc|cpp|hpp)$/i;
+const MAX_INDEX_FILES = 4000;
+const MAX_INDEX_BYTES = 48 * 1024 * 1024;
+let index: Promise<{ path: string; text: string }[]> | undefined;
+let indexedAt = 0;
+const symbolCache = new Map<string, { path: string; line: number } | null>();
+export const isSymbolName = (s: string) => /^[A-Za-z_$][\w$]{0,80}$/.test(s);
+
+async function sourceIndex() {
+  if (index && Date.now() - indexedAt < 60_000) return index;
+  indexedAt = Date.now();
+  symbolCache.clear();
+  index = (async () => {
+    const { files } = await listProjectFiles();
+    const out: { path: string; text: string }[] = [];
+    let bytes = 0;
+    // Real source first: a definition in a test, script or example only wins if there is no other.
+    const secondary = (p: string) => (/(^|\/)(tests?|__tests__|spec|e2e|scripts|examples?|fixtures|mocks?)\/|\.(test|spec)\.\w+$/i.test(p) ? 1 : 0);
+    const ordered = [...files].sort((a, b) => secondary(a) - secondary(b));
+    for (const rel of ordered) {
+      if (out.length >= MAX_INDEX_FILES || bytes >= MAX_INDEX_BYTES) break;
+      if (!CODE_EXT.test(rel) || isSecretPath(rel) || /(^|\/)(node_modules|dist|build|vendor)\//.test(rel)) continue;
+      const r = await readProjectFile(rel);
+      if (!r.ok) continue;
+      bytes += r.content.length;
+      out.push({ path: rel, text: r.content });
+    }
+    return out;
+  })();
+  return index;
+}
+
+// Where a name is DEFINED (not merely used), across common languages.
+function definitionPattern(name: string): RegExp {
+  const n = name.replace(/\$/g, '\\$');
+  const lead = '^[\\t ]*(?:export\\s+)?(?:default\\s+)?(?:declare\\s+)?(?:abstract\\s+)?(?:async\\s+)?';
+  const forms = [
+    `function\\*?\\s+${n}\\b`, // function foo
+    `(?:const|let|var)\\s+${n}\\b\\s*[:=]`, // const foo =
+    `(?:class|interface|enum|struct|trait|object)\\s+${n}\\b`, // class Foo
+    `type\\s+${n}\\b\\s*[=<]`, // type Foo =
+    `def\\s+${n}\\s*[(:]`, // def foo( (Python / Ruby)
+    `(?:pub(?:\\([^)]*\\))?\\s+)?fn\\s+${n}\\b`, // fn foo (Rust)
+    `func\\s+(?:\\([^)]*\\)\\s*)?${n}\\s*\\(`, // func foo( (Go)
+    `(?:(?:public|private|protected|static|readonly|override|get|set)\\s+)*${n}\\s*\\([^)]*\\)\\s*(?::[^={;]+)?\\{`, // method foo() {
+  ];
+  return new RegExp(`${lead}(?:${forms.join('|')})`, 'm');
+}
+
+/** First definition of each name in the project (null when not found). */
+export async function resolveSymbols(names: string[]): Promise<Record<string, { path: string; line: number } | null>> {
+  const files = await sourceIndex();
+  const result: Record<string, { path: string; line: number } | null> = {};
+  for (const name of names) {
+    if (!isSymbolName(name)) continue;
+    if (!symbolCache.has(name)) {
+      const re = definitionPattern(name);
+      let found: { path: string; line: number } | null = null;
+      for (const f of files) {
+        const m = re.exec(f.text);
+        if (m) {
+          found = { path: f.path, line: f.text.slice(0, m.index).split('\n').length };
+          break;
+        }
+      }
+      symbolCache.set(name, found);
+    }
+    result[name] = symbolCache.get(name)!;
+  }
+  return result;
+}
+
 export type ReadResult = { ok: true; content: string } | { ok: false; status: number; error: string };
 
 /** Current content of one project file (relative path), with all the safety checks. */

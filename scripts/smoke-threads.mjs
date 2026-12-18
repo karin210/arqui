@@ -388,6 +388,20 @@ const check = (name, ok, extra = '') => {
   await http('POST', `/api/decisions/${info.id}/cancel`, { token: info.token, body: {} });
   await w;
   check('dive request after close -> 409', (await dive('jotai')).status === 409);
+
+  // 11. Editor links: workspace info, editor choice, symbol lookup (still work after close)
+  const before = await snap(info);
+  check('snapshot carries the project root and an editor', typeof before.workspace?.root === 'string' && before.workspace.root.length > 0 && typeof before.workspace.editor === 'string');
+  const pick = await http('POST', `/api/decisions/${info.id}/editor`, { token: info.token, body: { editor: 'zed' } });
+  check('choosing an editor -> 200 (even after close)', pick.status === 200);
+  const afterPick = await snap(info);
+  check('the choice shows in the snapshot and bumps the version', afterPick.workspace.editor === 'zed' && afterPick.version > before.version);
+  check('unknown editor -> 400', (await http('POST', `/api/decisions/${info.id}/editor`, { token: info.token, body: { editor: 'notepad' } })).status === 400);
+  const res = await http('POST', `/api/decisions/${info.id}/resolve`, { token: info.token, body: { symbols: ['runDecision', 'PendingDecision', 'noSuchSymbolXyz', 'bad name!'] } });
+  check('resolve finds definitions', res.status === 200 && res.json.symbols.runDecision?.path === 'src/handoff.ts' && res.json.symbols.PendingDecision?.path === 'src/store.ts', JSON.stringify(res.json));
+  check('resolve: unknown -> null, invalid names ignored', res.json.symbols.noSuchSymbolXyz === null && !('bad name!' in res.json.symbols));
+  check('resolve: more than 60 names -> 400', (await http('POST', `/api/decisions/${info.id}/resolve`, { token: info.token, body: { symbols: Array(61).fill('a') } })).status === 400);
+  check('resolve without token -> 404', (await http('POST', `/api/decisions/${info.id}/resolve`, { body: { symbols: ['runDecision'] } })).status === 404);
 }
 
 await stopServer();

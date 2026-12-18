@@ -1,5 +1,5 @@
 // arqui decision view.
-import { $, h, s, api, pageUrl, decisionId, markdown, LEVEL, badge, fit, diagram, showBanner } from './shared.js';
+import { $, h, s, api, pageUrl, decisionId, markdown, LEVEL, badge, fit, diagram, showBanner, setWorkspace, enhanceRefs, wireEditorPicker } from './shared.js';
 // SECURITY: every string in the request was written by an LLM that read arbitrary code.
 // It is rendered with text nodes / textContent ONLY. Never innerHTML, never style attributes
 // (the CSP forbids inline styles; use classes or the CSSOM).
@@ -51,6 +51,8 @@ async function boot() {
   });
   wirePanel();
   listenToDiveTabs();
+  setWorkspace(data.workspace);
+  wireEditorPicker($('editor-select'));
   try {
     applySnapshot(data);
   } catch (e) {
@@ -73,6 +75,7 @@ async function boot() {
 /** Apply a server snapshot; only the parts that changed are re-rendered. */
 function applySnapshot(data) {
   const first = state.req === null;
+  setWorkspace(data.workspace);
   const revisions = data.revisions ?? [];
   const requestChanged = first || revisions.length !== state.revisions.length;
   Object.assign(state, {
@@ -91,6 +94,8 @@ function applySnapshot(data) {
   if (first) renderIntro();
   if (requestChanged) renderDecision();
   renderPanel();
+  // project references -> editor links (only real files / defined symbols are linked)
+  for (const id of ['context', 'rec', 'options', 'matrix', 'panel-body']) enhanceRefs($(id));
   renderDiveStatus();
   renderStatus();
   if (data.status !== 'pending' && !state.closed) showClosed(data.status);

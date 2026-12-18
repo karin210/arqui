@@ -8,6 +8,7 @@ The page arqui opens in the browser. It follows your system's light or dark them
   - "Agent waiting for you": the agent is blocked on your decision.
   - "Agent is answering…": the agent is researching one of your questions.
   - A countdown, only if a timeout is configured.
+- **Open in**: the editor that project references open (Zed, VS Code, Cursor, JetBrains IDEs…). The choice applies to every open arqui tab.
 - **Stop task**: tells the agent to stop working on the whole task. It needs two clicks: the first turns it
   red ("Click again to stop"), and it resets by itself after 4 seconds.
 
@@ -18,6 +19,21 @@ quotes and code blocks. Long context collapses behind **Show full context** so t
 screen.
 
 The agent's **recommendation** appears as a callout with a highlighted header naming the option. It's never preselected.
+
+## Project references
+
+Files, functions and types the agent mentions are clickable when they're real:
+
+- **Files** (`app/stores/auth.ts`, `auth.ts:42`) open in your editor, at the line when one is given.
+  Partial paths work when they match exactly one file in the project.
+- **Functions and types** (`ensureReady()`, `RequireUid`) open where they are **defined**. arqui looks up
+  the definition in the project's source files.
+- **Folders** (`app/stores/`) copy their path when clicked. Opening a folder in an editor would open a new
+  workspace window.
+
+Linked references are shown in the accent colour with an underline. Library methods, routes and anything
+not found in the project stay plain. The first time, your browser asks whether to open the editor: tick
+"always allow" to skip that afterwards.
 
 ## Option cards
 
