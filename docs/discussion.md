@@ -3,6 +3,24 @@
 The discussion lets the developer ask questions *while reading* the options, and lets the agent answer with
 the full context of the codebase, in the same browser tab.
 
+## On every page
+
+The **Discussion** panel is on the decision page and on every deep-dive page, and it's **one conversation**:
+the same topics and messages everywhere, because they live on the server, per decision. Ask on a deep dive,
+read the answer on the decision page, or the other way round.
+
+What belongs to your browser also follows you from page to page and tab to tab (kept per decision in
+`localStorage`):
+
+- whether the panel is open, and which topic you were on;
+- which answers you've read, so the unread badge clears everywhere once you've seen an answer;
+- unsent drafts, per topic. A draft shows up live in the other tabs, and once it's sent it clears everywhere.
+  Text you're typing in one tab is never overwritten by another tab.
+
+When you send or cancel a message, the decision's other tabs refresh at once instead of at their next poll.
+On a deep-dive page, the example questions are about that option. After the decision closes, the
+conversation stays readable on every page, and drafts are dropped.
+
 ## The loop
 
 1. The developer asks a question in the panel.

@@ -76,6 +76,11 @@ Hover a file in the tree for an **↗** link that opens it in your editor. On a 
 today's file at the change being shown. References elsewhere on the page work as on the
 [decision page](decision-view.md#project-references).
 
+## Asking about it
+
+The **Discussion** panel is on deep-dive pages too, with the same topics as the decision page. See
+[Discussion](discussion.md#on-every-page).
+
 ## Selecting from a deep dive
 
 Decisions are confirmed in one place, the decision page. **Select this option** on a deep dive selects it

@@ -1,6 +1,7 @@
 // arqui decision view.
 import { $, h, s, api, pageUrl, decisionId, markdown, LEVEL, badge, fit, diagram, showBanner, setWorkspace, enhanceRefs, wireEditorPicker } from './shared.js';
 import { renderBlock } from './blocks.js';
+import { createPanel } from './panel.js';
 // SECURITY: every string in the request was written by an LLM that read arbitrary code.
 // It is rendered with text nodes / textContent ONLY. Never innerHTML, never style attributes
 // (the CSP forbids inline styles; use classes or the CSSOM).
@@ -30,12 +31,9 @@ const state = {
   diagramTitle: null, // the overview section title the agent gave the diagram
   closed: false,
   timers: [],
-  panelOpen: false,
-  activeTopic: null, // thread id, or 'new'
-  seen: new Map(), // thread id -> agent messages already seen
-  drafts: new Map(), // tab -> { topic, msg }
   sending: false,
 };
+let panel; // the discussion panel (ui/panel.js), shared with the deep-dive pages
 
 // ---------- boot ----------
 boot();
@@ -55,7 +53,7 @@ async function boot() {
     renderTopologyTabs();
   });
   wireZoom();
-  wirePanel();
+  panel = createPanel({ bar: $('bar'), refresh, onClosed: showClosed, examples: homeExamples });
   listenToDiveTabs();
   setWorkspace(data.workspace);
   wireEditorPicker($('editor-select'));
@@ -99,9 +97,9 @@ function applySnapshot(data) {
   });
   if (first) renderIntro();
   if (requestChanged) renderDecision();
-  renderPanel();
+  panel.update(data);
   // project references -> editor links (only real files / defined symbols are linked)
-  for (const id of ['context', 'rec', 'options', 'overview', 'panel-body']) enhanceRefs($(id));
+  for (const id of ['context', 'rec', 'options', 'overview']) enhanceRefs($(id));
   renderDiveStatus();
   renderStatus();
   if (data.status !== 'pending' && !state.closed) showClosed(data.status);
@@ -695,304 +693,14 @@ function startPolling() {
 }
 
 // ---------- discussion panel ----------
-function wirePanel() {
-  $('disc-btn').hidden = false;
-  $('disc-btn').addEventListener('click', () => openPanel(true));
-  $('panel-close').addEventListener('click', () => {
-    openPanel(false);
-    $('disc-btn').focus();
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && state.panelOpen) {
-      openPanel(false);
-      $('disc-btn').focus();
-    }
-  });
-  $('composer').addEventListener('submit', (e) => {
-    e.preventDefault();
-    sendMessage();
-  });
-  $('msg').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault();
-      sendMessage();
-    }
-  });
-  // Keep the floating button just above the decision bar, whatever its height.
-  const syncBarHeight = () => document.documentElement.style.setProperty('--bar-h', `${$('bar').offsetHeight}px`);
-  new ResizeObserver(syncBarHeight).observe($('bar'));
-  syncBarHeight();
-}
-
-function openPanel(open) {
-  state.panelOpen = open;
-  $('panel').hidden = !open;
-  $('disc-btn').hidden = open;
-  $('disc-btn').setAttribute('aria-expanded', String(open));
-  document.body.classList.toggle('panel-open', open);
-  if (!open) return;
-  if (!state.activeTopic || (state.activeTopic !== 'new' && !threadById(state.activeTopic))) {
-    state.activeTopic = state.threads.at(-1)?.id ?? 'new';
-  }
-  renderPanel({ scrollToEnd: true });
-  focusComposer();
-}
-
-function switchTopic(key) {
-  if (key === state.activeTopic) return;
-  state.drafts.set(state.activeTopic, { topic: $('topic').value, msg: $('msg').value });
-  state.activeTopic = key;
-  const draft = state.drafts.get(key) ?? { topic: '', msg: '' };
-  $('topic').value = draft.topic;
-  $('msg').value = draft.msg;
-  $('composer-error').hidden = true;
-  renderPanel({ scrollToEnd: true });
-  focusComposer();
-}
-
-function focusComposer() {
-  if (state.closed) return;
-  (state.activeTopic === 'new' && !$('topic').value ? $('topic') : $('msg')).focus();
-}
-
-const agentCount = (t) => t.messages.filter((m) => m.from === 'agent').length;
-const unread = (t) => agentCount(t) - (state.seen.get(t.id) ?? 0);
-const threadById = (id) => state.threads.find((t) => t.id === id);
-
-function renderPanel({ scrollToEnd = false } = {}) {
-  // the active topic may have disappeared (its only message was cancelled before delivery)
-  if (state.activeTopic && state.activeTopic !== 'new' && !threadById(state.activeTopic)) state.activeTopic = 'new';
-  const active = threadById(state.activeTopic);
-  if (state.panelOpen && active) state.seen.set(active.id, agentCount(active));
-
-  const total = state.threads.reduce((n, t) => n + Math.max(0, unread(t)), 0);
-  $('disc-badge').textContent = String(total);
-  $('disc-badge').hidden = total === 0;
-  $('disc-btn').classList.toggle('has-unread', total > 0);
-  if (!state.panelOpen) return;
-
-  // tabs: one per topic, plus "New topic"
-  $('panel-tabs').replaceChildren(
-    ...state.threads.map((t) =>
-      h(
-        'button',
-        { type: 'button', class: 'ptab', role: 'tab', 'aria-selected': String(t.id === state.activeTopic), title: t.topic, onclick: () => switchTopic(t.id) },
-        t.state !== 'answered'
-          ? h('span', { class: 'pdot busy', 'aria-label': 'waiting for the agent' })
-          : unread(t) > 0
-            ? h('span', { class: 'pdot unread', 'aria-label': 'new answer' })
-            : null,
-        h('span', { class: 'ptab-label' }, t.topic)
-      )
-    ),
-    h(
-      'button',
-      { type: 'button', class: 'ptab ptab-new', role: 'tab', 'aria-selected': String(state.activeTopic === 'new'), onclick: () => switchTopic('new') },
-      '+ New topic'
-    )
-  );
-
-  // body: the active thread, or the new-topic intro
-  const body = $('panel-body');
-  const nearEnd = body.scrollHeight - body.scrollTop - body.clientHeight < 80;
-  const prevTop = body.scrollTop;
-  body.replaceChildren(active ? threadView(active) : newTopicView());
-  body.scrollTop = scrollToEnd || nearEnd ? body.scrollHeight : prevTop;
-
-  renderComposer();
-}
-
-function threadView(t) {
-  // Developer messages after the agent's last answer (and not cancelled) can still be cancelled.
-  const lastAgent = t.messages.map((m) => m.from).lastIndexOf('agent');
-  const cancellable = (m, i) => !state.closed && m.from === 'developer' && !m.withdrawn && i > lastAgent;
-  const items = t.messages.map((m, i) => ({ at: m.at, ord: i, el: messageEl(m, cancellable(m, i) ? t : null) }));
-  state.revisions.forEach((r, j) => {
-    if (r.threadIds.includes(t.id)) items.push({ at: r.at, ord: 1e6 + j, el: revisionNote(r) });
-  });
-  items.sort((a, b) => a.at - b.at || a.ord - b.ord);
-
-  let status = null;
-  if (t.state === 'answering')
-    status = h('p', { class: 'typing', role: 'status' }, h('span', { class: 'dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), 'Agent is looking into it…');
-  else if (t.state === 'queued')
-    status = h('p', { class: 'queued', role: 'status' }, 'Queued: the agent gets it as soon as it finishes its current answer.');
-
-  return h(
-    'article',
-    { class: 'thread', 'aria-labelledby': 'thread-title' },
-    h(
-      'header',
-      {},
-      h('h3', { class: 'thread-title', id: 'thread-title' }, t.topic, t.topicAuto ? h('span', { class: 'auto-topic', title: 'Named from your question; the agent may give it a better title' }, 'auto-named') : null)
-    ),
-    h('ol', { class: 'thread-items', 'aria-label': 'Messages' }, items.map((x) => x.el)),
-    status
-  );
-}
-
-// `cancelIn`: the thread, when this message can still be cancelled.
-function messageEl(m, cancelIn = null) {
-  const time = h('time', { datetime: new Date(m.at).toISOString() }, new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
-  if (m.from === 'developer')
-    return h(
-      'li',
-      { class: `msg dev${m.withdrawn ? ' withdrawn' : ''}` },
-      h('header', { class: 'msg-meta' }, 'You · ', time, m.withdrawn ? ' · cancelled' : null),
-      h(m.withdrawn ? 'del' : 'p', { class: 'msg-body plain' }, m.text),
-      cancelIn
-        ? h(
-            'div',
-            { class: 'msg-actions' },
-            h(
-              'button',
-              {
-                type: 'button',
-                class: 'linkbtn',
-                title: m.delivered ? 'The agent already has it: its answer will be discarded' : 'Not sent to the agent yet: it is removed and you can edit it',
-                onclick: (e) => withdraw(cancelIn, m, e.currentTarget),
-              },
-              'Cancel'
-            )
-          )
-        : null
-    );
-  return h('li', { class: 'msg agent' }, h('header', { class: 'msg-meta' }, 'Agent · ', time), h('div', { class: 'msg-body prose' }, markdown(m.text)));
-}
-
-async function withdraw(t, m, btn) {
-  if (state.closed) return;
-  btn.disabled = true;
-  btn.textContent = 'Cancelling…';
-  const err = $('composer-error');
-  err.hidden = true;
-  try {
-    const r = await api('/withdraw', { method: 'POST', body: JSON.stringify({ threadId: t.id, messageId: m.id }) });
-    const j = await r.json().catch(() => ({}));
-    if (r.status === 404) return showClosed('expired');
-    if (!r.ok) throw new Error(j.error ?? `HTTP ${r.status}`);
-    // Not delivered yet: it is gone, so give the text back for editing (unless the user is typing).
-    if (j.removed) {
-      const target = j.threadRemoved ? 'new' : t.id;
-      if (state.activeTopic !== target) switchTopic(target);
-      if (!$('msg').value.trim()) {
-        $('msg').value = j.text;
-        if (j.threadRemoved && !t.topicAuto) $('topic').value = t.topic;
-      }
-    }
-    await refresh();
-    renderPanel();
-    focusComposer();
-  } catch (e) {
-    err.textContent = `Could not cancel: ${e.message ?? e}`;
-    err.hidden = false;
-    btn.disabled = false;
-    btn.textContent = 'Cancel';
-  }
-}
-
-function revisionNote(r) {
-  const name = (id) => optionById(id)?.name ?? id;
-  const parts = [
-    ...r.added.map((id) => `added option “${name(id)}”`),
-    ...r.updated.map((id) => `updated “${name(id)}”`),
-    r.recommendationChanged ? 'changed its recommendation' : null,
-  ].filter(Boolean);
-  return h('li', { class: 'sysnote' }, `The agent ${parts.join(', ')}.`);
-}
-
-function newTopicView() {
-  const opts = state.req.options;
-  const examples = [
+// The panel itself is ui/panel.js. On the decision page, example questions are about the options.
+function homeExamples(req) {
+  const opts = req.options;
+  return [
     opts[1] && { topic: `Impact of ${opts[1].name}`, msg: `What exactly would change in our code if we chose “${opts[1].name}”?` },
     opts[0] && { topic: `Risks of ${opts[0].name}`, msg: `What risks of “${opts[0].name}” are not listed yet?` },
     { topic: 'Alternatives', msg: 'Is there an alternative we are missing?' },
   ].filter(Boolean);
-  return h(
-    'section',
-    { class: 'new-topic', 'aria-labelledby': 'new-topic-h' },
-    h('h3', { id: 'new-topic-h' }, 'Start a topic'),
-    h('p', {}, 'Each topic is its own thread. Ask anything about the options; the agent can read your code before answering, and may update the options if the answer changes them.'),
-    state.closed
-      ? null
-      : h(
-          'ul',
-          { class: 'examples', 'aria-label': 'Example questions' },
-          examples.map((ex) =>
-            h(
-              'li',
-              {},
-              h(
-              'button',
-              {
-                type: 'button',
-                class: 'example',
-                onclick: () => {
-                  $('topic').value = ex.topic;
-                  $('msg').value = ex.msg;
-                  $('msg').focus();
-                },
-              },
-              ex.msg
-            )
-            )
-          )
-        )
-  );
-}
-
-function renderComposer() {
-  const isNew = state.activeTopic === 'new';
-  const left = state.maxQuestions - state.questionsAsked;
-  const topicsFull = isNew && state.threads.length >= state.maxTopics;
-  const blocked = state.closed || left <= 0 || topicsFull;
-  $('topic').hidden = !isNew;
-  $('msg').placeholder = isNew ? 'Your question…' : 'Reply or ask a follow-up…';
-  $('send').textContent = state.sending ? 'Sending…' : isNew ? 'Start topic' : 'Send';
-  for (const el of [$('topic'), $('msg'), $('send')]) el.disabled = blocked || state.sending;
-  $('quota').textContent = state.closed
-    ? 'This decision is closed.'
-    : left <= 0
-      ? 'Question limit reached. Decide, or choose Not now.'
-      : topicsFull
-        ? `Topic limit reached (${state.maxTopics}). Continue in an existing topic.`
-        : `${left} of ${state.maxQuestions} questions left · Ctrl+Enter to send`;
-}
-
-async function sendMessage() {
-  if (state.closed || state.sending) return;
-  const isNew = state.activeTopic === 'new';
-  const topic = $('topic').value.trim();
-  const text = $('msg').value.trim();
-  const err = $('composer-error');
-  if (!text) {
-    err.textContent = isNew ? 'Write your question (the topic is optional).' : 'Write a message first.';
-    err.hidden = false;
-    return;
-  }
-  err.hidden = true;
-  state.sending = true;
-  renderComposer();
-  try {
-    const r = await api('/messages', { method: 'POST', body: JSON.stringify(isNew ? (topic ? { topic, text } : { text }) : { threadId: state.activeTopic, text }) });
-    const j = await r.json().catch(() => ({}));
-    if (r.status === 409) return showClosed(j.status);
-    if (r.status === 404) return showClosed('expired');
-    if (!r.ok) throw new Error(j.error ?? `HTTP ${r.status}`);
-    state.drafts.delete(state.activeTopic);
-    $('topic').value = '';
-    $('msg').value = '';
-    state.activeTopic = j.threadId;
-    await refresh();
-    renderPanel({ scrollToEnd: true });
-  } catch (e) {
-    err.textContent = `Could not send: ${e.message ?? e}`;
-    err.hidden = false;
-  } finally {
-    state.sending = false;
-    renderComposer();
-    if (!state.closed) $('msg').focus();
-  }
 }
 
 // ---------- stop task ----------
@@ -1046,7 +754,7 @@ function close() {
   $('stop-btn').hidden = true;
   $('timer').textContent = '';
   applySelection(); // disables the radio inputs
-  renderComposer(); // the discussion stays readable, but read-only
+  panel?.close(); // the discussion stays readable, but read-only
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 

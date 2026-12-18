@@ -85,7 +85,8 @@ While a decision is open, the agent is in one of two states:
 | `ui/index.html` | Decision page skeleton |
 | `ui/dive.html` | Deep-dive page skeleton |
 | `ui/shared.js` | Shared by both pages: DOM helpers, API client, Markdown, the graph renderer and layout |
-| `ui/app.js` | The decision page: cards, overview, matrix, diagram, discussion panel, decision bar |
+| `ui/app.js` | The decision page: cards, overview, matrix, diagram, decision bar |
+| `ui/panel.js` | The discussion panel, the same on every page; keeps your place across pages and tabs |
 | `ui/blocks.js` | One renderer per block kind, shared by the decision page's overview and the deep dives |
 | `ui/dive.js` | The deep-dive page: draws the sections the agent built for the option |
 | `ui/styles.css` | Styles, light and dark |

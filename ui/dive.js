@@ -5,10 +5,12 @@
 // SECURITY: all data was written by an LLM: text nodes only, never HTML, never style attributes.
 import { $, h, api, decisionId, LEVEL, badge, fit, showBanner, setWorkspace, enhanceRefs, wireEditorPicker } from './shared.js';
 import { renderBlock } from './blocks.js';
+import { createPanel } from './panel.js';
 
 const optionId = decodeURIComponent(location.pathname.split('/')[4] ?? '');
 const POLL_MS = 2000;
 const state = { snap: null, version: -1, closed: false, requested: false, rendered: null, timers: [] };
+let panel; // the discussion panel (ui/panel.js): the same topics as the decision page
 
 boot();
 
@@ -25,6 +27,7 @@ async function boot() {
   $('select-btn').addEventListener('click', selectHere);
   setWorkspace(data.workspace);
   wireEditorPicker($('editor-select'));
+  panel = createPanel({ bar: $('dive-bar'), refresh: poll, onClosed: closed, examples: diveExamples });
   apply(data);
   if (state.closed) return;
   await requestDive();
@@ -81,6 +84,7 @@ function apply(data) {
     fitPct == null ? null : h('div', { class: 'badge lv-fit' }, h('dt', {}, 'Weighted fit'), h('dd', {}, `${fitPct}%`))
   );
   $('dive-bar').hidden = false;
+  panel?.update(data);
 
   const dive = (data.dives ?? []).find((x) => x.optionId === optionId);
   if (dive?.status === 'ready') {
@@ -161,6 +165,19 @@ function section(id, title, body, lead) {
 }
 
 
+// ---------- discussion ----------
+// The same topics as on the decision page; here the example questions are about this option.
+function diveExamples(req) {
+  const opt = req.options.find((o) => o.id === optionId);
+  if (!opt) return [];
+  const other = req.options.find((o) => o.id !== optionId);
+  return [
+    { topic: `Hardest part of ${opt.name}`.slice(0, 80), msg: `What is the hardest part of “${opt.name}” in our code?` },
+    other && { topic: `${opt.name} vs ${other.name}`.slice(0, 80), msg: `How does “${opt.name}” compare with “${other.name}” for us?` },
+    { topic: `More on ${opt.name}`.slice(0, 80), msg: `What does this deep dive of “${opt.name}” leave out?` },
+  ].filter(Boolean);
+}
+
 // ---------- select in the decision tab ----------
 function selectHere() {
   if (state.closed) return;
@@ -187,6 +204,7 @@ function closed(status) {
   if (state.closed) return;
   state.closed = true;
   state.timers.forEach(clearInterval);
+  panel?.close(); // the discussion stays readable, but read-only
   $('select-btn').disabled = true;
   $('timer').textContent = '';
   const [title, detail] = CLOSED[status] ?? CLOSED.expired;

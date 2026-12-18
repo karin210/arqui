@@ -1,0 +1,444 @@
+// arqui discussion panel, shared by the decision page and the deep-dive pages.
+// The conversation lives on the server (one set of threads per decision), so every page shows the
+// same topics and messages. What is local to the browser (panel open, active topic, what you have
+// read, unsent drafts) is kept per decision in localStorage, so it follows you from page to page and
+// tab to tab; a message sent in one tab makes the other tabs refresh at once (BroadcastChannel).
+// SECURITY: every string from the server was written by an LLM or typed by the developer.
+// Text nodes only (markdown() builds elements, never HTML).
+import { $, h, api, decisionId, markdown, enhanceRefs } from './shared.js';
+
+const STORE_KEY = `arqui:panel:${decisionId}`;
+
+/**
+ * Mount the panel on the page.
+ * @param {object} o
+ * @param {HTMLElement} o.bar - the page's fixed bottom bar (the floating button sits above it)
+ * @param {() => Promise<void>} o.refresh - re-fetch the snapshot now (the page then calls update)
+ * @param {(status: string) => void} o.onClosed - the decision closed or expired while sending
+ * @param {(req: object) => {topic: string, msg: string}[]} o.examples - example questions for a new topic
+ */
+export function createPanel({ bar, refresh, onClosed, examples }) {
+  const data = { threads: [], revisions: [], req: null, questionsAsked: 0, maxQuestions: 12, maxTopics: 8 };
+  const ui = { open: false, active: null, sending: false, closed: false, seen: {}, drafts: {}, ...load() };
+  const channel = 'BroadcastChannel' in window ? new BroadcastChannel(`arqui-${decisionId}`) : null;
+  mount();
+
+  // ---------- local state, shared by the decision's tabs ----------
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STORE_KEY) ?? '{}');
+      return { open: !!s.open, active: s.active ?? null, seen: s.seen ?? {}, drafts: s.drafts ?? {} };
+    } catch {
+      return {};
+    }
+  }
+  function save() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({ open: ui.open, active: ui.active, seen: ui.seen, drafts: ui.closed ? {} : ui.drafts }));
+    } catch {
+      /* storage full or disabled: the panel still works in this tab */
+    }
+  }
+  function saveDraft() {
+    if (!ui.active) return;
+    const d = { topic: $('topic').value, msg: $('msg').value };
+    if (d.topic || d.msg) ui.drafts[ui.active] = d;
+    else delete ui.drafts[ui.active];
+    save();
+  }
+  function loadDraft() {
+    const d = ui.drafts[ui.active] ?? { topic: '', msg: '' };
+    $('topic').value = d.topic;
+    $('msg').value = d.msg;
+  }
+
+  // ---------- markup ----------
+  function mount() {
+    const icon = (d, extra = {}) =>
+      h('span', { class: 'icon', 'aria-hidden': 'true' }, svg(d, extra));
+    document.body.append(
+      h(
+        'button',
+        { id: 'disc-btn', class: 'disc-btn', type: 'button', 'aria-controls': 'panel', 'aria-expanded': 'false', onclick: () => openPanel(true) },
+        icon('M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z'),
+        h('span', {}, 'Discussion'),
+        h('span', { id: 'disc-badge', class: 'disc-badge', hidden: true })
+      ),
+      h(
+        'aside',
+        { id: 'panel', class: 'panel', 'aria-labelledby': 'panel-h', hidden: true },
+        h(
+          'header',
+          { class: 'panel-head' },
+          h('div', {}, h('h2', { id: 'panel-h' }, 'Discussion'), h('p', { class: 'panel-sub' }, 'Ask the agent about this decision. It can read your code before answering. Same topics on every page.')),
+          h(
+            'button',
+            { id: 'panel-close', class: 'icon-btn', type: 'button', 'aria-label': 'Close discussion', onclick: () => (openPanel(false), $('disc-btn').focus()) },
+            icon('M6 6l12 12M18 6 6 18')
+          )
+        ),
+        h('nav', { id: 'panel-tabs', class: 'panel-tabs', role: 'tablist', 'aria-label': 'Topics' }),
+        h('section', { id: 'panel-body', class: 'panel-body', role: 'tabpanel', 'aria-live': 'polite' }),
+        h(
+          'form',
+          { id: 'composer', class: 'composer', 'aria-label': 'Ask the agent', onsubmit: (e) => (e.preventDefault(), sendMessage()) },
+          h('label', { class: 'visually-hidden', for: 'topic' }, 'Topic'),
+          h('input', { id: 'topic', class: 'topic-input', maxlength: '80', autocomplete: 'off', placeholder: 'Topic (optional: named for you if empty)', oninput: saveDraft }),
+          h('label', { class: 'visually-hidden', for: 'msg' }, 'Message'),
+          h('textarea', {
+            id: 'msg',
+            rows: '3',
+            maxlength: '2000',
+            placeholder: 'Your question…',
+            oninput: saveDraft,
+            onkeydown: (e) => {
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault();
+                sendMessage();
+              }
+            },
+          }),
+          h('footer', { class: 'composer-foot' }, h('p', { id: 'quota', class: 'hint', 'aria-live': 'polite' }), h('button', { id: 'send', class: 'btn btn-primary', type: 'submit' }, 'Send')),
+          h('p', { id: 'composer-error', class: 'bar-error', role: 'alert', hidden: true })
+        )
+      )
+    );
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && ui.open) {
+        openPanel(false);
+        $('disc-btn').focus();
+      }
+    });
+    // Keep the floating button just above the page's bottom bar, whatever its height.
+    const syncBarHeight = () => document.documentElement.style.setProperty('--bar-h', `${bar.hidden ? 0 : bar.offsetHeight}px`);
+    new ResizeObserver(syncBarHeight).observe(bar);
+    syncBarHeight();
+
+    // Another tab read an answer, typed a draft or sent it: follow it. The composer here is updated
+    // only if it still holds the shared draft (nothing typed here since), so local typing is never lost.
+    window.addEventListener('storage', (e) => {
+      if (e.key !== STORE_KEY) return;
+      const s = load();
+      const shared = ui.drafts[ui.active] ?? { topic: '', msg: '' };
+      const untouched = $('topic').value === shared.topic && $('msg').value === shared.msg;
+      ui.seen = { ...ui.seen, ...s.seen };
+      ui.drafts = s.drafts ?? {};
+      if (untouched) loadDraft();
+      render();
+    });
+    // Another tab sent or cancelled a message: refresh now instead of at the next poll.
+    channel?.addEventListener('message', (e) => {
+      if (e.data?.type === 'discussion') refresh().catch(() => {});
+    });
+  }
+
+  function svg(d) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const el = document.createElementNS(NS, 'svg');
+    for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: '18', height: '18', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }))
+      el.setAttribute(k, v);
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', d);
+    el.append(p);
+    return el;
+  }
+
+  // ---------- open, close, switch ----------
+  function openPanel(open) {
+    ui.open = open;
+    $('panel').hidden = !open;
+    $('disc-btn').hidden = open;
+    $('disc-btn').setAttribute('aria-expanded', String(open));
+    document.body.classList.toggle('panel-open', open);
+    save();
+    if (!open || !data.req) return;
+    if (!ui.active || (ui.active !== 'new' && !threadById(ui.active))) ui.active = data.threads.at(-1)?.id ?? 'new';
+    loadDraft();
+    render({ scrollToEnd: true });
+    focusComposer();
+  }
+
+  function switchTopic(key) {
+    if (key === ui.active) return;
+    saveDraft();
+    ui.active = key;
+    loadDraft();
+    $('composer-error').hidden = true;
+    save();
+    render({ scrollToEnd: true });
+    focusComposer();
+  }
+
+  function focusComposer() {
+    if (ui.closed) return;
+    (ui.active === 'new' && !$('topic').value ? $('topic') : $('msg')).focus();
+  }
+
+  const agentCount = (t) => t.messages.filter((m) => m.from === 'agent').length;
+  const unread = (t) => agentCount(t) - (ui.seen[t.id] ?? 0);
+  const threadById = (id) => data.threads.find((t) => t.id === id);
+  const optionName = (id) => data.req?.options.find((o) => o.id === id)?.name ?? id;
+
+  // ---------- rendering ----------
+  function render({ scrollToEnd = false } = {}) {
+    if (!data.req) return;
+    // the active topic may have disappeared (its only message was cancelled before delivery)
+    if (ui.active && ui.active !== 'new' && !threadById(ui.active)) ui.active = 'new';
+    const active = threadById(ui.active);
+    if (ui.open && active && ui.seen[active.id] !== agentCount(active)) {
+      ui.seen[active.id] = agentCount(active);
+      save();
+    }
+
+    const total = data.threads.reduce((n, t) => n + Math.max(0, unread(t)), 0);
+    $('disc-badge').textContent = String(total);
+    $('disc-badge').hidden = total === 0;
+    $('disc-btn').classList.toggle('has-unread', total > 0);
+    if (!ui.open) return;
+
+    $('panel-tabs').replaceChildren(
+      ...data.threads.map((t) =>
+        h(
+          'button',
+          { type: 'button', class: 'ptab', role: 'tab', 'aria-selected': String(t.id === ui.active), title: t.topic, onclick: () => switchTopic(t.id) },
+          t.state !== 'answered'
+            ? h('span', { class: 'pdot busy', 'aria-label': 'waiting for the agent' })
+            : unread(t) > 0
+              ? h('span', { class: 'pdot unread', 'aria-label': 'new answer' })
+              : null,
+          h('span', { class: 'ptab-label' }, t.topic)
+        )
+      ),
+      h('button', { type: 'button', class: 'ptab ptab-new', role: 'tab', 'aria-selected': String(ui.active === 'new'), onclick: () => switchTopic('new') }, '+ New topic')
+    );
+
+    const body = $('panel-body');
+    const nearEnd = body.scrollHeight - body.scrollTop - body.clientHeight < 80;
+    const prevTop = body.scrollTop;
+    body.replaceChildren(active ? threadView(active) : newTopicView());
+    body.scrollTop = scrollToEnd || nearEnd ? body.scrollHeight : prevTop;
+    renderComposer();
+    enhanceRefs(body);
+  }
+
+  function threadView(t) {
+    // Developer messages after the agent's last answer (and not cancelled) can still be cancelled.
+    const lastAgent = t.messages.map((m) => m.from).lastIndexOf('agent');
+    const cancellable = (m, i) => !ui.closed && m.from === 'developer' && !m.withdrawn && i > lastAgent;
+    const items = t.messages.map((m, i) => ({ at: m.at, ord: i, el: messageEl(m, cancellable(m, i) ? t : null) }));
+    data.revisions.forEach((r, j) => {
+      if (r.threadIds.includes(t.id)) items.push({ at: r.at, ord: 1e6 + j, el: revisionNote(r) });
+    });
+    items.sort((a, b) => a.at - b.at || a.ord - b.ord);
+
+    let status = null;
+    if (t.state === 'answering')
+      status = h('p', { class: 'typing', role: 'status' }, h('span', { class: 'dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), 'Agent is looking into it…');
+    else if (t.state === 'queued') status = h('p', { class: 'queued', role: 'status' }, 'Queued: the agent gets it as soon as it finishes its current answer.');
+
+    return h(
+      'article',
+      { class: 'thread', 'aria-labelledby': 'thread-title' },
+      h(
+        'header',
+        {},
+        h('h3', { class: 'thread-title', id: 'thread-title' }, t.topic, t.topicAuto ? h('span', { class: 'auto-topic', title: 'Named from your question; the agent may give it a better title' }, 'auto-named') : null)
+      ),
+      h('ol', { class: 'thread-items', 'aria-label': 'Messages' }, items.map((x) => x.el)),
+      status
+    );
+  }
+
+  // `cancelIn`: the thread, when this message can still be cancelled.
+  function messageEl(m, cancelIn = null) {
+    const time = h('time', { datetime: new Date(m.at).toISOString() }, new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    if (m.from === 'developer')
+      return h(
+        'li',
+        { class: `msg dev${m.withdrawn ? ' withdrawn' : ''}` },
+        h('header', { class: 'msg-meta' }, 'You · ', time, m.withdrawn ? ' · cancelled' : null),
+        h(m.withdrawn ? 'del' : 'p', { class: 'msg-body plain' }, m.text),
+        cancelIn
+          ? h(
+              'div',
+              { class: 'msg-actions' },
+              h(
+                'button',
+                {
+                  type: 'button',
+                  class: 'linkbtn',
+                  title: m.delivered ? 'The agent already has it: its answer will be discarded' : 'Not sent to the agent yet: it is removed and you can edit it',
+                  onclick: (e) => withdraw(cancelIn, m, e.currentTarget),
+                },
+                'Cancel'
+              )
+            )
+          : null
+      );
+    return h('li', { class: 'msg agent' }, h('header', { class: 'msg-meta' }, 'Agent · ', time), h('div', { class: 'msg-body prose' }, markdown(m.text)));
+  }
+
+  function revisionNote(r) {
+    const parts = [
+      ...r.added.map((id) => `added option “${optionName(id)}”`),
+      ...r.updated.map((id) => `updated “${optionName(id)}”`),
+      r.recommendationChanged ? 'changed its recommendation' : null,
+    ].filter(Boolean);
+    return h('li', { class: 'sysnote' }, parts.length ? `The agent ${parts.join(', ')}.` : 'The agent updated the decision page.');
+  }
+
+  function newTopicView() {
+    return h(
+      'section',
+      { class: 'new-topic', 'aria-labelledby': 'new-topic-h' },
+      h('h3', { id: 'new-topic-h' }, 'Start a topic'),
+      h('p', {}, 'Each topic is its own thread, shared by every page of this decision. Ask anything about the options; the agent can read your code before answering, and may update the options if the answer changes them.'),
+      ui.closed
+        ? null
+        : h(
+            'ul',
+            { class: 'examples', 'aria-label': 'Example questions' },
+            examples(data.req).map((ex) =>
+              h(
+                'li',
+                {},
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    class: 'example',
+                    onclick: () => {
+                      $('topic').value = ex.topic;
+                      $('msg').value = ex.msg;
+                      saveDraft();
+                      $('msg').focus();
+                    },
+                  },
+                  ex.msg
+                )
+              )
+            )
+          )
+    );
+  }
+
+  function renderComposer() {
+    const isNew = ui.active === 'new';
+    const left = data.maxQuestions - data.questionsAsked;
+    const topicsFull = isNew && data.threads.length >= data.maxTopics;
+    const blocked = ui.closed || left <= 0 || topicsFull;
+    $('topic').hidden = !isNew;
+    $('msg').placeholder = isNew ? 'Your question…' : 'Reply or ask a follow-up…';
+    $('send').textContent = ui.sending ? 'Sending…' : isNew ? 'Start topic' : 'Send';
+    for (const el of [$('topic'), $('msg'), $('send')]) el.disabled = blocked || ui.sending;
+    $('quota').textContent = ui.closed
+      ? 'This decision is closed.'
+      : left <= 0
+        ? 'Question limit reached. Decide, or choose Not now.'
+        : topicsFull
+          ? `Topic limit reached (${data.maxTopics}). Continue in an existing topic.`
+          : `${left} of ${data.maxQuestions} questions left · Ctrl+Enter to send`;
+  }
+
+  // ---------- actions ----------
+  const announce = () => channel?.postMessage({ type: 'discussion' });
+
+  async function sendMessage() {
+    if (ui.closed || ui.sending) return;
+    const isNew = ui.active === 'new';
+    const topic = $('topic').value.trim();
+    const text = $('msg').value.trim();
+    const err = $('composer-error');
+    if (!text) {
+      err.textContent = isNew ? 'Write your question (the topic is optional).' : 'Write a message first.';
+      err.hidden = false;
+      return;
+    }
+    err.hidden = true;
+    ui.sending = true;
+    renderComposer();
+    try {
+      const r = await api('/messages', { method: 'POST', body: JSON.stringify(isNew ? (topic ? { topic, text } : { text }) : { threadId: ui.active, text }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 409) return onClosed(j.status);
+      if (r.status === 404) return onClosed('expired');
+      if (!r.ok) throw new Error(j.error ?? `HTTP ${r.status}`);
+      delete ui.drafts[ui.active];
+      $('topic').value = '';
+      $('msg').value = '';
+      ui.active = j.threadId;
+      save();
+      announce();
+      await refresh();
+      render({ scrollToEnd: true });
+    } catch (e) {
+      err.textContent = `Could not send: ${e.message ?? e}`;
+      err.hidden = false;
+    } finally {
+      ui.sending = false;
+      renderComposer();
+      if (!ui.closed) $('msg').focus();
+    }
+  }
+
+  async function withdraw(t, m, btn) {
+    if (ui.closed) return;
+    btn.disabled = true;
+    btn.textContent = 'Cancelling…';
+    const err = $('composer-error');
+    err.hidden = true;
+    try {
+      const r = await api('/withdraw', { method: 'POST', body: JSON.stringify({ threadId: t.id, messageId: m.id }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 404) return onClosed('expired');
+      if (!r.ok) throw new Error(j.error ?? `HTTP ${r.status}`);
+      // Not delivered yet: it is gone, so give the text back for editing (unless the user is typing).
+      if (j.removed) {
+        const target = j.threadRemoved ? 'new' : t.id;
+        if (ui.active !== target) switchTopic(target);
+        if (!$('msg').value.trim()) {
+          $('msg').value = j.text;
+          if (j.threadRemoved && !t.topicAuto) $('topic').value = t.topic;
+          saveDraft();
+        }
+      }
+      announce();
+      await refresh();
+      render();
+      focusComposer();
+    } catch (e) {
+      err.textContent = `Could not cancel: ${e.message ?? e}`;
+      err.hidden = false;
+      btn.disabled = false;
+      btn.textContent = 'Cancel';
+    }
+  }
+
+  // ---------- what the page calls ----------
+  return {
+    /** Every snapshot: the shared conversation and the limits. */
+    update(snap) {
+      const first = !data.req;
+      Object.assign(data, {
+        threads: snap.threads ?? [],
+        revisions: snap.revisions ?? [],
+        req: snap.request,
+        questionsAsked: snap.questionsAsked ?? 0,
+        maxQuestions: snap.maxQuestions ?? 12,
+        maxTopics: snap.maxTopics ?? 8,
+      });
+      if (first && ui.open) openPanel(true); // it was open on another page of this decision
+      else render();
+    },
+    /** The decision closed: the discussion stays readable, but read-only. */
+    close() {
+      ui.closed = true;
+      save(); // drops the drafts
+      render();
+      renderComposer();
+    },
+    get open() {
+      return ui.open;
+    },
+  };
+}
