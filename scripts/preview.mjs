@@ -2,7 +2,9 @@
 // Questions asked in the Discussion panel get canned answers from a simulated agent, so the
 // whole loop can be tried (and the UI developed) without Claude.
 // UI files are read per request: edit ui/* and just reload the page.
-// Usage: npm run preview -- [payload.json] [--no-open]
+// Deep dives are simulated in one of two layouts (between them, every block kind shows):
+// "a" (default) or "b" (default for the monorepo example). Force one with --layout=a|b.
+// Usage: npm run preview -- [payload.json] [--no-open] [--layout=a|b]
 import { existsSync, readFileSync } from 'node:fs';
 
 const args = process.argv.slice(2);
@@ -10,7 +12,8 @@ if (args.includes('--no-open')) process.env.ARQUI_NO_OPEN = '1';
 process.env.ARQUI_UI_LIVE = '1'; // re-read ui/* per request: edit the UI and just reload (set before importing http.js)
 const file = args.find((a) => !a.startsWith('--')) ?? new URL('../examples/zustand-to-jotai.json', import.meta.url);
 
-const { DecisionRequest, DeepDive } = await import('../dist/schema.js');
+const { DecisionRequest, DiveLayout, expandTopology } = await import('../dist/schema.js');
+const LAYOUT_NAME = args.find((a) => a.startsWith('--layout='))?.slice(9) ?? (String(file).includes('monorepo') ? 'b' : 'a');
 const { runDecision, continueDecision } = await import('../dist/handoff.js');
 
 // Parse exactly like the MCP SDK does, so defaults (e.g. node.change) are applied.
@@ -57,7 +60,9 @@ while (outcome.status === 'question') {
     };
   }
   const deepDives = outcome.dives.map((x) => simulatedDeepDive(decision, x.optionId));
-  const r = await continueDecision({ decisionId: decision.id, answers, revise, deepDives }, { signal: ac.signal });
+  // the layout is chosen once per decision, with the first deep dive
+  const diveLayout = deepDives.length && !decision.diveLayout ? layouts()[LAYOUT_NAME] : undefined;
+  const r = await continueDecision({ decisionId: decision.id, answers, revise, diveLayout, deepDives }, { signal: ac.signal });
   if (!r.ok) {
     console.error('continue failed:', r.error);
     process.exit(1);
@@ -67,111 +72,187 @@ while (outcome.status === 'question') {
 console.log('Outcome:', JSON.stringify(outcome, null, 2));
 process.exit(0);
 
-// A complete, made-up deep dive built from the option itself, so every section of the page shows.
+// Two made-up layouts. A real agent picks the blocks that explain ITS decision best.
+// (A function: the simulation loop above runs before a const down here would be initialised.)
+function layouts() {
+  return {
+  a: DiveLayout.parse({
+    sections: [
+      { title: 'What changes', blocks: [{ id: 'impact', kind: 'impact' }, { id: 'perf', kind: 'metrics', title: 'Measured today, estimated after' }] },
+      { title: 'Structure', blocks: [{ id: 'flow', kind: 'graph', title: 'Data flow' }, { id: 'modules', kind: 'tree', title: 'Modules' }] },
+      { title: 'How the code would look', blocks: [{ id: 'files', kind: 'files' }, { id: 'usage', kind: 'code', title: 'Usage' }] },
+      { title: 'Behaviour', blocks: [{ id: 'request', kind: 'sequence', title: 'Checkout request' }, { id: 'journeys', kind: 'steps', title: 'Journeys' }] },
+      { title: 'How users see it', blocks: [{ id: 'screens', kind: 'wireframes' }] },
+      { title: 'Plan and risks', blocks: [{ id: 'plan', kind: 'timeline' }, { id: 'risks', kind: 'risks' }, { id: 'areas', kind: 'areas', title: 'Code impact' }] },
+    ],
+  }),
+  b: DiveLayout.parse({
+    sections: [
+      { title: 'Repository layout', blocks: [{ id: 'repo', kind: 'tree' }] },
+      { title: 'Pipeline', blocks: [{ id: 'pipeline', kind: 'graph', title: 'CI and deploys' }, { id: 'ci', kind: 'metrics', title: 'CI per change' }] },
+      { title: 'Cost at scale', blocks: [{ id: 'cost', kind: 'chart' }] },
+      { title: 'Shared contracts', blocks: [{ id: 'types', kind: 'entities', title: 'API types' }, { id: 'owners', kind: 'table', title: 'Ownership' }] },
+      { title: 'Release', blocks: [{ id: 'release', kind: 'sequence', title: 'A cross-cutting change' }, { id: 'runbook', kind: 'steps', title: 'Runbooks' }] },
+      { title: 'Notes', blocks: [{ id: 'note', kind: 'text' }] },
+      { title: 'Plan', blocks: [{ id: 'plan', kind: 'timeline' }, { id: 'risks', kind: 'risks' }] },
+    ],
+  }),
+  };
+}
+
+// A complete, made-up deep dive built from the option itself, so every block of the layout shows.
 // A real agent reads the codebase and sends specific content instead.
 function simulatedDeepDive(decision, optionId) {
   const o = decision.request.options.find((x) => x.id === optionId);
+  const heavy = o.effort === 'high' ? 2 : o.effort === 'medium' ? 1.5 : 1;
   const chips = o.pros.map((p) => p.split(/[,.;:(]/)[0].trim().split(/\s+/).slice(0, 5).join(' ')).slice(0, 5);
-  const graph = o.topology ?? {
-    nodes: [{ id: 'ui', label: 'UI', kind: 'component' }, { id: 'core', label: o.name.slice(0, 40), kind: 'module', change: 'added' }],
-    edges: [{ from: 'ui', to: 'core', label: 'uses', change: 'added' }],
-  };
-  // Rough guess for the simulation only: a real agent knows whether users would see a difference.
-  const uiChanges = /sign|login|session|cookie|screen|page|form/i.test(`${o.name} ${o.summary}`);
-  const raw = {
-    optionId,
-    uiChanges,
-    benefits: chips.length ? chips : ['Simpler code'],
-    impact: [
-      { dimension: 'Scalability', score: 1, note: 'Simulated: more room to grow' },
-      { dimension: 'Security', score: o.risk === 'high' ? -1 : 1, note: 'Simulated: depends on the risk level' },
-      { dimension: 'Performance', score: 2, note: 'Simulated: fewer round-trips' },
-      { dimension: 'Maintainability', score: -1, note: 'Simulated: more moving parts to keep in sync' },
-      { dimension: 'Debugging', score: -1, note: 'Simulated: one more layer to trace' },
-      { dimension: 'UX/UI', score: 0, note: 'Simulated: no visible change' },
-      { dimension: 'Team effort', score: o.effort === 'high' ? -2 : o.effort === 'medium' ? -1 : 0, note: `Effort is ${o.effort}` },
-    ],
-    dataFlow: { caption: 'Simulated: the option topology, as a data flow', graph },
-    mentalModel: {
-      caption: 'Simulated: what a developer keeps in mind',
-      graph: {
-        nodes: [
-          { id: 'state', label: 'State', kind: 'store' },
-          { id: 'logic', label: 'Business rules', kind: 'module', change: 'modified' },
-          { id: 'view', label: 'Views', kind: 'component' },
-          { id: 'new', label: 'New concept', kind: 'module', change: 'added' },
-        ],
-        edges: [
-          { from: 'view', to: 'logic', label: 'calls' },
-          { from: 'logic', to: 'state', label: 'reads/writes' },
-          { from: 'logic', to: 'new', label: 'delegates', change: 'added' },
-        ],
-      },
-    },
-    wireframes: !uiChanges ? [] : [
-      {
-        screen: 'Sign in',
-        note: 'Simulated example',
-        before: { blocks: [{ kind: 'header', label: 'Sign in' }, { kind: 'input', label: 'Email' }, { kind: 'input', label: 'Password' }, { kind: 'button', label: 'Sign in' }] },
-        after: {
-          blocks: [
-            { kind: 'header', label: 'Sign in' },
-            { kind: 'input', label: 'Email' },
-            { kind: 'input', label: 'Password', change: 'modified' },
-            { kind: 'text', label: 'Stay signed in on this device', change: 'added' },
-            { kind: 'button', label: 'Sign in' },
-            { kind: 'toast', label: 'Session renewed', change: 'added' },
+  const risks = o.cons.slice(0, 4).map((c, i) => ({
+    risk: c.slice(0, 80),
+    likelihood: ['high', 'medium', 'low', 'medium'][i],
+    impact: ['medium', 'high', 'low', 'low'][i],
+    mitigation: 'Simulated mitigation',
+  }));
+  const plan = [
+    { phase: 'Spike', weeks: 0.5 },
+    { phase: 'Core change', weeks: 1.5 * heavy },
+    { phase: 'Migrate callers', weeks: heavy },
+    { phase: 'Hardening', weeks: 1 },
+  ];
+  const blocks =
+    LAYOUT_NAME === 'b'
+      ? {
+          repo: {
+            caption: 'Simulated',
+            items: [
+              { path: 'apps/web', change: 'added', note: 'was shop-web' },
+              { path: 'apps/api', change: 'added', note: 'was shop-api' },
+              { path: 'packages/api-types', change: 'added' },
+              { path: 'packages/api-types/src/order.ts', change: 'added' },
+              { path: 'apps/web/types/api.ts', change: 'removed', note: 'copied by hand today' },
+              { path: '.github/workflows/ci.yml', change: 'modified' },
+            ],
+          },
+          pipeline: {
+            caption: 'Simulated: only affected apps build',
+            nodes: [
+              { id: 'push', label: 'git push', kind: 'event' },
+              { id: 'affected', label: 'affected graph', kind: 'job', change: 'added' },
+              { id: 'web', label: 'build web', kind: 'job' },
+              { id: 'api', label: 'build api', kind: 'job' },
+              { id: 'fly', label: 'Fly.io', kind: 'external' },
+            ],
+            edges: [
+              { from: 'push', to: 'affected', change: 'added' },
+              { from: 'affected', to: 'web', label: 'if changed', change: 'added' },
+              { from: 'affected', to: 'api', label: 'if changed', change: 'added' },
+              { from: 'web', to: 'fly', label: 'deploy' },
+              { from: 'api', to: 'fly', label: 'deploy' },
+            ],
+          },
+          ci: [
+            { label: 'CI time per change', unit: 'min', today: 11, after: 7 * heavy, better: 'lower', note: 'estimate' },
+            { label: 'PRs per feature', today: 2, after: 1, better: 'lower' },
+            { label: 'Repo size', unit: 'MB', today: 180, after: 260, better: 'lower' },
           ],
-        },
-      },
-      {
-        screen: 'Profile',
-        after: { blocks: [{ kind: 'header', label: 'Profile' }, { kind: 'image', label: 'Avatar' }, { kind: 'card', label: 'Live role badge', change: 'removed' }, { kind: 'list', label: 'Bookings' }] },
-      },
-    ],
-    fileChanges: simulatedFileChanges(o),
-    journeys: [
-      {
-        feature: 'Login flow',
-        summary: 'Simulated: one step fewer for returning users',
-        steps: [
-          { label: 'Open app', actor: 'user' },
-          { label: 'Enter credentials', actor: 'user' },
-          { label: 'Verify token', actor: 'system', change: 'modified', note: 'Checked locally' },
-          { label: 'Refresh session silently', actor: 'system', change: 'added' },
-          { label: 'Re-enter password', actor: 'user', change: 'removed' },
-          { label: 'See dashboard', actor: 'user' },
-        ],
-      },
-      {
-        feature: 'Booking flow',
-        steps: [
-          { label: 'Pick a service', actor: 'user' },
-          { label: 'Choose a slot', actor: 'user' },
-          { label: 'Check availability', actor: 'system', change: 'modified' },
-          { label: 'Confirm booking', actor: 'user' },
-        ],
-      },
-    ],
-    roadmap: [
-      { phase: 'Spike', weeks: 0.5 },
-      { phase: 'Core change', weeks: o.effort === 'high' ? 4 : 1.5 },
-      { phase: 'Migrate callers', weeks: o.effort === 'high' ? 3 : 1 },
-      { phase: 'Hardening', weeks: 1 },
-    ],
-    risks: o.cons.slice(0, 4).map((c, i) => ({
-      risk: c.slice(0, 80),
-      likelihood: ['high', 'medium', 'low', 'medium'][i],
-      impact: ['medium', 'high', 'low', 'low'][i],
-      mitigation: 'Simulated mitigation',
-    })),
-    codeImpact: [
-      { area: 'app/stores', size: 'large', files: 6 },
-      { area: 'app/middleware', size: 'medium', files: 2 },
-      { area: 'api/dependencies', size: 'small', files: 1 },
-    ],
-  };
-  return DeepDive.parse(raw); // same validation as the MCP tool
+          cost: { unit: '$/month', series: ['today', 'with this option'], items: [{ label: '2 devs', values: [20, 22] }, { label: '4 devs', values: [40, 38] }, { label: '10 devs', values: [100, 80 * heavy] }] },
+          types: {
+            entities: [
+              { id: 'order', name: 'Order', fields: [{ name: 'id', type: 'uuid' }, { name: 'status', type: 'enum', change: 'modified' }, { name: 'total', type: 'money' }] },
+              { id: 'line', name: 'OrderLine', change: 'added', fields: [{ name: 'sku', type: 'string' }, { name: 'qty', type: 'int' }] },
+              { id: 'user', name: 'User', fields: [{ name: 'email', type: 'string' }, { name: 'legacyId', type: 'int', change: 'removed' }] },
+            ],
+            relations: [{ from: 'user', to: 'order', cardinality: '1-n', label: 'places' }, { from: 'order', to: 'line', cardinality: '1-n' }],
+          },
+          owners: { columns: ['Area', 'Owner', 'Deploys'], rows: [['apps/web', 'frontend', 'on merge'], ['apps/api', 'backend', 'on merge'], ['packages/api-types', 'both', 'with its users']] },
+          release: {
+            participants: [{ id: 'dev', label: 'Developer' }, { id: 'gh', label: 'GitHub' }, { id: 'ci', label: 'CI' }, { id: 'fly', label: 'Fly.io' }],
+            messages: [
+              { from: 'dev', to: 'gh', label: 'one PR: api + web', change: 'modified' },
+              { from: 'gh', to: 'ci', label: 'run affected builds', change: 'added' },
+              { from: 'ci', to: 'ci', label: 'type-check shared types', change: 'added' },
+              { from: 'dev', to: 'gh', label: 'second PR in web repo', change: 'removed' },
+              { from: 'ci', to: 'fly', label: 'deploy api, then web' },
+            ],
+          },
+          runbook: [
+            { title: 'Migration', steps: [{ label: 'Merge histories', actor: 'dev', change: 'added' }, { label: 'Move CI', actor: 'CI', change: 'added' }, { label: 'Archive old repos', actor: 'ops', change: 'added' }] },
+            { title: 'Hotfix', steps: [{ label: 'Branch from main', actor: 'dev' }, { label: 'Build affected', actor: 'CI', change: 'modified' }, { label: 'Deploy', actor: 'CI' }] },
+          ],
+          note: { tone: 'warning', markdown: `*Simulated.* With **${o.name}**, Go and Node tooling share one CI config: pin both versions.` },
+          plan,
+          risks,
+        }
+      : {
+          impact: [
+            { dimension: 'Scalability', score: 1, note: 'Simulated: more room to grow' },
+            { dimension: 'Security', score: o.risk === 'high' ? -1 : 1, note: 'Simulated: depends on the risk level' },
+            { dimension: 'Performance', score: 2, note: 'Simulated: fewer re-renders' },
+            { dimension: 'Maintainability', score: -1, note: 'Simulated: more moving parts to keep in sync' },
+            { dimension: 'Debugging', score: -1, note: 'Simulated: one more layer to trace' },
+            { dimension: 'Team effort', score: o.effort === 'high' ? -2 : o.effort === 'medium' ? -1 : 0, note: `Effort is ${o.effort}` },
+          ],
+          perf: [
+            { label: 'Re-renders per add-to-cart', today: 38, after: Math.round(38 / (heavy * 3)), better: 'lower', note: 'estimate' },
+            { label: 'Bundle size', unit: 'kB', today: 212, after: 212 + 3 * heavy, better: 'lower' },
+          ],
+          flow: o.topology
+            ? { caption: 'Simulated: the option diagram as a data flow', ...expandTopology(decision.request.currentTopology, o.topology) }
+            : { nodes: [{ id: 'ui', label: 'UI', kind: 'component' }, { id: 'core', label: o.name.slice(0, 40), change: 'added' }], edges: [{ from: 'ui', to: 'core', change: 'added' }] },
+          modules: {
+            items: [
+              { path: 'src/stores/cart.ts', change: 'removed' },
+              { path: 'src/state/cart', change: 'added' },
+              { path: 'src/state/cart/totals.ts', change: 'added', note: 'derived' },
+              { path: 'src/components/Cart.tsx', change: 'modified' },
+            ],
+          },
+          files: simulatedFileChanges(o),
+          usage: { language: 'ts', caption: 'Simulated', before: 'const total = useCart((s) => s.total);', after: 'const total = useAtomValue(cartTotalAtom);' },
+          request: {
+            participants: [{ id: 'view', label: 'CartView' }, { id: 'state', label: 'State' }, { id: 'api', label: 'API' }],
+            messages: [
+              { from: 'view', to: 'state', label: 'add item' },
+              { from: 'state', to: 'api', label: 'POST /cart', change: 'modified' },
+              { from: 'state', to: 'state', label: 'recompute totals', change: 'added', note: 'derived' },
+              { from: 'view', to: 'view', label: 'useMemo totals', change: 'removed' },
+              { from: 'state', to: 'view', label: 'notify subscribers' },
+            ],
+          },
+          journeys: [
+            {
+              title: 'Checkout',
+              summary: 'Simulated: one step fewer for returning users',
+              steps: [
+                { label: 'Open cart', actor: 'user' },
+                { label: 'Recalculate totals', actor: 'system', change: 'modified', note: 'derived state' },
+                { label: 'Re-enter address', actor: 'user', change: 'removed' },
+                { label: 'Pay', actor: 'user' },
+              ],
+            },
+            { title: 'Release', steps: [{ label: 'Merge', actor: 'dev' }, { label: 'Canary', actor: 'CI', change: 'added' }, { label: 'Rollout', actor: 'CI' }] },
+          ],
+          // shown for one option only: the other one has no visible change, so it leaves the block out
+          ...(optionId === decision.request.options[0].id
+            ? {}
+            : {
+                screens: [
+                  {
+                    screen: 'Cart',
+                    note: 'Simulated example',
+                    before: { blocks: [{ kind: 'header', label: 'Cart' }, { kind: 'list', label: 'Items' }, { kind: 'button', label: 'Checkout' }] },
+                    after: { blocks: [{ kind: 'header', label: 'Cart' }, { kind: 'list', label: 'Items' }, { kind: 'text', label: 'Live total', change: 'added' }, { kind: 'button', label: 'Checkout' }] },
+                  },
+                ],
+              }),
+          plan,
+          risks,
+          areas: [
+            { area: 'src/stores', size: heavy > 1 ? 'large' : 'medium', files: 6 },
+            { area: 'src/components', size: 'medium', files: 12 },
+            { area: 'tests', size: 'small', files: 2 },
+          ],
+        };
+  return { optionId, benefits: chips.length ? chips : ['Simpler code'], blocks };
 }
 
 // Forecasts for files that exist in THIS folder (the preview's project root), so the deep dive's

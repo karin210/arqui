@@ -354,6 +354,7 @@ function topologyViews() {
 function renderTopologyTabs() {
   const views = topologyViews();
   const block = $('topo-block');
+  $('topo-h').textContent = state.req.topologyTitle || 'Architecture';
   if (!views.length) return void (block.hidden = true);
   if (!state.view || !views.some((v) => v.key === state.view)) {
     state.view = (views.find((v) => !v.isToday) ?? views[0]).key;
@@ -381,7 +382,7 @@ function renderTopologyTabs() {
   const { svg, diff } = diagram(view.topo, base, !!view.isToday, view.label, { showDropped: state.showDropped });
   const fig = $('topo');
   const { scrollLeft, scrollTop } = fig;
-  fig.replaceChildren(h('figcaption', { class: 'topo-diff' }, view.isToday ? 'The architecture today' : `${view.label}, ${diff}`), svg);
+  fig.replaceChildren(h('figcaption', { class: 'topo-diff' }, view.isToday ? 'As it is today' : `${view.label}, ${diff}`), svg);
   block.hidden = false;
   applyZoom();
   fig.scrollLeft = scrollLeft; // re-renders (polls, selection) keep the zoomed-in spot

@@ -3,11 +3,11 @@
 // prepared, then renders it graphically. Confirming stays on the decision page: "Select this
 // option" selects it there (BroadcastChannel between same-origin tabs).
 // SECURITY: all data was written by an LLM: text nodes only, never HTML, never style attributes.
-import { $, h, api, decisionId, LEVEL, badge, fit, diagram, showBanner, setWorkspace, enhanceRefs, wireEditorPicker, loadRefs, refs, fileLink } from './shared.js';
+import { $, h, s, api, decisionId, markdown, LEVEL, badge, fit, diagram, showBanner, setWorkspace, enhanceRefs, wireEditorPicker, loadRefs, refs, fileLink } from './shared.js';
 
 const optionId = decodeURIComponent(location.pathname.split('/')[4] ?? '');
 const POLL_MS = 2000;
-const state = { snap: null, version: -1, closed: false, requested: false, renderedAt: null, journey: 0, timers: [] };
+const state = { snap: null, version: -1, closed: false, requested: false, rendered: null, timers: [] };
 
 boot();
 
@@ -84,8 +84,10 @@ function apply(data) {
   const dive = (data.dives ?? []).find((x) => x.optionId === optionId);
   if (dive?.status === 'ready') {
     $('preparing').hidden = true;
-    if (state.renderedAt !== dive.readyAt) renderDive(dive.data, req);
-    state.renderedAt = dive.readyAt;
+    // re-render only when the dive or the layout changed: a re-render resets open tabs and file views
+    const key = `${dive.readyAt}|${JSON.stringify(data.diveLayout)}`;
+    if (state.rendered !== key) renderDive(dive.data, data.diveLayout);
+    state.rendered = key;
     const updatedLater = data.revisions?.some((r) => r.updated.includes(optionId) && r.at > dive.readyAt);
     if (updatedLater && !state.closed)
       showBanner('warn', 'This option changed after the deep dive was prepared.', 'The agent updated it during the discussion; some details below may be out of date.');
@@ -123,30 +125,46 @@ function renderStatus(dive, data) {
 }
 
 // ---------- the deep dive ----------
-const SECTIONS = [
-  ['impact', 'Impact', (d) => impactSection(d.impact)],
-  ['looks', 'How the app would look', (d) => (d.uiChanges ? wireframesSection(d.wireframes) : null)],
-  ['code-look', 'How the code would look', (d) => filesSection(d.fileChanges)],
-  ['flow', 'Data flow', (d) => graphSection(d.dataFlow, 'Data flow')],
-  ['model', 'Mental model', (d) => graphSection(d.mentalModel, 'Mental model')],
-  ['journeys', 'Customer journeys', (d) => journeysSection(d.journeys)],
-  ['roadmap', 'Roadmap', (d) => roadmapSection(d.roadmap)],
-  ['risks', 'Risks', (d) => risksSection(d.risks)],
-  ['code', 'Code impact', (d) => codeSection(d.codeImpact)],
-];
+// The agent chose the layout once for the decision (sections of blocks, most important first);
+// every option fills the same blocks, so the pages of different options compare. A block this
+// option leaves out is skipped, and so is a section left empty.
+const RENDER = {
+  impact: impactBlock,
+  metrics: metricsBlock,
+  chart: chartBlock,
+  graph: graphBlock,
+  tree: treeBlock,
+  sequence: sequenceBlock,
+  entities: entitiesBlock,
+  table: tableBlock,
+  timeline: timelineBlock,
+  risks: risksBlock,
+  files: filesBlock,
+  code: codeBlock,
+  wireframes: wireframesBlock,
+  steps: stepsBlock,
+  areas: areasBlock,
+  text: textBlock,
+};
 
-function renderDive(d) {
-  $('ui-badge')?.remove();
-  $('badges').append(
-    h('div', { class: `badge ${d.uiChanges ? 'lv-fit' : 'lv-none'}`, id: 'ui-badge' }, h('dt', {}, 'UI'), h('dd', {}, d.uiChanges ? 'changes' : 'no visible change'))
-  );
+function renderDive(d, layout) {
   $('benefits').replaceChildren(...d.benefits.map((b) => h('li', {}, b)));
   $('benefits-block').hidden = false;
 
-  const rendered = SECTIONS.map(([id, title, fn]) => {
-    const body = fn(d);
-    return body ? { id, title, el: block(id, title, body) } : null;
-  }).filter(Boolean);
+  const rendered = (layout?.sections ?? [])
+    .map((sec, i) => {
+      const items = sec.blocks
+        .map((b) => {
+          const data = d.blocks?.[b.id];
+          const body = data == null ? null : RENDER[b.kind]?.(data, b);
+          return body ? h('div', { class: `dblock k-${b.kind}` }, b.title ? h('h3', { class: 'dblock-h' }, b.title) : null, body) : null;
+        })
+        .filter(Boolean);
+      if (!items.length) return null;
+      const id = `s${i + 1}`;
+      return { id, title: sec.title, el: section(id, sec.title, h('div', { class: `dgrid n${items.length}` }, items), i === 0) };
+    })
+    .filter(Boolean);
 
   $('toc').replaceChildren(h('ul', {}, rendered.map((x) => h('li', {}, h('a', { href: `#${x.id}` }, x.title)))));
   $('toc').hidden = rendered.length < 2;
@@ -154,13 +172,21 @@ function renderDive(d) {
   enhanceRefs($('main'));
 }
 
-function block(id, title, body) {
-  return h('section', { class: 'block', id, 'aria-labelledby': `${id}-h` }, h('header', { class: 'block-head' }, h('h2', { id: `${id}-h` }, title)), body);
+function section(id, title, body, lead) {
+  return h(
+    'section',
+    { class: `block dsec${lead ? ' lead' : ''}`, id, 'aria-labelledby': `${id}-h` },
+    h('header', { class: 'block-head' }, h('h2', { id: `${id}-h` }, title)),
+    body
+  );
 }
 
+const MARK = { added: '+', modified: '~', removed: '−' };
+const mark = (change) => (MARK[change] ? h('span', { class: `cmark ch-${change}`, 'aria-label': change, title: change }, MARK[change]) : null);
+const fmtNum = (n) => (Math.abs(n) >= 1000 ? n.toLocaleString(undefined, { maximumFractionDigits: 0 }) : String(Number(n.toFixed(2))));
+
 // Impact: a diverging bar per dimension, -2 (worse) .. +2 (better). A table underneath.
-function impactSection(impact) {
-  if (!impact?.length) return null;
+function impactBlock(impact) {
   const sign = (n) => (n > 0 ? `+${n}` : String(n));
   return h(
     'div',
@@ -186,16 +212,14 @@ function impactSection(impact) {
   );
 }
 
-// Data flow / mental model: the shared graph renderer, with explicit edge changes.
-function graphSection(g, label) {
-  if (!g?.graph) return null;
-  const { svg } = diagram(g.graph, null, false, label, { showDropped: true });
-  return h('figure', { class: 'topo' }, g.caption ? h('figcaption', { class: 'topo-diff' }, g.caption) : null, svg);
+// Boxes and arrows: the shared graph renderer, with explicit changes on nodes and edges.
+function graphBlock(g, b) {
+  const { svg } = diagram({ nodes: g.nodes, edges: g.edges }, null, false, b.title ?? 'Diagram', { showDropped: true });
+  return h('div', {}, h('figure', { class: 'topo' }, g.caption ? h('figcaption', { class: 'topo-diff' }, g.caption) : null, svg), changeLegend(g.nodes.concat(g.edges)));
 }
 
 // A few example screens, before and after, as low-fidelity wireframes.
-function wireframesSection(list) {
-  if (!list?.length) return null;
+function wireframesBlock(list) {
   return h(
     'div',
     { class: 'wire-examples' },
@@ -218,7 +242,6 @@ function wireframesSection(list) {
 }
 
 function phone(screen, label) {
-  const MARK = { added: '+', modified: '~', removed: '−' };
   return h(
     'div',
     { class: 'phone' },
@@ -229,7 +252,7 @@ function phone(screen, label) {
       screen.blocks.map((b) =>
         h(
           'li',
-          { class: `wb wb-${b.kind} ch-${b.change}`, title: `${b.kind}${b.change !== 'unchanged' ? ` (${b.change})` : ''}` },
+          { class: `wb wb-${b.kind} ch-${b.change ?? 'unchanged'}`, title: `${b.kind}${b.change && b.change !== 'unchanged' ? ` (${b.change})` : ''}` },
           h('span', { class: 'wb-label' }, b.label),
           MARK[b.change] ? h('span', { class: 'wb-mark', 'aria-label': b.change }, MARK[b.change]) : null
         )
@@ -251,8 +274,7 @@ const STATUS = {
 };
 const FOCUS_ABOVE = 300; // bigger projects: show only the files that change
 
-function filesSection(changes) {
-  if (!changes?.length) return null;
+function filesBlock(changes) {
   const box = h('div', { class: 'files' });
   state.files = {
     changes,
@@ -605,16 +627,16 @@ function codePane(title, filePath, rows, side, error) {
   );
 }
 
-// Feature chips; the chosen feature's journey as ordered steps.
-function journeysSection(list) {
-  if (!list?.length) return null;
+// Ordered flows (user journeys, runbooks, procedures): one tab per flow, its steps in order.
+function stepsBlock(list) {
   const wrap = h('div', { class: 'journeys' });
+  let current = 0;
   const draw = () => {
-    const j = list[state.journey] ?? list[0];
+    const j = list[current] ?? list[0];
     wrap.replaceChildren(
       h(
         'nav',
-        { class: 'chips', role: 'tablist', 'aria-label': 'Features' },
+        { class: 'chips', role: 'tablist', 'aria-label': 'Flows' },
         list.map((x, i) =>
           h(
             'button',
@@ -622,13 +644,13 @@ function journeysSection(list) {
               type: 'button',
               class: 'chip',
               role: 'tab',
-              'aria-selected': String(i === state.journey),
+              'aria-selected': String(i === current),
               onclick: () => {
-                state.journey = i;
+                current = i;
                 draw();
               },
             },
-            x.feature
+            x.title
           )
         )
       ),
@@ -638,24 +660,30 @@ function journeysSection(list) {
         j.summary ? h('figcaption', { class: 'topo-diff' }, j.summary) : null,
         h(
           'ol',
-          { class: 'journey', 'aria-label': `${j.feature} steps` },
-          j.steps.map((st, i) =>
-            h(
+          { class: 'journey', 'aria-label': `${j.title} steps` },
+          j.steps.map((st, i) => {
+            const change = st.change ?? 'unchanged';
+            return h(
               'li',
-              { class: `jstep ch-${st.change} actor-${st.actor}` },
+              { class: `jstep ch-${change} actor-${st.actor === 'user' ? 'user' : 'system'}` },
               h('span', { class: 'jnum', 'aria-hidden': 'true' }, String(i + 1)),
-              h('span', { class: 'jactor' }, st.actor === 'user' ? 'User' : 'System'),
-              h(st.change === 'removed' ? 'del' : 'p', { class: 'jlabel' }, st.label),
-              st.change !== 'unchanged' ? h('span', { class: `jchange ch-${st.change}` }, st.change) : null,
+              st.actor ? h('span', { class: 'jactor' }, st.actor) : null,
+              h(change === 'removed' ? 'del' : 'p', { class: 'jlabel' }, st.label),
+              change !== 'unchanged' ? h('span', { class: `jchange ch-${change}` }, change) : null,
               st.note ? h('p', { class: 'jnote' }, st.note) : null
-            )
-          )
+            );
+          })
         )
       )
     );
   };
   draw();
   return h('div', {}, wrap, legend());
+}
+
+// The change legend, only when something in the block is marked.
+function changeLegend(items) {
+  return items.some((x) => x.change && x.change !== 'unchanged') ? legend() : null;
 }
 
 function legend() {
@@ -670,8 +698,7 @@ function legend() {
 }
 
 // Phases on one timeline, proportional to their effort.
-function roadmapSection(phases) {
-  if (!phases?.length) return null;
+function timelineBlock(phases) {
   const total = phases.reduce((n, p) => n + p.weeks, 0);
   const wk = (n) => `${Number.isInteger(n) ? n : n.toFixed(1)} wk`;
   return h(
@@ -691,8 +718,7 @@ function roadmapSection(phases) {
 }
 
 // Likelihood × impact matrix with numbered risks, plus the list with mitigations.
-function risksSection(risks) {
-  if (!risks?.length) return null;
+function risksBlock(risks) {
   const L = ['low', 'medium', 'high'];
   const cell = (lik, imp) => {
     const here = risks.map((r, i) => ({ r, i })).filter(({ r }) => r.likelihood === lik && r.impact === imp);
@@ -719,8 +745,7 @@ function risksSection(risks) {
 }
 
 // Which parts of the codebase change, and how much.
-function codeSection(areas) {
-  if (!areas?.length) return null;
+function areasBlock(areas) {
   const W = { small: 33, medium: 66, large: 100 };
   return h(
     'div',
@@ -741,6 +766,232 @@ function codeSection(areas) {
       )
     )
   );
+}
+
+// Numbers today vs with this option: two bars per metric on a shared scale, and the delta.
+function metricsBlock(list) {
+  return h(
+    'div',
+    { class: 'table-wrap' },
+    h(
+      'table',
+      { class: 'metrics' },
+      h('caption', { class: 'visually-hidden' }, 'Metrics today and with this option'),
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Metric'), h('th', { scope: 'col' }, 'Today → with this option'), h('th', { scope: 'col' }, 'Change'))),
+      h(
+        'tbody',
+        {},
+        list.map((m) => {
+          const unit = m.unit ? ` ${m.unit}` : '';
+          const max = Math.max(Math.abs(m.today ?? 0), Math.abs(m.after)) || 1;
+          const bar = (v, cls) => {
+            const el = h('span', { class: `mbar ${cls}` });
+            el.style.width = `${Math.max(2, (70 * Math.abs(v)) / max)}%`; // 70%: room for the value label
+            return h('span', { class: 'mtrack' }, el, h('span', { class: 'mval' }, `${fmtNum(v)}${unit}`));
+          };
+          let delta = h('span', { class: 'mdelta same' }, '–');
+          if (m.today != null && m.today !== m.after) {
+            const good = m.better === 'lower' ? m.after < m.today : m.after > m.today;
+            const pct = m.today !== 0 ? Math.round((100 * (m.after - m.today)) / Math.abs(m.today)) : null;
+            delta = h('span', { class: `mdelta ${good ? 'good' : 'bad'}` }, pct == null ? `${m.after > m.today ? '+' : ''}${fmtNum(m.after - m.today)}${unit}` : `${pct > 0 ? '+' : ''}${pct}%`);
+          } else if (m.today != null) delta = h('span', { class: 'mdelta same' }, 'same');
+          return h(
+            'tr',
+            {},
+            h('th', { scope: 'row' }, m.label, m.note ? h('span', { class: 'note' }, m.note) : null),
+            h('td', { class: 'mbars' }, m.today != null ? bar(m.today, 'today') : null, bar(m.after, 'after')),
+            h('td', {}, delta)
+          );
+        })
+      )
+    ),
+    h('ul', { class: 'legend' }, h('li', {}, h('span', { class: 'sw sw-today', 'aria-hidden': 'true' }), 'Today'), h('li', {}, h('span', { class: 'sw sw-after', 'aria-hidden': 'true' }), 'With this option'))
+  );
+}
+
+// Grouped horizontal bars: one row per item, one bar per series, on a shared scale.
+function chartBlock(c) {
+  const max = Math.max(...c.items.flatMap((it) => it.values.map(Math.abs))) || 1;
+  const unit = c.unit ? ` ${c.unit}` : '';
+  return h(
+    'figure',
+    { class: 'chart' },
+    h('ul', { class: 'legend' }, c.series.map((name, i) => h('li', {}, h('span', { class: `sw sw-s${i}`, 'aria-hidden': 'true' }), name))),
+    h(
+      'dl',
+      { class: 'bars' },
+      c.items.map((it) => [
+        h('dt', {}, it.label),
+        h(
+          'dd',
+          {},
+          it.values.map((v, i) => {
+            const el = h('span', { class: `cbar2 s${i}`, title: `${c.series[i]}: ${fmtNum(v)}${unit}` });
+            el.style.width = `${Math.max(1, (75 * Math.abs(v)) / max)}%`;
+            return h('span', { class: 'crow' }, el, h('span', { class: 'cval' }, `${fmtNum(v)}${unit}`));
+          })
+        ),
+      ])
+    )
+  );
+}
+
+// A hierarchy from slash paths; parents are implied. Changed entries are marked.
+function treeBlock(t) {
+  const root = { children: new Map(), item: null };
+  for (const it of t.items) {
+    let node = root;
+    for (const part of it.path.split('/').filter(Boolean)) {
+      if (!node.children.has(part)) node.children.set(part, { children: new Map(), item: null });
+      node = node.children.get(part);
+    }
+    node.item = it;
+  }
+  const list = (node) =>
+    h(
+      'ul',
+      { class: 'btree' },
+      [...node.children].map(([name, n]) => {
+        const change = n.item?.change ?? 'unchanged';
+        return h(
+          'li',
+          { class: `ch-${change}` },
+          h('span', { class: 'bt-row' }, h('span', { class: 'bt-name' }, n.children.size ? `${name}/` : name), mark(change), n.item?.note ? h('span', { class: 'bt-note' }, n.item.note) : null),
+          n.children.size ? list(n) : null
+        );
+      })
+    );
+  return h('div', {}, h('figure', { class: 'btree-fig' }, t.caption ? h('figcaption', { class: 'topo-diff' }, t.caption) : null, list(root)), changeLegend(t.items));
+}
+
+// Participants as columns, messages top to bottom (a sequence diagram).
+function sequenceBlock(q) {
+  const COL = 170;
+  const PAD = 20;
+  const HEAD = 36;
+  const ROW = 46;
+  const n = q.participants.length;
+  const col = new Map(q.participants.map((p, i) => [p.id, i]));
+  const x = (id) => PAD + col.get(id) * COL + COL / 2;
+  const top = PAD + HEAD + 34;
+  const w = PAD * 2 + n * COL;
+  const height = top + q.messages.length * ROW + 10;
+  const defs = s(
+    'defs',
+    {},
+    ['same', 'added', 'removed'].map((st) =>
+      s('marker', { id: `seq-${st}`, viewBox: '0 0 10 10', refX: '9', refY: '5', markerWidth: '7', markerHeight: '7', orient: 'auto-start-reverse' }, s('path', { d: 'M0,0 L10,5 L0,10 z', class: `arrow-${st}` }))
+    )
+  );
+  const heads = q.participants.map((p) => {
+    const cx = x(p.id);
+    return s(
+      'g',
+      { class: 'seq-head' },
+      s('rect', { x: cx - (COL - 24) / 2, y: PAD, width: COL - 24, height: HEAD, rx: 8 }),
+      s('text', { x: cx, y: PAD + HEAD / 2 + 4, 'text-anchor': 'middle' }, p.label),
+      s('line', { x1: cx, y1: PAD + HEAD, x2: cx, y2: height - 4, class: 'seq-life' })
+    );
+  });
+  const msgs = q.messages.map((m, i) => {
+    const change = m.change ?? 'unchanged';
+    const st = change === 'added' ? 'added' : change === 'removed' ? 'removed' : 'same';
+    const y = top + i * ROW;
+    const x1 = x(m.from);
+    const x2 = x(m.to);
+    const label = `${i + 1}. ${m.label}`;
+    const title = s('title', {}, `${label}${m.note ? ` (${m.note})` : ''}${change !== 'unchanged' ? ` [${change}]` : ''}`);
+    if (m.from === m.to) {
+      return s(
+        'g',
+        { class: `seq-msg ${change}` },
+        title,
+        s('path', { d: `M${x1},${y} h34 v16 h-32`, 'marker-end': `url(#seq-${st})` }),
+        s('text', { x: x1 + 40, y: y + 4, class: 'seq-label' }, label)
+      );
+    }
+    const dir = x2 > x1 ? 1 : -1;
+    return s(
+      'g',
+      { class: `seq-msg ${change}` },
+      title,
+      s('line', { x1, y1: y, x2: x2 - dir * 2, y2: y, 'marker-end': `url(#seq-${st})` }),
+      s('text', { x: (x1 + x2) / 2, y: y - 7, 'text-anchor': 'middle', class: 'seq-label' }, label)
+    );
+  });
+  const svg = s('svg', { class: 'diagram seq', viewBox: `0 0 ${w} ${height}`, width: w, height, role: 'img', 'aria-label': q.caption ?? 'Sequence diagram' }, defs, heads, msgs);
+  return h('div', {}, h('figure', { class: 'topo' }, q.caption ? h('figcaption', { class: 'topo-diff' }, q.caption) : null, svg), changeLegend(q.messages));
+}
+
+// Data model: one card per entity with its fields, then the relations between them.
+function entitiesBlock(e) {
+  const name = new Map(e.entities.map((x) => [x.id, x.name]));
+  const CARD = { '1-1': '1 — 1', '1-n': '1 — n', 'n-n': 'n — n' };
+  return h(
+    'div',
+    { class: 'entities' },
+    h(
+      'div',
+      { class: 'ent-grid' },
+      e.entities.map((x) => {
+        const change = x.change ?? 'unchanged';
+        return h(
+          'article',
+          { class: `ent ch-${change}` },
+          h('header', { class: 'ent-head' }, h('strong', {}, x.name), mark(change)),
+          x.fields.length
+            ? h(
+                'ul',
+                { class: 'ent-fields' },
+                x.fields.map((f) => h('li', { class: `ch-${f.change ?? 'unchanged'}` }, h('span', { class: 'ef-name' }, f.name), f.type ? h('span', { class: 'ef-type' }, f.type) : null, mark(f.change)))
+              )
+            : null
+        );
+      })
+    ),
+    e.relations.length
+      ? h(
+          'ul',
+          { class: 'rels', 'aria-label': 'Relations' },
+          e.relations.map((r) => h('li', {}, h('strong', {}, name.get(r.from)), h('span', { class: 'rel-card' }, r.cardinality ? CARD[r.cardinality] : '→'), h('strong', {}, name.get(r.to)), r.label ? h('span', { class: 'hint' }, ` · ${r.label}`) : null))
+        )
+      : null,
+    changeLegend(e.entities.concat(e.entities.flatMap((x) => x.fields)))
+  );
+}
+
+function tableBlock(t) {
+  return h(
+    'div',
+    { class: 'table-wrap' },
+    h(
+      'table',
+      { class: 'btable' },
+      h('thead', {}, h('tr', {}, t.columns.map((c) => h('th', { scope: 'col' }, c)))),
+      h('tbody', {}, t.rows.map((r) => h('tr', {}, r.map((cell, i) => (i === 0 ? h('th', { scope: 'row' }, cell) : h('td', {}, cell))))))
+    )
+  );
+}
+
+// An illustrative snippet, optionally before/after. Not a project file: no links, no disk reads.
+function codeBlock(c) {
+  const pane = (title, text) =>
+    h(
+      'figure',
+      { class: 'code-pane' },
+      h('figcaption', {}, h('strong', {}, title), c.language ? h('code', {}, c.language) : null),
+      h('pre', { class: 'code-block', tabindex: '0', 'aria-label': title }, h('code', {}, toLines(text).map((l, i) => h('span', { class: 'cl', 'data-n': String(i + 1) }, `${l}\n`))))
+    );
+  return h(
+    'div',
+    { class: 'snippet' },
+    c.caption ? h('p', { class: 'topo-diff' }, c.caption) : null,
+    h('div', { class: `panes${c.before ? '' : ' single'}` }, c.before ? pane('Today', c.before) : null, pane(c.before ? 'With this option' : 'Example', c.after))
+  );
+}
+
+function textBlock(t) {
+  return h('div', { class: `callout tone-${t.tone ?? 'info'}` }, markdown(t.markdown));
 }
 
 // ---------- select in the decision tab ----------

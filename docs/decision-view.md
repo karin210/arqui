@@ -58,9 +58,11 @@ A matrix of criteria × options:
 
 It only appears when the agent sent criteria and scores.
 
-## Architecture
+## Diagram
 
-Tabs for **Today** and each option that has a topology.
+The agent names this section after what the diagram shows (*Service topology*, *CI pipeline*, *Module
+dependencies*…); it's *Architecture* by default. Tabs for **Today** and each option that has a topology. The
+agent sends each option's diagram as changes to today's, and arqui draws the full graph.
 
 | In the diagram | Meaning |
 |---|---|

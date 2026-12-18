@@ -9,6 +9,7 @@ import {
   bumpAll,
   addDeveloperMessage,
   addDiveRequest,
+  diveFilePaths,
   getAuthorized,
   hasOpenDecisions,
   settle,
@@ -173,10 +174,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const d = getAuthorized(file[1]!, tokenHeader(req));
     if (!d) return notFound(res);
     const rel = url.searchParams.get('path') ?? '';
-    const listed = d.dives.some((x) =>
-      x.data?.fileChanges.some((c) => (c.status === 'moved' || c.status === 'moved-edited' ? c.from : c.status === 'new' ? null : c.path) === rel)
-    );
-    if (!listed) return sendJson(res, 404, { error: 'not part of a deep dive' });
+    if (!diveFilePaths(d).has(rel)) return sendJson(res, 404, { error: 'not part of a deep dive' });
     const r = await readProjectFile(rel);
     return r.ok ? sendJson(res, 200, { path: rel, content: r.content }) : sendJson(res, r.status, { error: r.error });
   }

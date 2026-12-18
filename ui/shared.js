@@ -248,9 +248,9 @@ export function diagram(topo, base, isToday, label = 'Architecture', { showDropp
     return s(
       'g',
       { class: `node ${n.change}` },
-      s('title', {}, `${n.label} (${n.kind}${n.change !== 'unchanged' ? `, ${n.change}` : ''})`),
+      s('title', {}, `${n.label}${n.kind ? ` (${n.kind})` : ''}${n.change !== 'unchanged' ? ` [${n.change}]` : ''}`),
       s('rect', { x: p.x, y: p.y, width: NODE_W, height: NODE_H, rx: n.kind === 'external' ? 22 : 9 }),
-      s('text', { x: cx, y: p.y + 16, 'text-anchor': 'middle', class: 'kind' }, n.kind.toUpperCase()),
+      n.kind ? s('text', { x: cx, y: p.y + 16, 'text-anchor': 'middle', class: 'kind' }, n.kind.toUpperCase()) : null,
       lines.map((l, i) => s('text', { x: cx, y: textY[i], 'text-anchor': 'middle', class: 'label' }, l)),
       MARK[n.change] ? s('text', { x: p.x + NODE_W - 12, y: p.y + 17, 'text-anchor': 'middle', class: 'mark' }, MARK[n.change]) : null
     );
@@ -260,7 +260,7 @@ export function diagram(topo, base, isToday, label = 'Architecture', { showDropp
   const w = width + extraRight;
   const svg = s(
     'svg',
-    { class: 'diagram', viewBox: `0 0 ${w} ${height}`, width: w, height, role: 'img', 'aria-label': `Architecture diagram: ${label}` },
+    { class: 'diagram', viewBox: `0 0 ${w} ${height}`, width: w, height, role: 'img', 'aria-label': `Diagram: ${label}` },
     defs,
     s('g', {}, edgeEls),
     s('g', {}, nodeEls),

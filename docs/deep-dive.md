@@ -19,20 +19,44 @@ or two per option.
 
 ## What the page shows
 
-Sections appear only when the agent provided them, and a sticky index at the top links to each.
+The page is **composed by the agent** for the decision at hand. It picks the blocks that explain the decision
+best and puts the most important first. A library adoption might lead with a dependency graph and code; a
+monorepo question with the repository tree and the CI pipeline; a database change with the data model.
 
-| Section | Shown as |
+- **The header** is always the same: the option, the decision, effort/risk/reversibility, weighted fit and
+  the **main benefits** as chips.
+- **Sections** follow in the agent's order, with a sticky index at the top. The first section leads the page.
+  Blocks that share a section are shown side by side on wide screens.
+- **Every option of a decision uses the same layout,** so you can compare their pages tab by tab. A block that
+  doesn't apply to an option (no screens change, say) is left out of that option's page.
+
+| Block | Shown as |
 |---|---|
-| **Header** | The option, the decision, effort/risk/reversibility, weighted fit, whether the **UI** changes, and **main benefits** as chips |
-| **Impact** | Diverging bars from −2 (much worse) to +2 (much better) per dimension: scalability, security, performance, maintainability, debugging, UX/UI, plus criteria that matter for the project, with one line each |
-| **How the app would look** | **Only when the option changes what users see or do.** 1–3 **example** screens as low-fidelity wireframes, *Today* → *With this option*, with added, modified and removed blocks marked. These are examples, not a forecast of every change |
-| **How the code would look** | The project tree **today** and **with this option**, side by side, with up to **4** of the main touched files colour-coded: moved, moved and edited, new, edited, removed, with counts. Click a highlighted file to see it next to today's code (read from disk, so it's real). **Main changes** (the default) shows each change with 3 lines of context, its label, its real line numbers, and the skipped lines in between. **Whole file** shows the complete file, rebuilt by applying the agent's changes to today's file. New files show their main part. Changed lines get a light tint that you can turn off. Projects over 300 files show only the files that change |
-| **Data flow** | A graph of how data moves, with new and removed nodes and connections highlighted |
-| **Mental model** | A graph of the concepts a developer has to keep in mind with this option |
-| **Customer journeys** | One chip per affected feature (*Login flow*, *Cart flow*…). The chosen chip shows the journey as numbered steps: user steps solid, system steps dashed, changes marked |
-| **Roadmap** | Implementation phases on one timeline, each sized by its effort |
+| **Impact** | Diverging bars from −2 (much worse) to +2 (much better) per dimension, with one line each |
+| **Metrics** | Numbers today vs with this option as paired bars, and the change in green or red |
+| **Chart** | Grouped bars for up to 3 series |
+| **Graph** | Boxes and arrows, with added, modified and removed nodes and connections highlighted |
+| **Tree** | A hierarchy (repository, modules, resources) with changed entries marked |
+| **Sequence** | Participants as columns and messages top to bottom, with changes marked |
+| **Entities** | A card per entity with its fields, and the relations between them |
+| **Table** | A plain table |
+| **Timeline** | Implementation phases on one timeline, each sized by its effort |
 | **Risks** | A likelihood × impact matrix with numbered risks, and the list with mitigations |
-| **Code impact** | Which parts of the codebase change, as small/medium/large bars with file counts |
+| **Files** | See below |
+| **Code** | An illustrative snippet, optionally *Today* and *With this option* side by side |
+| **Wireframes** | **Only when the option changes what users see or do.** 1–3 **example** screens, *Today* → *With this option*, with added, modified and removed blocks marked |
+| **Steps** | One tab per flow (a user journey, a runbook, a release procedure), its steps in order with changes marked |
+| **Areas** | Which parts of the codebase change, as small/medium/large bars with file counts |
+| **Text** | A short note, highlighted when it's a warning |
+
+### Files
+
+The project tree **today** and **with this option**, side by side, with up to **4** of the main touched files
+colour-coded: moved, moved and edited, new, edited, removed, with counts. Click a highlighted file to see it
+next to today's code (read from disk, so it's real). **Main changes** (the default) shows each change with
+3 lines of context, its label, its real line numbers, and the skipped lines in between. **Whole file** shows
+the complete file, rebuilt by applying the agent's changes to today's file. New files show their main part.
+Changed lines get a light tint that you can turn off. Projects over 300 files show only the files that change.
 
 ### Why changes come as hunks
 
@@ -68,6 +92,7 @@ don't allow a page to switch tabs for you, so the page tells you to.
 
 ## For the agent
 
-The request arrives in a `question` result, under "DEEP DIVES requested for…". The agent must deliver every
-requested deep dive before it can wait again, the same rule as for questions. The full field list is in
-[MCP tools](tools.md#deep-dives).
+The request arrives in a `question` result, under "DEEP DIVES requested for…". The first one of a decision
+carries the block catalog and asks for the layout; later ones list the layout's blocks to fill. The agent
+must deliver every requested deep dive before it can wait again, the same rule as for questions. The format
+is in [MCP tools](tools.md#deep-dives).

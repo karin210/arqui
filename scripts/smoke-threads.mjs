@@ -88,13 +88,18 @@ const check = (name, ok, extra = '') => {
     decisionId: info.id,
     answers: [{ threadId: 't2', answer: 'Yes, ~3kB vs ~1kB.' }],
     revise: {
-      updateOptions: [option('jotai', { pros: ['Smaller bundle (~3kB)', 'Atom-level subscriptions'] })],
+      updateOptions: [{ id: 'jotai', pros: ['Smaller bundle (~3kB)', 'Atom-level subscriptions'] }], // a patch: only what changes
       addOptions: [option('stay-zustand', { id: 'zustand-slices', name: 'Zustand with slices' })],
     },
   });
   await tick();
   st = await snap(info);
   check('revision applied: 3 options', st.request.options.length === 3);
+  const jotai = st.request.options.find((o) => o.id === 'jotai');
+  check('a patch changes only its fields (pros), the rest is kept', jotai.pros[0] === 'Smaller bundle (~3kB)' && jotai.scores.length === 4 && jotai.effort === 'high' && !!jotai.topology);
+  const nodes = Object.fromEntries(jotai.topology.nodes.map((n) => [n.id, n.change]));
+  check('the page gets the full graph: today + changes, marked', nodes['cart-store'] === 'removed' && nodes['user-store'] === 'unchanged' && nodes['cart-atoms'] === 'added' && nodes.components === 'modified', JSON.stringify(nodes));
+  check('edges of removed nodes are dropped, today\'s other edges kept', !jotai.topology.edges.some((e) => e.to === 'cart-store') && jotai.topology.edges.some((e) => e.to === 'ui-store'));
   check('revision recorded (added + updated, linked to t2)', st.revisions[0]?.added[0] === 'zustand-slices' && st.revisions[0]?.updated[0] === 'jotai' && st.revisions[0]?.threadIds[0] === 't2');
   check('agent waiting again after continue', st.agentWaiting === true && st.threads.every((t) => t.state === 'answered'));
   check('answers visible in the threads', st.threads[1].messages.at(-1).from === 'agent');
@@ -269,21 +274,19 @@ const check = (name, ok, extra = '') => {
   check('stop after closed -> 409', (await http('POST', `/api/decisions/${info.id}/stop`, { token: info.token, body: {} })).status === 409);
 }
 
-// 10. Deep dives
+// 10. Deep dives: a layout chosen once per decision, blocks validated per kind
 {
-  const { DeepDive } = await import('../dist/schema.js');
-  const dd = (optionId, extra = {}) =>
-    DeepDive.parse({
-      optionId,
-      uiChanges: false,
-      benefits: ['Atom-level updates'],
-      impact: [
-        { dimension: 'Scalability', score: 1, note: 'n' },
-        { dimension: 'Security', score: 0, note: 'n' },
-        { dimension: 'Performance', score: 2, note: 'n' },
-      ],
-      ...extra,
-    });
+  const { DiveLayout } = await import('../dist/schema.js');
+  const { validateDive, BLOCKS } = await import('../dist/blocks.js');
+  const layout = {
+    sections: [
+      { title: 'What changes', blocks: [{ id: 'impact', kind: 'impact' }, { id: 'flow', kind: 'graph', title: 'Data flow' }] },
+      { title: 'Code', blocks: [{ id: 'files', kind: 'files' }] },
+      { title: 'Plan', blocks: [{ id: 'plan', kind: 'timeline' }] },
+    ],
+  };
+  const impact = [{ dimension: 'Scalability', score: 1, note: 'n' }, { dimension: 'Performance', score: 2, note: 'n' }];
+  const dd = (optionId, blocks = {}) => ({ optionId, benefits: ['Atom-level updates'], blocks: { impact, ...blocks } });
 
   const s = start();
   const info = await s.ready;
@@ -296,7 +299,7 @@ const check = (name, ok, extra = '') => {
   check('second request for the same option is a no-op', (await dive('jotai')).json.created === false);
   check('dive for an unknown option -> 400', (await dive('redux')).status === 400);
   let st = await snap(info);
-  check('snapshot shows the dive as preparing', st.dives[0]?.status === 'preparing' && st.dives[0].data === null);
+  check('snapshot shows the dive as preparing, no layout yet', st.dives[0]?.status === 'preparing' && st.dives[0].data === null && st.diveLayout === null);
 
   // the agent researches; meanwhile the developer asks a question and requests another dive
   await ask(info, { topic: 'Q', text: 'And SSR?' });
@@ -304,29 +307,55 @@ const check = (name, ok, extra = '') => {
   const none = await continueDecision({ decisionId: info.id, answers: [] });
   check('continue with nothing while a dive is pending -> error naming it', !none.ok && none.error.includes('deep dive for "jotai"'), none.error);
 
-  const c1 = await continueDecision({ decisionId: info.id, deepDives: [dd('jotai')] });
-  check('delivering the dive returns the queued question + dive', c1.ok && c1.outcome.questions.length === 1 && c1.outcome.dives[0]?.optionId === 'stay-zustand');
+  const noLayout = await continueDecision({ decisionId: info.id, deepDives: [dd('jotai')] });
+  check('first deep dive without a layout -> error asking for diveLayout', !noLayout.ok && noLayout.error.includes('diveLayout'), noLayout.error);
+  const wrongBlock = await continueDecision({ decisionId: info.id, diveLayout: layout, deepDives: [dd('jotai', { ghost: [] })] });
+  check('a block id that is not in the layout -> error naming the layout blocks', !wrongBlock.ok && wrongBlock.error.includes('ghost') && wrongBlock.error.includes('impact, flow, files, plan'), wrongBlock.error);
+  const badData = await continueDecision({ decisionId: info.id, diveLayout: layout, deepDives: [dd('jotai', { flow: { nodes: [{ id: 'a', label: 'A' }], edges: [{ from: 'a', to: 'zzz' }] } })] });
+  check('invalid block data -> error with block id, kind and path', !badData.ok && badData.error.includes('deepDives[0].blocks.flow (graph).edges.0.to'), badData.error);
+  check('nothing was applied after the errors', (await snap(info)).diveLayout === null);
+
+  const c1 = await continueDecision({ decisionId: info.id, diveLayout: layout, deepDives: [dd('jotai', { plan: [{ phase: 'Spike', weeks: 1 }] })] });
+  check('delivering layout + dive returns the queued question + dive', c1.ok && c1.outcome.questions.length === 1 && c1.outcome.dives[0]?.optionId === 'stay-zustand', c1.error);
   st = await snap(info);
-  check('snapshot has the ready dive with its data', st.dives.find((x) => x.optionId === 'jotai')?.status === 'ready' && st.dives.find((x) => x.optionId === 'jotai').data.benefits[0] === 'Atom-level updates');
+  const ready = st.dives.find((x) => x.optionId === 'jotai');
+  check('snapshot has the layout and the ready dive with its blocks', st.diveLayout?.sections.length === 3 && ready?.status === 'ready' && ready.data.benefits[0] === 'Atom-level updates' && ready.data.blocks.plan[0].phase === 'Spike');
+  check('blocks the option left out are simply absent', ready.data.blocks.files === undefined && ready.data.blocks.flow === undefined);
 
   const partial = await continueDecision({ decisionId: info.id, answers: [{ threadId: 't1', answer: 'a' }] });
   check('answering the question but not the dive -> reminder for the dive', partial.ok && partial.outcome.reminder && partial.outcome.dives[0]?.optionId === 'stay-zustand' && partial.outcome.questions.length === 0);
 
-  const badGraph = await continueDecision({
-    decisionId: info.id,
-    deepDives: [{ ...dd('stay-zustand'), optionId: 'ghost-option' }],
-  });
-  check('deep dive for an unknown option id -> error, nothing applied', !badGraph.ok && badGraph.error.includes('ghost-option'));
-  check('schema rejects a data-flow edge to a missing node', !DeepDive.safeParse({ ...dd('jotai'), dataFlow: { graph: { nodes: [{ id: 'a', label: 'A' }], edges: [{ from: 'a', to: 'zzz' }] } } }).success);
-  const wire = { screen: 's', after: { blocks: [{ kind: 'text', label: 'x' }] } };
-  check('schema rejects more than 3 wireframe examples', !DeepDive.safeParse({ ...dd('jotai'), uiChanges: true, wireframes: Array(4).fill(wire) }).success);
-  check('uiChanges is required', !DeepDive.safeParse({ ...dd('jotai'), uiChanges: undefined }).success);
-  const noUi = DeepDive.safeParse({ ...dd('jotai'), uiChanges: false, wireframes: [wire] });
-  check('no UI change + wireframes -> rejected with a clear message', !noUi.success && noUi.error.issues[0].message.includes('uiChanges is false'));
-  const ui = DeepDive.safeParse({ ...dd('jotai'), uiChanges: true, wireframes: [] });
-  check('UI change without wireframes -> rejected', !ui.success && ui.error.issues[0].message.includes('uiChanges is true'));
-  check('UI change with 1 example wireframe -> accepted', DeepDive.safeParse({ ...dd('jotai'), uiChanges: true, wireframes: [wire] }).success);
-  const fc = (x) => DeepDive.safeParse({ ...dd('jotai'), fileChanges: Array.isArray(x) ? x : [x] });
+  const ghost = await continueDecision({ decisionId: info.id, deepDives: [{ ...dd('stay-zustand'), optionId: 'ghost-option' }] });
+  check('deep dive for an unknown option id -> error, nothing applied', !ghost.ok && ghost.error.includes('ghost-option'));
+  const empty = await continueDecision({ decisionId: info.id, deepDives: [{ optionId: 'stay-zustand', benefits: ['x'], blocks: {} }] });
+  check('a deep dive with no blocks -> error', !empty.ok && empty.error.includes('at least one block'), empty.error);
+
+  // the layout itself
+  const L = (sections) => DiveLayout.safeParse({ sections });
+  check('layout: duplicate block ids -> rejected', !L([{ title: 'a', blocks: [{ id: 'x', kind: 'impact' }, { id: 'x', kind: 'risks' }] }]).success);
+  check('layout: unknown block kind -> rejected', !L([{ title: 'a', blocks: [{ id: 'x', kind: 'pie' }] }]).success);
+  check('layout: more than 3 blocks side by side -> rejected', !L([{ title: 'a', blocks: ['a', 'b', 'c', 'd'].map((id) => ({ id, kind: 'text' })) }]).success);
+  check('layout: more than 12 blocks -> rejected', !L([1, 2, 3, 4, 5].map((i) => ({ title: `s${i}`, blocks: ['a', 'b', 'c'].map((x) => ({ id: `${x}${i}`, kind: 'text' })) }))).success);
+  check('layout: two files blocks -> rejected', !L([{ title: 'a', blocks: [{ id: 'f1', kind: 'files' }, { id: 'f2', kind: 'files' }] }]).success);
+
+  // every block kind: a valid example passes, a broken one fails with a readable message
+  const kinds = { impact, metrics: [{ label: 'p95', unit: 'ms', today: 180, after: 120, better: 'lower' }], chart: { series: ['a', 'b'], items: [{ label: 'x', values: [1, 2] }] },
+    graph: { nodes: [{ id: 'a', label: 'A' }], edges: [] }, tree: { items: [{ path: 'apps/web', change: 'added' }] },
+    sequence: { participants: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }], messages: [{ from: 'a', to: 'b', label: 'call' }] },
+    entities: { entities: [{ id: 'o', name: 'Order', fields: [{ name: 'id' }] }], relations: [] }, table: { columns: ['a', 'b'], rows: [['1', '2']] },
+    timeline: [{ phase: 'p', weeks: 1 }], risks: [{ risk: 'r', likelihood: 'low', impact: 'high' }], files: [{ path: 'a.ts', status: 'removed' }],
+    code: { after: 'x' }, wireframes: [{ screen: 's', after: { blocks: [{ kind: 'text', label: 'x' }] } }], steps: [{ title: 't', steps: [{ label: 'a' }, { label: 'b' }] }],
+    areas: [{ area: 'src', size: 'small' }], text: { markdown: 'note' } };
+  check('the test covers every block kind', Object.keys(kinds).sort().join() === Object.keys(BLOCKS).sort().join());
+  for (const [kind, data] of Object.entries(kinds)) check(`block ${kind}: valid example accepted`, BLOCKS[kind].schema.safeParse(data).success, JSON.stringify(BLOCKS[kind].schema.safeParse(data).error?.issues));
+  check('chart: values must match the series', !BLOCKS.chart.schema.safeParse({ series: ['a', 'b'], items: [{ label: 'x', values: [1] }] }).success);
+  check('table: rows must match the columns', !BLOCKS.table.schema.safeParse({ columns: ['a', 'b'], rows: [['1']] }).success);
+  check('sequence: messages must use participant ids', !BLOCKS.sequence.schema.safeParse({ participants: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }], messages: [{ from: 'a', to: 'c', label: 'x' }] }).success);
+  check('entities: relations must use entity ids', !BLOCKS.entities.schema.safeParse({ entities: [{ id: 'o', name: 'O' }], relations: [{ from: 'o', to: 'x' }] }).success);
+  check('code: more than 40 lines -> rejected', !BLOCKS.code.schema.safeParse({ after: Array(41).fill('x').join('\n') }).success);
+
+  // files block rules (unchanged from the fixed layout)
+  const fc = (x) => BLOCKS.files.schema.safeParse(Array.isArray(x) ? x : [x]);
   const H = (startLine, endLine, content = 'x') => ({ startLine, endLine, content });
   check('edited with hunks -> accepted', fc({ path: 'app/stores/cart.ts', status: 'edited', hunks: [H(2, 4), H(10, 12)] }).success);
   check('insertion hunk (endLine = startLine - 1) -> accepted', fc({ path: 'a.ts', status: 'edited', hunks: [H(5, 4)] }).success);
@@ -341,12 +370,13 @@ const check = (name, ok, extra = '') => {
   check('file change: moved without "from" -> rejected', !fc({ path: 'a.ts', status: 'moved' }).success);
   check('more than 4 file changes -> rejected', !fc([1, 2, 3, 4, 5].map((i) => ({ path: `f${i}.ts`, status: 'removed' }))).success);
   check('the same path twice -> rejected', !fc([{ path: 'a.ts', status: 'removed' }, { path: 'a.ts', status: 'removed' }]).success);
+  check('validateDive applies defaults (graph edges)', validateDive(DiveLayout.parse(layout), dd('x', { flow: { nodes: [{ id: 'a', label: 'A' }] } }), 'd').dive?.blocks.flow.edges.length === 0);
 
   const w = continueDecision({
     decisionId: info.id,
     deepDives: [
       dd('stay-zustand', {
-        fileChanges: [
+        files: [
           { path: 'package.json', status: 'edited', hunks: [{ startLine: 2, endLine: 2, content: '  "name": "forecast",' }] },
           { path: 'src/new-thing.ts', status: 'new', content: 'export {}' },
           { path: '.env', status: 'removed' },

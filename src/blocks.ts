@@ -1,0 +1,363 @@
+import * as z from 'zod/v4';
+import { Change, checkGraph, formatIssues, Id, Level, lineCount, RelPath } from './common.js';
+
+// Deep-dive pages are composed from a catalog of generic blocks. Blocks are named after the SHAPE of
+// their data (graph, tree, sequence, table...), not a topic, so they cover any engineering area:
+// a CI pipeline is a `graph`, a repo layout a `tree`, a DB schema `entities`, a protocol a `sequence`.
+//
+// Token budget: the MCP input schema only says "blocks: { id: data }". The per-kind specs below are
+// sent to the agent in the question result, and only when it needs them (see index.ts), then every
+// block is validated here with readable errors.
+//
+// The layout is chosen ONCE per decision (sections of blocks, most important first) and reused by
+// every option's deep dive, so the pages of different options can be compared side by side.
+
+const short = (n: number) => z.string().min(1).max(n);
+const Ch = Change.optional();
+
+const GraphNode = z.object({ id: Id, label: short(48), kind: z.string().max(16).optional(), change: Ch });
+const GraphEdge = z.object({ from: Id, to: Id, label: z.string().max(32).optional(), change: Ch });
+
+const Hunk = z
+  .object({
+    startLine: z.number().int().min(1).max(100_000),
+    endLine: z.number().int().min(0).max(100_000),
+    label: z.string().max(80).optional(),
+    content: z
+      .string()
+      .max(6000)
+      .refine((s) => lineCount(s) <= 60, { message: 'at most 60 lines per hunk: show only the part that changes' }),
+  })
+  .superRefine((h, ctx) => {
+    if (h.endLine < h.startLine - 1)
+      ctx.addIssue({ code: 'custom', path: ['endLine'], message: 'endLine must be >= startLine (or startLine - 1 to insert without replacing)' });
+  });
+
+const FileChange = z
+  .object({
+    path: RelPath,
+    status: z.enum(['new', 'edited', 'moved', 'moved-edited', 'removed']),
+    from: RelPath.optional(),
+    hunks: z.array(Hunk).min(1).max(3).optional(),
+    content: z
+      .string()
+      .max(8000)
+      .refine((s) => lineCount(s) <= 80, { message: 'at most 80 lines: show the main part of the new file' })
+      .optional(),
+    note: z.string().max(140).optional(),
+  })
+  .superRefine((c, ctx) => {
+    const moved = c.status === 'moved' || c.status === 'moved-edited';
+    if (moved && !c.from) ctx.addIssue({ code: 'custom', path: ['from'], message: `${c.status} needs "from" (the current path)` });
+    if (!moved && c.from) ctx.addIssue({ code: 'custom', path: ['from'], message: '"from" is only for moved files' });
+    const needsHunks = c.status === 'edited' || c.status === 'moved-edited';
+    if (needsHunks && !c.hunks) ctx.addIssue({ code: 'custom', path: ['hunks'], message: `${c.status} needs "hunks" (the changed line ranges)` });
+    if (!needsHunks && c.hunks) ctx.addIssue({ code: 'custom', path: ['hunks'], message: `${c.status} files take no "hunks"` });
+    if (c.status === 'new' && !c.content) ctx.addIssue({ code: 'custom', path: ['content'], message: 'new needs "content" (the main part of the file)' });
+    if (c.status !== 'new' && c.content) ctx.addIssue({ code: 'custom', path: ['content'], message: `${c.status} files take no "content" (use hunks for edits)` });
+    c.hunks?.forEach((h, i) => {
+      const prev = c.hunks![i - 1];
+      if (prev && !(h.startLine > prev.endLine && h.startLine > prev.startLine))
+        ctx.addIssue({ code: 'custom', path: ['hunks', i, 'startLine'], message: 'hunks must be in file order and must not overlap' });
+    });
+  });
+
+const WireScreen = z.object({
+  blocks: z
+    .array(
+      z.object({
+        kind: z.enum(['header', 'nav', 'text', 'input', 'button', 'list', 'card', 'image', 'tabs', 'form', 'toast', 'modal']),
+        label: short(40),
+        change: Ch,
+      })
+    )
+    .min(1)
+    .max(10),
+});
+
+const codeText = (max: number) =>
+  z
+    .string()
+    .max(4000)
+    .refine((s) => lineCount(s) <= max, { message: `at most ${max} lines` });
+
+// ---------- the catalog ----------
+
+export const BLOCKS = {
+  impact: {
+    schema: z
+      .array(z.object({ dimension: short(32), score: z.number().int().min(-2).max(2), note: short(110) }))
+      .min(2)
+      .max(10),
+    spec:
+      'diverging bars, -2 much worse..+2 much better vs today. Rate THIS project after adopting the option, not a library it pulls in ' +
+      '(maintainability = how easy the project\'s own code is to change; package health goes in risks). Pick the dimensions that matter here. ' +
+      '[{"dimension":"Performance","score":1,"note":"one line why"}]',
+  },
+  metrics: {
+    schema: z
+      .array(
+        z.object({
+          label: short(40),
+          unit: z.string().max(12).optional(),
+          today: z.number().optional(),
+          after: z.number(),
+          better: z.enum(['lower', 'higher']),
+          note: z.string().max(80).optional(),
+        })
+      )
+      .min(1)
+      .max(8),
+    spec: 'numbers today vs with this option (latency, cost, build time, binary/bundle size, memory...). Say "estimate" in note when it is one. [{"label":"p95 latency","unit":"ms","today":180,"after":120,"better":"lower","note":"estimate"}]',
+  },
+  chart: {
+    schema: z
+      .object({
+        unit: z.string().max(12).optional(),
+        series: z.array(short(24)).min(1).max(3),
+        items: z.array(z.object({ label: short(32), values: z.array(z.number()).min(1).max(3) })).min(1).max(12),
+      })
+      .superRefine((c, ctx) =>
+        c.items.forEach((it, i) => {
+          if (it.values.length !== c.series.length)
+            ctx.addIssue({ code: 'custom', path: ['items', i, 'values'], message: `needs one value per series (${c.series.length})` });
+        })
+      ),
+    spec: 'grouped bars, 1-3 series. {"unit":"$/month","series":["today","option"],"items":[{"label":"10k users","values":[40,65]}]}',
+  },
+  graph: {
+    schema: z
+      .object({ caption: z.string().max(140).optional(), nodes: z.array(GraphNode).min(1).max(24), edges: z.array(GraphEdge).max(40).default([]) })
+      .superRefine((g, ctx) => checkGraph(g, ctx)),
+    spec:
+      'boxes and arrows, drawn top-down: data flow, dependencies, pipeline, deployment, state machine, mental model. kind is a short free word shown on the box (service, queue, db, job, device...). ' +
+      'change marks how it differs from today. {"caption":"...","nodes":[{"id":"api","label":"API","kind":"service","change":"modified"}],"edges":[{"from":"api","to":"db","label":"SQL","change":"added"}]}',
+  },
+  tree: {
+    schema: z.object({
+      caption: z.string().max(140).optional(),
+      items: z.array(z.object({ path: short(120), change: Ch, note: z.string().max(60).optional() })).min(1).max(60),
+    }),
+    spec: 'a hierarchy written as slash paths (parents are implied): repo/packages layout, module tree, resources, config. {"items":[{"path":"apps/web","change":"added"},{"path":"packages/shared/types","note":"moved from web"}]}',
+  },
+  sequence: {
+    schema: z
+      .object({
+        caption: z.string().max(140).optional(),
+        participants: z.array(z.object({ id: Id, label: short(24) })).min(2).max(8),
+        messages: z
+          .array(z.object({ from: Id, to: Id, label: short(48), change: Ch, note: z.string().max(80).optional() }))
+          .min(1)
+          .max(24),
+      })
+      .superRefine((s, ctx) => {
+        const ids = new Set(s.participants.map((p) => p.id));
+        s.messages.forEach((m, i) => {
+          for (const end of ['from', 'to'] as const)
+            if (!ids.has(m[end])) ctx.addIssue({ code: 'custom', path: ['messages', i, end], message: `"${m[end]}" is not a participant id` });
+        });
+      }),
+    spec: 'interactions over time: request path, auth/handshake, protocol, retries, CI/deploy hand-offs. {"participants":[{"id":"app","label":"Mobile app"},{"id":"api","label":"API"}],"messages":[{"from":"app","to":"api","label":"POST /login","change":"modified"}]}',
+  },
+  entities: {
+    schema: z
+      .object({
+        entities: z
+          .array(
+            z.object({
+              id: Id,
+              name: short(32),
+              change: Ch,
+              fields: z.array(z.object({ name: short(32), type: z.string().max(24).optional(), change: Ch })).max(12).default([]),
+            })
+          )
+          .min(1)
+          .max(10),
+        relations: z
+          .array(z.object({ from: Id, to: Id, label: z.string().max(24).optional(), cardinality: z.enum(['1-1', '1-n', 'n-n']).optional() }))
+          .max(20)
+          .default([]),
+      })
+      .superRefine((e, ctx) => {
+        const ids = new Set(e.entities.map((x) => x.id));
+        e.relations.forEach((r, i) => {
+          for (const end of ['from', 'to'] as const)
+            if (!ids.has(r[end])) ctx.addIssue({ code: 'custom', path: ['relations', i, end], message: `"${r[end]}" is not an entity id` });
+        });
+      }),
+    spec: 'data model: tables, documents, message/event schemas, API resources. {"entities":[{"id":"order","name":"Order","fields":[{"name":"status","type":"enum","change":"added"}]}],"relations":[{"from":"user","to":"order","cardinality":"1-n"}]}',
+  },
+  table: {
+    schema: z
+      .object({ columns: z.array(short(24)).min(2).max(6), rows: z.array(z.array(z.string().max(80))).min(1).max(20) })
+      .superRefine((t, ctx) =>
+        t.rows.forEach((r, i) => {
+          if (r.length !== t.columns.length) ctx.addIssue({ code: 'custom', path: ['rows', i], message: `needs ${t.columns.length} cells` });
+        })
+      ),
+    spec: 'anything tabular: endpoints, compatibility, ownership, config, feature support. First column labels the row. {"columns":["Service","Owner","Deploys"],"rows":[["api","backend","on merge"]]}',
+  },
+  timeline: {
+    schema: z.array(z.object({ phase: short(40), weeks: z.number().min(0.5).max(52) })).min(1).max(8),
+    spec: 'implementation phases in order with rough effort. [{"phase":"Spike","weeks":1}]',
+  },
+  risks: {
+    schema: z.array(z.object({ risk: short(80), likelihood: Level, impact: Level, mitigation: z.string().max(100).optional() })).min(1).max(8),
+    spec: 'likelihood x impact matrix, including the health of anything it pulls in (unmaintained, deprecated). [{"risk":"...","likelihood":"medium","impact":"high","mitigation":"..."}]',
+  },
+  files: {
+    schema: z
+      .array(FileChange)
+      .min(1)
+      .max(4)
+      .superRefine((list, ctx) => {
+        const seen = new Set<string>();
+        list.forEach((c, i) => {
+          if (seen.has(c.path)) ctx.addIssue({ code: 'custom', path: [i, 'path'], message: `"${c.path}" is listed twice` });
+          seen.add(c.path);
+        });
+      }),
+    spec:
+      'the MAIN project files that change (max 4), shown next to today\'s code read from disk. status new|edited|moved|moved-edited|removed. ' +
+      'edited/moved-edited: hunks (max 3, <=60 lines) using the REAL line numbers of the current file (of "from" when moved; endLine=startLine-1 inserts). new: content (<=80 lines). moved*: from. ' +
+      '[{"path":"src/db.ts","status":"edited","hunks":[{"startLine":10,"endLine":14,"label":"Pool","content":"..."}]},{"path":"src/q.ts","status":"new","content":"..."}]',
+  },
+  code: {
+    schema: z.object({ language: z.string().max(16).optional(), caption: z.string().max(80).optional(), before: codeText(40).optional(), after: codeText(40) }),
+    spec: 'an illustrative snippet not tied to one file (API usage, config, query, CLI), optionally before/after, <=40 lines each. {"language":"yaml","caption":"...","before":"...","after":"..."}',
+  },
+  wireframes: {
+    schema: z
+      .array(z.object({ screen: short(40), note: z.string().max(120).optional(), before: WireScreen.optional(), after: WireScreen }))
+      .min(1)
+      .max(3),
+    spec:
+      'ONLY when users would see something different: 1-3 example screens, top-to-bottom blocks (kind header|nav|text|input|button|list|card|image|tabs|form|toast|modal). ' +
+      '[{"screen":"Sign in","before":{"blocks":[{"kind":"input","label":"Email"}]},"after":{"blocks":[{"kind":"button","label":"Passkey","change":"added"}]}}]',
+  },
+  steps: {
+    schema: z
+      .array(
+        z.object({
+          title: short(40),
+          summary: z.string().max(140).optional(),
+          steps: z
+            .array(z.object({ label: short(48), actor: z.string().max(16).optional(), change: Ch, note: z.string().max(80).optional() }))
+            .min(2)
+            .max(12),
+        })
+      )
+      .min(1)
+      .max(6),
+    spec: 'ordered flows, one tab each: user journeys, migration/rollout runbooks, release or on-call procedures. actor is a short word (user, system, CI, ops). [{"title":"Release","steps":[{"label":"Tag","actor":"dev"},{"label":"Canary","actor":"CI","change":"added"}]}]',
+  },
+  areas: {
+    schema: z.array(z.object({ area: short(48), size: z.enum(['small', 'medium', 'large']), files: z.number().int().min(0).max(999).optional() })).min(1).max(10),
+    spec: 'which parts of the codebase change and how much. [{"area":"src/db","size":"large","files":6}]',
+  },
+  text: {
+    schema: z.object({ tone: z.enum(['info', 'warning']).default('info'), markdown: short(600) }),
+    spec: 'a short note (markdown, <=600 chars) for what fits no other block. {"tone":"warning","markdown":"..."}',
+  },
+} as const;
+
+export type BlockKind = keyof typeof BLOCKS;
+export const BLOCK_KINDS = Object.keys(BLOCKS) as [BlockKind, ...BlockKind[]];
+
+export const MAX_LAYOUT_BLOCKS = 12;
+
+export const DiveLayout = z
+  .object({
+    sections: z
+      .array(
+        z.object({
+          title: short(40),
+          blocks: z
+            .array(z.object({ id: Id, kind: z.enum(BLOCK_KINDS), title: z.string().max(48).optional() }))
+            .min(1)
+            .max(3)
+            .describe('2-3 blocks are shown side by side'),
+        })
+      )
+      .min(1)
+      .max(8)
+      .describe('Most important first: the first section leads the page'),
+  })
+  .superRefine((l, ctx) => {
+    const ids = new Set<string>();
+    let total = 0;
+    let files = 0;
+    l.sections.forEach((s, i) =>
+      s.blocks.forEach((b, j) => {
+        total++;
+        if (b.kind === 'files') files++;
+        if (ids.has(b.id)) ctx.addIssue({ code: 'custom', path: ['sections', i, 'blocks', j, 'id'], message: `duplicate block id "${b.id}"` });
+        ids.add(b.id);
+      })
+    );
+    if (total > MAX_LAYOUT_BLOCKS) ctx.addIssue({ code: 'custom', path: ['sections'], message: `at most ${MAX_LAYOUT_BLOCKS} blocks in total (${total}): keep what matters most` });
+    if (files > 1) ctx.addIssue({ code: 'custom', path: ['sections'], message: 'at most one "files" block' });
+  });
+export type DiveLayout = z.infer<typeof DiveLayout>;
+
+/** What the agent sends per option. Blocks are validated against the layout in validateDive. */
+export const DeepDiveInput = z.object({
+  optionId: Id,
+  benefits: z.array(short(60)).min(1).max(6).describe('Main benefits as chips of 2-6 words'),
+  blocks: z.record(z.string(), z.unknown()).describe('Layout block id -> its data. Leave out blocks that do not apply to this option'),
+});
+export type DeepDiveInput = z.infer<typeof DeepDiveInput>;
+
+export interface DeepDive {
+  optionId: string;
+  benefits: string[];
+  blocks: Record<string, unknown>; // validated (defaults applied) per the layout
+}
+
+export function layoutBlocks(layout: DiveLayout) {
+  return layout.sections.flatMap((s) => s.blocks);
+}
+
+/** Validate every block against its kind in the layout. Returns the parsed dive or readable errors. */
+export function validateDive(layout: DiveLayout, dive: DeepDiveInput, prefix: string): { ok: true; dive: DeepDive } | { ok: false; errors: string[] } {
+  const kinds = new Map(layoutBlocks(layout).map((b) => [b.id, b.kind]));
+  const errors: string[] = [];
+  const blocks: Record<string, unknown> = {};
+  for (const [id, data] of Object.entries(dive.blocks)) {
+    const kind = kinds.get(id);
+    if (!kind) {
+      errors.push(`${prefix}.blocks.${id}: not a block of the layout (blocks: ${[...kinds.keys()].join(', ')})`);
+      continue;
+    }
+    const r = BLOCKS[kind].schema.safeParse(data);
+    if (r.success) blocks[id] = r.data;
+    else errors.push(...formatIssues(r.error.issues, `${prefix}.blocks.${id} (${kind})`));
+  }
+  if (!errors.length && !Object.keys(blocks).length) errors.push(`${prefix}.blocks: fill at least one block of the layout`);
+  return errors.length ? { ok: false, errors } : { ok: true, dive: { optionId: dive.optionId, benefits: dive.benefits, blocks } };
+}
+
+// ---------- what the agent is told, only when it needs it ----------
+
+/** Which blocks tend to explain which kind of decision. A hint, not a rule. */
+const ARCHETYPES = [
+  'library/framework adoption: graph (dependencies or state), code, metrics (size, speed), files, risks',
+  'repo layout, monorepo, build: tree, graph (build/CI pipeline), metrics (build time), table (ownership), timeline',
+  'services, infra, deployment, cloud: graph (topology), sequence (request path), metrics or chart (latency, cost at scale), risks',
+  'databases, data models, migrations: entities, graph (data flow), steps (migration runbook), metrics, risks',
+  'APIs, protocols, integrations: sequence, entities (payloads), table (endpoints), code',
+  'UI/UX, frontend flows: wireframes, steps (user journeys), impact',
+  'testing, CI/CD, release process: graph (pipeline), steps (procedure), metrics (duration, flakiness), table',
+  'data/ML pipelines: graph, metrics (quality, latency, cost), chart, table',
+  'mobile, embedded, systems, performance: graph (modules, tasks), metrics (memory, binary size, power, latency), sequence, table',
+  'security, auth, compliance: sequence, graph (trust boundaries), risks, steps',
+];
+
+export function catalogText(only?: BlockKind[]): string {
+  const kinds = only ?? BLOCK_KINDS;
+  return kinds.map((k) => `- ${k}: ${BLOCKS[k].spec}`).join('\n');
+}
+
+export function archetypesText(): string {
+  return ARCHETYPES.map((a) => `- ${a}`).join('\n');
+}

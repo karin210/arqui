@@ -74,6 +74,8 @@ While a decision is open, the agent is in one of two states:
 |---|---|
 | `src/index.ts` | MCP server: registers both tools, formats the results for the agent |
 | `src/schema.ts` | zod schemas: the decision request, submissions, developer messages, `continue_decision` input |
+| `src/blocks.ts` | The deep-dive block catalog: each kind's schema and the spec the agent is sent, the layout, validation |
+| `src/common.ts` | Shared schema pieces: ids, change marks, graph checks, project paths |
 | `src/store.ts` | In-memory decisions, threads, outcomes, limits, waiting logic, revisions |
 | `src/handoff.ts` | Opens the decision, opens the browser, heartbeats, `continueDecision` rules |
 | `src/http.ts` | The local HTTP server: routes, security checks, serving the page |
@@ -84,7 +86,7 @@ While a decision is open, the agent is in one of two states:
 | `ui/dive.html` | Deep-dive page skeleton |
 | `ui/shared.js` | Shared by both pages: DOM helpers, API client, Markdown, the graph renderer and layout |
 | `ui/app.js` | The decision page: cards, matrix, discussion panel, decision bar |
-| `ui/dive.js` | The deep-dive page: impact chart, wireframes, journeys, roadmap, risks, code impact |
+| `ui/dive.js` | The deep-dive page: draws the agent's layout, one renderer per block kind |
 | `ui/styles.css` | Styles, light and dark |
 | `examples/*.json` | Example decision payloads |
 | `scripts/` | Preview mode, test suites, a manual tool caller |
@@ -99,8 +101,12 @@ While a decision is open, the agent is in one of two states:
   Tabs talk to each other with `BroadcastChannel` ("Select this option").
 - **The UI is loaded once, at startup.** A running server always serves the page that matches its own code.
   After a rebuild, reconnect the MCP server (`/mcp` in Claude Code) to get the new page.
-- **The diagram's edge changes are computed by the page.** Nodes carry a `change` flag, but edges don't: the
-  page compares each option's edges with `currentTopology` to find new and dropped connections. That's more
-  reliable than asking the agent to label every edge.
+- **Option diagrams are changes, not copies.** The agent lists what an option adds, changes and removes;
+  the server builds each option's full graph and marks its nodes. The page compares edges with
+  `currentTopology` to find new and dropped connections. That's less to write and more reliable than asking
+  the agent to repeat today's graph and label every edge.
+- **Deep dives are composed, not fixed.** The agent picks blocks from a catalog named after data shapes
+  (graph, tree, sequence, entities, metrics…), so any engineering area fits. The catalog travels in the
+  tool result, only when needed, to keep the always-loaded schemas small.
 - **The layout engine is written in-house.** It's a small layered layout (break cycles, rank by longest path,
   reduce crossings with virtual nodes for long edges). It's enough for 30 nodes and avoids a dependency.
