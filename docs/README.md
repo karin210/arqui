@@ -32,7 +32,8 @@ developer ──asks──▶ agent ──request_decision──▶ arqui ──
 | Page | Read it for |
 |---|---|
 | [How it works](how-it-works.md) | Architecture, the decision lifecycle, and a map of the source files |
-| [MCP tools](tools.md) | `request_decision` and `continue_decision`: inputs, results, outcomes |
+| [Code tour](code-tour.md) | A roadmap to read the whole codebase in the order a developer meets it: install, first question, deep dives, the decision |
+| [MCP tools](tools.md) | `get_block_catalog`, `request_decision` and `continue_decision`: inputs, results, outcomes |
 | [The decision view](decision-view.md) | Everything on the page and how to use it |
 | [Discussion](discussion.md) | How questions, answers, revisions and cancelling work |
 | [Deep dive](deep-dive.md) | The per-option deep-dive pages and what they show |
