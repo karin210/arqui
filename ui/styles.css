@@ -198,6 +198,18 @@ h2 { font-size: 18px; letter-spacing: -0.01em; }
 .topo-diff { margin: 0 0 10px; text-align: left; font-size: 13px; color: var(--muted); }
 .topo-empty { color: var(--muted); padding: 24px; }
 .diagram { display: inline-block; max-width: 100%; height: auto; }
+.diagram.zoomed { max-width: none; }
+.topo.is-zoomed { max-height: 75vh; cursor: grab; user-select: none; }
+.topo.is-panning { cursor: grabbing; }
+
+.zoom { display: flex; align-items: center; gap: 12px; }
+.zoom-ctl { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); overflow: hidden; }
+.zoom-ctl button { min-width: 34px; padding: 4px 10px; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; font-variant-numeric: tabular-nums; }
+.zoom-ctl .zoom-btn { font-size: 16px; line-height: 1; }
+.zoom-ctl .zoom-level { min-width: 56px; border-inline: 1px solid var(--line); }
+.zoom-ctl button:hover:not(:disabled) { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.zoom-ctl button:disabled { cursor: default; opacity: 0.45; }
+.zoom-ctl .zoom-level:disabled { opacity: 1; }
 
 .node rect { fill: var(--panel); stroke: var(--line-strong); stroke-width: 1.5; }
 .node .kind { fill: var(--faint); font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; }

@@ -23,6 +23,7 @@ const state = {
   selected: null, // option id
   view: null, // topology tab key
   showDropped: true, // draw connections that exist today but not in the option
+  zoom: null, // architecture diagram: null = fit the width, else a scale of its natural size
   closed: false,
   timers: [],
   panelOpen: false,
@@ -49,6 +50,7 @@ async function boot() {
     state.showDropped = e.target.checked;
     renderTopologyTabs();
   });
+  wireZoom();
   wirePanel();
   listenToDiveTabs();
   setWorkspace(data.workspace);
@@ -377,13 +379,134 @@ function renderTopologyTabs() {
   const view = views.find((v) => v.key === state.view);
   const base = view.isToday ? null : state.req.currentTopology ?? null;
   const { svg, diff } = diagram(view.topo, base, !!view.isToday, view.label, { showDropped: state.showDropped });
-  $('topo').replaceChildren(h('figcaption', { class: 'topo-diff' }, view.isToday ? 'The architecture today' : `${view.label}, ${diff}`), svg);
+  const fig = $('topo');
+  const { scrollLeft, scrollTop } = fig;
+  fig.replaceChildren(h('figcaption', { class: 'topo-diff' }, view.isToday ? 'The architecture today' : `${view.label}, ${diff}`), svg);
   block.hidden = false;
+  applyZoom();
+  fig.scrollLeft = scrollLeft; // re-renders (polls, selection) keep the zoomed-in spot
+  fig.scrollTop = scrollTop;
 }
 
 function showView(key) {
   state.view = key;
   renderTopologyTabs();
+}
+
+// ---------- diagram zoom ----------
+// Fit (the default) lets CSS shrink the diagram to the figure's width. Zoomed, the svg gets
+// its natural size times state.zoom and the figure scrolls: drag, scrollbars or arrow keys pan.
+const ZOOM_MAX = 4;
+const ZOOM_STEP = 1.25;
+
+const topoSvg = () => $('topo').querySelector('svg.diagram');
+const naturalWidth = (svg) => Number(svg.getAttribute('viewBox').split(' ')[2]);
+const naturalHeight = (svg) => Number(svg.getAttribute('viewBox').split(' ')[3]);
+
+function fitScale(svg) {
+  const fig = $('topo');
+  const cs = getComputedStyle(fig);
+  const inner = fig.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  return Math.min(1, inner / naturalWidth(svg));
+}
+
+function applyZoom() {
+  const svg = topoSvg();
+  if (!svg) return;
+  const fit = fitScale(svg);
+  const zoomed = state.zoom != null && state.zoom > fit + 1e-3;
+  const z = zoomed ? state.zoom : 1;
+  svg.setAttribute('width', naturalWidth(svg) * z);
+  svg.setAttribute('height', naturalHeight(svg) * z);
+  svg.classList.toggle('zoomed', zoomed);
+  $('topo').classList.toggle('is-zoomed', zoomed);
+  const scale = zoomed ? state.zoom : fit;
+  $('zoom-reset').textContent = `${Math.round(scale * 100)}%`;
+  $('zoom-reset').disabled = !zoomed;
+  $('zoom-out').disabled = !zoomed;
+  $('zoom-in').disabled = scale >= ZOOM_MAX - 1e-3;
+}
+
+// Zoom to `next` (a scale of the natural size), keeping the diagram point under `anchor`
+// (client coordinates; default: the middle of the visible part of the figure) in place.
+function zoomTo(next, anchor) {
+  const svg = topoSvg();
+  if (!svg) return;
+  const fig = $('topo');
+  if (!anchor) {
+    const r = fig.getBoundingClientRect();
+    anchor = { x: (r.left + r.right) / 2, y: (Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2 };
+  }
+  const before = svg.getBoundingClientRect();
+  const old = before.width / naturalWidth(svg);
+  const px = (anchor.x - before.left) / old;
+  const py = (anchor.y - before.top) / old;
+  state.zoom = next <= fitScale(svg) + 1e-3 ? null : Math.min(next, ZOOM_MAX);
+  applyZoom();
+  const after = svg.getBoundingClientRect();
+  const scale = after.width / naturalWidth(svg);
+  fig.scrollLeft += after.left + px * scale - anchor.x;
+  fig.scrollTop += after.top + py * scale - anchor.y;
+}
+
+function zoomBy(factor, anchor) {
+  const svg = topoSvg();
+  if (!svg) return;
+  const current = svg.getBoundingClientRect().width / naturalWidth(svg);
+  zoomTo(current * factor, anchor);
+}
+
+function wireZoom() {
+  const fig = $('topo');
+  $('zoom-in').addEventListener('click', () => zoomBy(ZOOM_STEP));
+  $('zoom-out').addEventListener('click', () => zoomBy(1 / ZOOM_STEP));
+  $('zoom-reset').addEventListener('click', () => zoomTo(0));
+
+  // Ctrl/Cmd + wheel, and trackpad pinch (which browsers send as ctrl + wheel), zoom at the pointer.
+  fig.addEventListener(
+    'wheel',
+    (e) => {
+      if (!(e.ctrlKey || e.metaKey) || !topoSvg()) return;
+      e.preventDefault();
+      const px = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+      zoomBy(Math.exp(-px * 0.002), { x: e.clientX, y: e.clientY });
+    },
+    { passive: false }
+  );
+
+  fig.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === '+' || e.key === '=') zoomBy(ZOOM_STEP);
+    else if (e.key === '-' || e.key === '_') zoomBy(1 / ZOOM_STEP);
+    else if (e.key === '0') zoomTo(0);
+    else return;
+    e.preventDefault();
+  });
+
+  // Drag to pan while zoomed (mouse and pen; touch already scrolls natively).
+  let drag = null;
+  fig.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.pointerType === 'touch' || !fig.classList.contains('is-zoomed')) return;
+    e.preventDefault(); // no text selection while dragging
+    fig.focus({ preventScroll: true });
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: fig.scrollLeft, top: fig.scrollTop };
+    fig.setPointerCapture(e.pointerId);
+    fig.classList.add('is-panning');
+  });
+  fig.addEventListener('pointermove', (e) => {
+    if (drag?.id !== e.pointerId) return;
+    fig.scrollLeft = drag.left - (e.clientX - drag.x);
+    fig.scrollTop = drag.top - (e.clientY - drag.y);
+  });
+  const endDrag = () => {
+    drag = null;
+    fig.classList.remove('is-panning');
+  };
+  fig.addEventListener('pointerup', endDrag);
+  fig.addEventListener('pointercancel', endDrag);
+
+  // The fit scale shown in the label follows the figure's width.
+  new ResizeObserver(() => applyZoom()).observe(fig);
 }
 
 // ---------- deep-dive tabs ----------

@@ -58,9 +58,17 @@
     <section id="topo-block" class="block" aria-labelledby="topo-h" hidden>
       <header class="block-head">
         <h2 id="topo-h">Architecture</h2>
+        <div class="zoom">
+          <p class="hint">Ctrl + scroll to zoom · drag to pan</p>
+          <div class="zoom-ctl" role="group" aria-label="Zoom the diagram">
+            <button type="button" id="zoom-out" class="zoom-btn" aria-label="Zoom out" title="Zoom out (−)">−</button>
+            <button type="button" id="zoom-reset" class="zoom-level" aria-label="Fit to width" title="Fit to width (0)">100%</button>
+            <button type="button" id="zoom-in" class="zoom-btn" aria-label="Zoom in" title="Zoom in (+)">+</button>
+          </div>
+        </div>
       </header>
       <nav id="topo-tabs" class="tabs" role="tablist" aria-label="Architecture views"></nav>
-      <figure id="topo" class="topo" role="tabpanel"></figure>
+      <figure id="topo" class="topo" role="tabpanel" tabindex="0"></figure>
       <ul class="legend" aria-label="Legend">
         <li><span class="sw sw-added" aria-hidden="true"></span>Added</li>
         <li><span class="sw sw-modified" aria-hidden="true"></span>Modified</li>
