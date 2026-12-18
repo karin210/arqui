@@ -131,7 +131,7 @@ export const DecisionRequest = z
     options: z.array(Option).min(2).max(6).describe('Include the status quo when it is a real option'),
     topologyTitle: z.string().max(40).optional().describe('What the diagram shows, e.g. "Service topology", "CI pipeline", "Module dependencies"'),
     currentTopology: Topology.optional().describe('The diagram as it is today'),
-    overview: Overview.optional().describe('Visual sections shown before the option cards, composed for THIS decision. Formats: get_block_catalog'),
+    overview: Overview.optional(),
     recommendation: z
       .object({ optionId: Id, rationale: z.string().min(1).max(400) })
       .optional()
