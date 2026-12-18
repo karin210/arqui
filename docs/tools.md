@@ -1,7 +1,16 @@
 # MCP tools
 
-arqui exposes two tools. Both **block** until the developer does something, and both return the same kinds of
-result.
+arqui exposes three tools. `request_decision` and `continue_decision` **block** until the developer does
+something, and both return the same kinds of result. `get_block_catalog` returns the block formats right away.
+
+## `get_block_catalog`
+
+No input. Returns the formats of every block kind, hints on which blocks suit which kind of decision, and how
+to compose the decision page's `overview` and the deep dives (about 1,700 tokens). The agent calls it once,
+before `request_decision`, when the decision deserves more than the option cards, the criteria matrix and the
+diagram. Keeping the formats out of the other tools' schemas keeps them out of the agent's context on every
+turn. If the agent fetched the catalog in the last 30 minutes, the first deep-dive request of the decision
+points back to it instead of repeating it.
 
 ## `request_decision`
 
@@ -17,6 +26,7 @@ Opens a decision in the developer's browser.
 | `criteria` | no | ≤ 8 | Decision drivers to score the options against |
 | `topologyTitle` | no | ≤ 40 chars | What the diagram shows, e.g. "Service topology", "CI pipeline", "Module dependencies". Default: "Architecture" |
 | `currentTopology` | no | | The diagram as it is today |
+| `overview` | no | ≤ 6 sections, ≤ 8 blocks | The decision page's visual sections, shown before the option cards, composed for this decision: see below |
 | `recommendation` | no | | `{ optionId, rationale (≤ 400) }`: shown, never preselected |
 
 arqui works for any area of software engineering, not only web apps: the diagram can be services, a CI
@@ -56,11 +66,35 @@ arqui builds the full graph for the page and marks each node added, modified, re
 `currentTopology`, `nodes` and `edges` are the whole graph. Sending changes instead of a full copy of today's
 graph per option keeps the payload small: in a real session, the diagrams were 42% of the request.
 
+**Overview:** sections that best compare **these** options, most important first, built from the
+[block kinds](#block-kinds) (all but `files`, which is for deep dives).
+
+```json
+[
+  { "title": "How the code is organised", "blocks": [
+    { "kind": "tree", "perOption": { "today": { "items": [] }, "monorepo": { "items": [] } } } ] },
+  { "title": "Repositories and CI", "blocks": [{ "kind": "diagram" }] },
+  { "title": "A change to an endpoint", "blocks": [{ "kind": "sequence", "perOption": { "split-codegen": {}, "monorepo": {} } }] },
+  { "title": "How they score", "blocks": [{ "kind": "comparison" }] }
+]
+```
+
+- Each section has 1–3 blocks; 2–3 are shown side by side.
+- A block is `{ kind, title?, data }` for **one block for all options** (a cost chart with a series per
+  option, a note), or `{ kind, title?, perOption }` for **one per option, shown as tabs**. The keys of
+  `perOption` are option ids, plus `"today"` for the current state. The tabs follow the option the
+  developer selects.
+- Two **built-ins** can be placed, each alone in its section: `{ "kind": "comparison" }` (the criteria
+  matrix) and `{ "kind": "diagram" }` (the topology). The section title becomes their heading. Built-ins
+  that aren't placed come after the agent's sections, so nothing the agent sent is lost.
+- Without `overview`, the page shows the comparison and the diagram, as before.
+
 ### Validation
 
 The request is rejected before any browser opens if a cross-reference is broken: duplicate ids, a score that
 points to an unknown criterion, an edge to a missing node, removing a node or edge that isn't in today's
-diagram, or a recommendation for an option that doesn't exist. The agent gets an error that names each problem by path, for example
+diagram, a recommendation for an option that doesn't exist, or an overview block whose data doesn't fit its
+kind (the error then includes the expected format). The agent gets an error that names each problem by path, for example
 `recommendation.optionId: "redux" is not an option id`, so it can fix the payload and call again.
 
 Full examples: [`examples/zustand-to-jotai.json`](../examples/zustand-to-jotai.json) (frontend state) and
@@ -78,8 +112,8 @@ The agent calls it only after a result with status `question`.
 | `revise.updateOptions` | ≤ 6 | **Patches** for existing options: `{ id, …only the fields that change }` |
 | `revise.addOptions` | ≤ 4 | **New** options (the total must stay ≤ 6) |
 | `revise.recommendation` | | Only if the recommendation changed |
-| `diveLayout` | | The deep-dive page layout, once per decision: see [Deep dives](#deep-dives) |
-| `deepDives` | ≤ 6 | One entry per requested option |
+| `revise.overview` | | Replaces the decision page's overview |
+| `deepDives` | ≤ 6 | One page per requested option: see [Deep dives](#deep-dives) |
 
 `topic` renames a topic marked *auto-named*. Topics the developer named themselves are never renamed.
 
@@ -88,26 +122,28 @@ The rules (all-or-nothing, answer every open question, cannot remove options) ar
 ## Deep dives
 
 When the developer clicks **Dive into**, the agent receives a deep-dive request. A deep-dive page is
-**composed from blocks the agent chooses**, so a question about adopting a library and one about a monorepo
-get different pages, with different diagrams and a different order.
-
-**1. `diveLayout`, once per decision.** It's reused for every option, so the pages of different options can be
-compared side by side.
+**composed by the agent for that option**: a question about adopting a library and one about a monorepo get
+different pages, and so can two options of the same decision. Each `deepDives` entry is the page:
 
 ```json
-{ "sections": [
-  { "title": "Repository layout", "blocks": [{ "id": "repo", "kind": "tree" }] },
-  { "title": "Pipeline", "blocks": [{ "id": "ci", "kind": "graph", "title": "CI and deploys" }, { "id": "speed", "kind": "metrics" }] }
-] }
+{ "optionId": "monorepo",
+  "benefits": ["One PR per feature"],
+  "sections": [
+    { "title": "Repository layout", "blocks": [{ "kind": "tree", "data": { "items": [{ "path": "apps/web", "change": "added" }] } }] },
+    { "title": "Pipeline", "blocks": [
+      { "kind": "graph", "title": "CI and deploys", "data": { "nodes": [], "edges": [] } },
+      { "kind": "metrics", "data": [{ "label": "CI time", "unit": "min", "today": 11, "after": 7, "better": "lower" }] }
+    ] }
+  ] }
 ```
 
-- 1–8 sections, most important first. The first section leads the page.
+- `benefits`: 1–6 chips, ≤ 60 chars.
+- `sections`: 1–8, most important first. The first section leads the page.
 - 1–3 blocks per section; 2–3 are shown side by side. At most 12 blocks in total, and one `files` block.
-- Sending a new layout replaces it. Blocks no longer in it are hidden on pages already delivered.
-
-**2. `deepDives`, one entry per option:** `{ optionId, benefits (1–6 chips, ≤ 60 chars), blocks: { <block id>: data } }`.
-Leave a block out when it doesn't apply to that option. Each block is validated against its kind, and errors
-name the block, its kind and the path, for example `deepDives[0].blocks.ci (graph).edges.0.to: "zzz" is not a node id`.
+- Each block is `{ kind, title?, data }`, and `data` is validated against its kind. Errors name the section,
+  the block, its kind and the path, for example
+  `deepDives[0].sections[1].blocks[0] (graph).data.edges.0.to: "zzz" is not a node id`, followed by the
+  format of that kind, so the agent can fix it without looking anything up.
 
 ### Block kinds
 
@@ -149,16 +185,19 @@ Every token in the tool schemas is in the agent's context on every turn while ar
 
 - **Schema descriptions are one line.** Detailed guidance travels in the `question` results, only when it's
   needed.
-- **The block catalog is sent once,** with the first deep-dive request of a decision (about 1,400 tokens).
-  Later requests get the specs of the layout's block kinds only, and reminders repeat none of it.
+- **The block catalog is a separate tool,** `get_block_catalog`, called only when the agent composes pages.
+  If it wasn't called recently, the catalog comes with the first deep-dive request of a decision instead.
+  Later requests point back to it, reminders repeat none of it, and a validation error carries the format
+  of the kind that failed.
 - **Option diagrams are changes** to today's, and **revisions are patches**, so the agent writes less.
 - **The tool descriptions ask for narrow research**: grep and read only the code the decision touches.
 
-The two tool schemas together went from about 6,400 to about 3,300 tokens.
+The tools' schemas and descriptions together take about 4,100 tokens; before these changes, the schemas
+alone took about 6,400.
 
 ## Results
 
-Both tools return text for the agent. Structured output and an ADR are planned.
+`request_decision` and `continue_decision` return text for the agent. Structured output and an ADR are planned.
 
 | Status | What the agent is told |
 |---|---|

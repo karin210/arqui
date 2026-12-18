@@ -2,88 +2,437 @@
   "title": "Choose the repository layout: one monorepo or separate web and backend repos",
   "context": "Today there are **two repos**: `shop-web` (Nuxt) and `shop-api` (Go). Shared API types are copied by hand into `shop-web/types/api.ts`, and both CI pipelines run on every push.\n\nPain points:\n- API changes break the web app silently until someone copies the types.\n- A cross-cutting feature needs two PRs that must merge in order.\n\nConstraints: 4 developers, GitHub Actions, deploys to Fly.io.",
   "criteria": [
-    { "id": "type-safety", "name": "Type safety across the API", "weight": 5 },
-    { "id": "ci-time", "name": "CI time per change", "weight": 3 },
-    { "id": "migration", "name": "Migration cost", "weight": 4 },
-    { "id": "independence", "name": "Independent releases", "weight": 2 }
+    {
+      "id": "type-safety",
+      "name": "Type safety across the API",
+      "weight": 5
+    },
+    {
+      "id": "ci-time",
+      "name": "CI time per change",
+      "weight": 3
+    },
+    {
+      "id": "migration",
+      "name": "Migration cost",
+      "weight": 4
+    },
+    {
+      "id": "independence",
+      "name": "Independent releases",
+      "weight": 2
+    }
   ],
   "options": [
     {
       "id": "split-codegen",
       "name": "Keep separate repos, generate the client",
       "summary": "Keep both repos; the API publishes an OpenAPI spec and the web app generates its client from it in CI.",
-      "pros": ["No repo migration", "Releases stay independent", "Types come from the source of truth"],
-      "cons": ["Still two PRs per cross-cutting change", "Spec drift is caught only in CI"],
+      "pros": [
+        "No repo migration",
+        "Releases stay independent",
+        "Types come from the source of truth"
+      ],
+      "cons": [
+        "Still two PRs per cross-cutting change",
+        "Spec drift is caught only in CI"
+      ],
       "effort": "low",
       "risk": "low",
       "reversibility": "easy",
       "scores": [
-        { "criterionId": "type-safety", "score": 4 },
-        { "criterionId": "ci-time", "score": 4 },
-        { "criterionId": "migration", "score": 5 },
-        { "criterionId": "independence", "score": 5 }
+        {
+          "criterionId": "type-safety",
+          "score": 4
+        },
+        {
+          "criterionId": "ci-time",
+          "score": 4
+        },
+        {
+          "criterionId": "migration",
+          "score": 5
+        },
+        {
+          "criterionId": "independence",
+          "score": 5
+        }
       ],
       "topology": {
         "nodes": [
-          { "id": "openapi", "label": "openapi.yaml", "kind": "artifact" },
-          { "id": "client", "label": "generated API client", "kind": "lib" }
+          {
+            "id": "openapi",
+            "label": "openapi.yaml",
+            "kind": "artifact"
+          },
+          {
+            "id": "client",
+            "label": "generated API client",
+            "kind": "lib"
+          }
         ],
         "edges": [
-          { "from": "api-repo", "to": "openapi", "label": "publishes" },
-          { "from": "openapi", "to": "client", "label": "codegen" },
-          { "from": "web-repo", "to": "client", "label": "imports" }
+          {
+            "from": "api-repo",
+            "to": "openapi",
+            "label": "publishes"
+          },
+          {
+            "from": "openapi",
+            "to": "client",
+            "label": "codegen"
+          },
+          {
+            "from": "web-repo",
+            "to": "client",
+            "label": "imports"
+          }
         ],
-        "removeNodes": ["copied-types"]
+        "removeNodes": [
+          "copied-types"
+        ]
       }
     },
     {
       "id": "monorepo",
       "name": "Monorepo with workspaces",
       "summary": "Move both apps into one repo with a shared package for API types; CI builds only what a change affects.",
-      "pros": ["One PR per feature", "Shared types checked at compile time", "One place for tooling"],
-      "cons": ["Repo migration and history merge", "CI needs affected-only builds", "Go and Node tooling in one repo"],
+      "pros": [
+        "One PR per feature",
+        "Shared types checked at compile time",
+        "One place for tooling"
+      ],
+      "cons": [
+        "Repo migration and history merge",
+        "CI needs affected-only builds",
+        "Go and Node tooling in one repo"
+      ],
       "effort": "medium",
       "risk": "medium",
       "reversibility": "moderate",
       "scores": [
-        { "criterionId": "type-safety", "score": 5 },
-        { "criterionId": "ci-time", "score": 3 },
-        { "criterionId": "migration", "score": 2 },
-        { "criterionId": "independence", "score": 3 }
+        {
+          "criterionId": "type-safety",
+          "score": 5
+        },
+        {
+          "criterionId": "ci-time",
+          "score": 3
+        },
+        {
+          "criterionId": "migration",
+          "score": 2
+        },
+        {
+          "criterionId": "independence",
+          "score": 3
+        }
       ],
       "topology": {
         "nodes": [
-          { "id": "mono", "label": "shop (monorepo)", "kind": "repo" },
-          { "id": "shared", "label": "packages/api-types", "kind": "lib" },
-          { "id": "ci", "label": "CI (affected only)", "kind": "pipeline" }
+          {
+            "id": "mono",
+            "label": "shop (monorepo)",
+            "kind": "repo"
+          },
+          {
+            "id": "shared",
+            "label": "packages/api-types",
+            "kind": "lib"
+          },
+          {
+            "id": "ci",
+            "label": "CI (affected only)",
+            "kind": "pipeline"
+          }
         ],
         "edges": [
-          { "from": "mono", "to": "shared", "label": "contains" },
-          { "from": "mono", "to": "ci", "label": "push" },
-          { "from": "ci", "to": "fly", "label": "deploys" }
+          {
+            "from": "mono",
+            "to": "shared",
+            "label": "contains"
+          },
+          {
+            "from": "mono",
+            "to": "ci",
+            "label": "push"
+          },
+          {
+            "from": "ci",
+            "to": "fly",
+            "label": "deploys"
+          }
         ],
-        "removeNodes": ["web-repo", "api-repo", "copied-types", "web-ci", "api-ci"]
+        "removeNodes": [
+          "web-repo",
+          "api-repo",
+          "copied-types",
+          "web-ci",
+          "api-ci"
+        ]
       }
     }
   ],
   "topologyTitle": "Repositories and CI",
   "currentTopology": {
     "nodes": [
-      { "id": "web-repo", "label": "shop-web", "kind": "repo" },
-      { "id": "api-repo", "label": "shop-api", "kind": "repo" },
-      { "id": "copied-types", "label": "types/api.ts (copied)", "kind": "file" },
-      { "id": "web-ci", "label": "web CI", "kind": "pipeline" },
-      { "id": "api-ci", "label": "api CI", "kind": "pipeline" },
-      { "id": "fly", "label": "Fly.io", "kind": "external" }
+      {
+        "id": "web-repo",
+        "label": "shop-web",
+        "kind": "repo"
+      },
+      {
+        "id": "api-repo",
+        "label": "shop-api",
+        "kind": "repo"
+      },
+      {
+        "id": "copied-types",
+        "label": "types/api.ts (copied)",
+        "kind": "file"
+      },
+      {
+        "id": "web-ci",
+        "label": "web CI",
+        "kind": "pipeline"
+      },
+      {
+        "id": "api-ci",
+        "label": "api CI",
+        "kind": "pipeline"
+      },
+      {
+        "id": "fly",
+        "label": "Fly.io",
+        "kind": "external"
+      }
     ],
     "edges": [
-      { "from": "web-repo", "to": "copied-types", "label": "contains" },
-      { "from": "web-repo", "to": "web-ci", "label": "push" },
-      { "from": "api-repo", "to": "api-ci", "label": "push" },
-      { "from": "web-ci", "to": "fly", "label": "deploys" },
-      { "from": "api-ci", "to": "fly", "label": "deploys" }
+      {
+        "from": "web-repo",
+        "to": "copied-types",
+        "label": "contains"
+      },
+      {
+        "from": "web-repo",
+        "to": "web-ci",
+        "label": "push"
+      },
+      {
+        "from": "api-repo",
+        "to": "api-ci",
+        "label": "push"
+      },
+      {
+        "from": "web-ci",
+        "to": "fly",
+        "label": "deploys"
+      },
+      {
+        "from": "api-ci",
+        "to": "fly",
+        "label": "deploys"
+      }
     ]
   },
+  "overview": [
+    {
+      "title": "Where the friction is",
+      "blocks": [
+        {
+          "kind": "metrics",
+          "title": "Per cross-cutting change",
+          "perOption": {
+            "split-codegen": [
+              {
+                "label": "PRs",
+                "today": 2,
+                "after": 2,
+                "better": "lower"
+              },
+              {
+                "label": "Type drift caught",
+                "unit": "%",
+                "today": 0,
+                "after": 90,
+                "better": "higher",
+                "note": "estimate, in CI"
+              }
+            ],
+            "monorepo": [
+              {
+                "label": "PRs",
+                "today": 2,
+                "after": 1,
+                "better": "lower"
+              },
+              {
+                "label": "Type drift caught",
+                "unit": "%",
+                "today": 0,
+                "after": 100,
+                "better": "higher",
+                "note": "at compile time"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "text",
+          "data": {
+            "tone": "info",
+            "markdown": "Today `shop-web/types/api.ts` is copied by hand from the Go structs; **3 of the last 10 incidents** came from it drifting."
+          }
+        }
+      ]
+    },
+    {
+      "title": "How the code is organised",
+      "blocks": [
+        {
+          "kind": "tree",
+          "perOption": {
+            "today": {
+              "items": [
+                {
+                  "path": "shop-web/types/api.ts",
+                  "note": "copied by hand"
+                },
+                {
+                  "path": "shop-api/internal/http"
+                }
+              ]
+            },
+            "split-codegen": {
+              "items": [
+                {
+                  "path": "shop-api/openapi.yaml",
+                  "change": "added"
+                },
+                {
+                  "path": "shop-web/generated/api",
+                  "change": "added"
+                },
+                {
+                  "path": "shop-web/types/api.ts",
+                  "change": "removed"
+                }
+              ]
+            },
+            "monorepo": {
+              "items": [
+                {
+                  "path": "apps/web",
+                  "change": "added",
+                  "note": "was shop-web"
+                },
+                {
+                  "path": "apps/api",
+                  "change": "added",
+                  "note": "was shop-api"
+                },
+                {
+                  "path": "packages/api-types",
+                  "change": "added"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "title": "Repositories and CI",
+      "blocks": [
+        {
+          "kind": "diagram"
+        }
+      ]
+    },
+    {
+      "title": "A change to an endpoint",
+      "blocks": [
+        {
+          "kind": "sequence",
+          "perOption": {
+            "split-codegen": {
+              "participants": [
+                {
+                  "id": "dev",
+                  "label": "Developer"
+                },
+                {
+                  "id": "api",
+                  "label": "shop-api"
+                },
+                {
+                  "id": "web",
+                  "label": "shop-web"
+                }
+              ],
+              "messages": [
+                {
+                  "from": "dev",
+                  "to": "api",
+                  "label": "PR: change endpoint"
+                },
+                {
+                  "from": "api",
+                  "to": "web",
+                  "label": "publish openapi.yaml",
+                  "change": "added"
+                },
+                {
+                  "from": "dev",
+                  "to": "web",
+                  "label": "PR: regenerate client",
+                  "change": "modified"
+                }
+              ]
+            },
+            "monorepo": {
+              "participants": [
+                {
+                  "id": "dev",
+                  "label": "Developer"
+                },
+                {
+                  "id": "mono",
+                  "label": "shop"
+                },
+                {
+                  "id": "ci",
+                  "label": "CI"
+                }
+              ],
+              "messages": [
+                {
+                  "from": "dev",
+                  "to": "mono",
+                  "label": "one PR: api + web",
+                  "change": "added"
+                },
+                {
+                  "from": "mono",
+                  "to": "ci",
+                  "label": "type-check both",
+                  "change": "added"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "title": "How they score",
+      "blocks": [
+        {
+          "kind": "comparison"
+        }
+      ]
+    }
+  ],
   "recommendation": {
     "optionId": "split-codegen",
     "rationale": "The pain is type drift, not the repo split. Generating the client from an OpenAPI spec fixes it without a migration; revisit a monorepo if cross-repo PRs stay frequent."

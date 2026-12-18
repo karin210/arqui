@@ -81,7 +81,7 @@ export async function continueDecision(
   // Lists default to empty: the MCP schema fills them in, direct callers (preview, tests) may not.
   const answers = input.answers ?? [];
   const deepDives = input.deepDives ?? [];
-  const applied = applyAgentReply(d, answers, input.revise, deepDives, input.diveLayout);
+  const applied = applyAgentReply(d, answers, input.revise, deepDives);
   if (!applied.ok) return { ok: false, error: `${applied.error}. Nothing was applied; fix it and call continue_decision again.` };
   const { warnings } = applied;
 

@@ -36,6 +36,42 @@
 
     <aside id="rec" class="rec" aria-labelledby="rec-h" hidden></aside>
 
+    <!-- Visuals first: the agent composes sections here, around the comparison and the diagram (app.js renderOverview). -->
+    <div id="overview" class="overview">
+      <section id="matrix-block" class="block" aria-labelledby="matrix-h" hidden>
+        <header class="block-head">
+          <h2 id="matrix-h">Comparison</h2>
+          <p class="hint">Scores 1–5 · weighted by importance</p>
+        </header>
+        <div class="table-wrap"><table id="matrix" class="matrix"></table></div>
+      </section>
+
+      <section id="topo-block" class="block" aria-labelledby="topo-h" hidden>
+        <header class="block-head">
+          <h2 id="topo-h">Architecture</h2>
+          <div class="zoom">
+            <p class="hint">Ctrl + scroll to zoom · drag to pan</p>
+            <div class="zoom-ctl" role="group" aria-label="Zoom the diagram">
+              <button type="button" id="zoom-out" class="zoom-btn" aria-label="Zoom out" title="Zoom out (−)">−</button>
+              <button type="button" id="zoom-reset" class="zoom-level" aria-label="Fit to width" title="Fit to width (0)">100%</button>
+              <button type="button" id="zoom-in" class="zoom-btn" aria-label="Zoom in" title="Zoom in (+)">+</button>
+            </div>
+          </div>
+        </header>
+        <nav id="topo-tabs" class="tabs" role="tablist" aria-label="Diagram views"></nav>
+        <figure id="topo" class="topo" role="tabpanel" tabindex="0"></figure>
+        <ul class="legend" aria-label="Legend">
+          <li><span class="sw sw-added" aria-hidden="true"></span>Added</li>
+          <li><span class="sw sw-modified" aria-hidden="true"></span>Modified</li>
+          <li><span class="sw sw-removed" aria-hidden="true"></span>Removed</li>
+          <li><span class="sw sw-unchanged" aria-hidden="true"></span>Unchanged</li>
+          <li><span class="ln ln-added" aria-hidden="true"></span>New connection</li>
+          <li><span class="ln ln-removed" aria-hidden="true"></span>Dropped connection</li>
+          <li class="legend-toggle"><label><input type="checkbox" id="show-dropped" checked> Show dropped connections</label></li>
+        </ul>
+      </section>
+    </div>
+
     <section class="block" aria-labelledby="options-h">
       <header class="block-head">
         <h2 id="options-h">Options</h2>
@@ -45,39 +81,6 @@
         <legend class="visually-hidden">Choose an option</legend>
         <div id="options" class="options"></div>
       </fieldset>
-    </section>
-
-    <section id="matrix-block" class="block" aria-labelledby="matrix-h" hidden>
-      <header class="block-head">
-        <h2 id="matrix-h">Comparison</h2>
-        <p class="hint">Scores 1–5 · weighted by importance</p>
-      </header>
-      <div class="table-wrap"><table id="matrix" class="matrix"></table></div>
-    </section>
-
-    <section id="topo-block" class="block" aria-labelledby="topo-h" hidden>
-      <header class="block-head">
-        <h2 id="topo-h">Architecture</h2>
-        <div class="zoom">
-          <p class="hint">Ctrl + scroll to zoom · drag to pan</p>
-          <div class="zoom-ctl" role="group" aria-label="Zoom the diagram">
-            <button type="button" id="zoom-out" class="zoom-btn" aria-label="Zoom out" title="Zoom out (−)">−</button>
-            <button type="button" id="zoom-reset" class="zoom-level" aria-label="Fit to width" title="Fit to width (0)">100%</button>
-            <button type="button" id="zoom-in" class="zoom-btn" aria-label="Zoom in" title="Zoom in (+)">+</button>
-          </div>
-        </div>
-      </header>
-      <nav id="topo-tabs" class="tabs" role="tablist" aria-label="Diagram views"></nav>
-      <figure id="topo" class="topo" role="tabpanel" tabindex="0"></figure>
-      <ul class="legend" aria-label="Legend">
-        <li><span class="sw sw-added" aria-hidden="true"></span>Added</li>
-        <li><span class="sw sw-modified" aria-hidden="true"></span>Modified</li>
-        <li><span class="sw sw-removed" aria-hidden="true"></span>Removed</li>
-        <li><span class="sw sw-unchanged" aria-hidden="true"></span>Unchanged</li>
-        <li><span class="ln ln-added" aria-hidden="true"></span>New connection</li>
-        <li><span class="ln ln-removed" aria-hidden="true"></span>Dropped connection</li>
-        <li class="legend-toggle"><label><input type="checkbox" id="show-dropped" checked> Show dropped connections</label></li>
-      </ul>
     </section>
   </main>
 

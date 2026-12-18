@@ -46,7 +46,22 @@ Each card shows:
 - a **Dive into →** link that opens the option in its own tab, with the deep dive's status next to it (*Preparing deep dive…*, *Deep dive ready*). See [Deep dive](deep-dive.md).
 
 Select a card by clicking it or pressing <kbd>1</kbd>–<kbd>6</kbd>. The cards are standard radio buttons, so <kbd>Tab</kbd> reaches the group and arrow keys move the selection. Selecting
-a card also highlights its column in the matrix and switches the diagram to that option.
+a card also highlights its column in the matrix and switches the diagram and the overview's tabs to that option.
+
+## Overview
+
+Right after the question and the recommendation, **before the option cards**, the agent composes the
+sections that best compare **these** options, in the order that matters for this decision. Visuals come
+first so you see the comparison before reading the cards. A monorepo question might show the repository tree per option, then the CI
+diagram, then how an endpoint change flows; a performance question might lead with metrics. The blocks are
+the same as on the [deep-dive pages](deep-dive.md#what-the-page-shows):
+
+- a block can show **one thing for all options** (a cost chart with a series per option, a note);
+- or **one per option, as tabs** (with a *Today* tab when the agent sent the current state). The tabs
+  follow the option you select.
+
+The comparison and the diagram below are part of the overview: the agent places them where they belong and
+names their sections. Without an overview they still come before the cards, comparison first.
 
 ## Comparison
 

@@ -3,7 +3,9 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { ContinueDecision, DecisionRequest } from './schema.js';
 import type { PendingDecision, QuestionResult, WaitResult } from './store.js';
-import { archetypesText, catalogText, layoutBlocks, MAX_LAYOUT_BLOCKS } from './blocks.js';
+import { archetypesText, catalogText, fullCatalogText, MAX_DIVE_BLOCKS } from './blocks.js';
+import * as z from 'zod/v4';
+import { getById } from './store.js';
 import { continueDecision, formatDuration, runDecision, DEFAULT_TIMEOUT_MS, type WaitOptions } from './handoff.js';
 
 // NOTE: stdout carries the MCP protocol. Never console.log; use console.error.
@@ -29,8 +31,27 @@ function waitOptions(ctx: Ctx): WaitOptions {
   };
 }
 
+// When the agent fetched the catalog shortly before a decision, it still has it: the first deep-dive
+// request of that decision then points back to it instead of repeating ~1,400 tokens.
+const CATALOG_FRESH_MS = 30 * 60 * 1000;
+let catalogFetchedAt = 0;
+
 function createServer(): McpServer {
   const server = new McpServer({ name: 'arqui', version: '0.1.0' });
+
+  server.registerTool(
+    'get_block_catalog',
+    {
+      description:
+        'The block formats for composing arqui pages: the decision page overview (request_decision.overview) and the deep dives. ' +
+        'Call it once before request_decision when the decision is worth more than the option cards, the criteria matrix and the diagram.',
+      inputSchema: z.object({}),
+    },
+    async () => {
+      catalogFetchedAt = Date.now();
+      return { content: [{ type: 'text' as const, text: fullCatalogText() }] };
+    }
+  );
 
   server.registerTool(
     'request_decision',
@@ -41,11 +62,19 @@ function createServer(): McpServer {
         'acts. The result is their choice, a dismissal, or QUESTIONS/deep-dive requests from the view: answer those with ' +
         'continue_decision (the view stays open). Research narrowly first: grep and read only the code the decision touches, ' +
         'not whole docs or journals; at most one or two web lookups. Diagram: currentTopology is today; each option.topology ' +
-        'lists only what changes (new/changed nodes, new edges, removeNodes, removeEdges).',
+        'lists only what changes (new/changed nodes, new edges, removeNodes, removeEdges). Compose overview (visuals shown first, comparing ' +
+        'THESE options: trees, sequences, metrics, data models...) with the formats from get_block_catalog.',
       inputSchema: DecisionRequest,
     },
     async (req, ctx) => {
-      const { outcome, decision } = await runDecision(req, waitOptions(ctx as unknown as Ctx));
+      const fresh = Date.now() - catalogFetchedAt < CATALOG_FRESH_MS;
+      const { outcome, decision } = await runDecision(req, {
+        ...waitOptions(ctx as unknown as Ctx),
+        onReady: ({ id }) => {
+          const d = getById(id);
+          if (d && fresh) d.catalogSent = true;
+        },
+      });
       return result(decision, outcome);
     }
   );
@@ -105,33 +134,25 @@ function describeQuestion(d: PendingDecision, outcome: QuestionResult): string {
 
   if (dives.length) {
     const which = dives.map((x) => `"${x.name}" (optionId: ${x.optionId})`).join(', ');
-    const entry = '{"optionId","benefits":["2-6 word chips"],"blocks":{"<block id>":<data>}}';
+    const entry =
+      '{"optionId","benefits":["2-6 word chips"],"sections":[{"title":"...","blocks":[{"kind":"graph","title":"...","data":{...}}]}]}';
     if (reminder) {
-      parts.push(`DEEP DIVES still to deliver: ${which}. Same format and layout as before: deepDives entries ${entry}.`);
-    } else if (d.diveLayout) {
-      const blocks = layoutBlocks(d.diveLayout);
-      const kinds = [...new Set(blocks.map((b) => b.kind))];
-      parts.push(
-        `DEEP DIVES requested for: ${which}. Each is a page showing what that option means for THIS project. Read the relevant code, ` +
-          `then send one deepDives entry per option with ${call}: ${entry}.\n` +
-          `Fill the decision's layout so the pages compare: ${blocks.map((b) => `${b.id} (${b.kind}${b.title ? `: ${b.title}` : ''})`).join(', ')}. ` +
-          'Leave a block out when it does not apply to this option. Block data:\n' +
-          catalogText(kinds) +
-          '\nchange (optional) is added|modified|removed vs today. Keep strings short: the page draws everything.'
-      );
+      parts.push(`DEEP DIVES still to deliver: ${which}. Same format as before: one deepDives entry per option, ${entry}.`);
     } else {
-      parts.push(
-        `DEEP DIVES requested for: ${which}. Each is a page showing what that option means for THIS project, composed from blocks you choose. ` +
-          `Read the relevant code, then send with ${call}:\n` +
-          `1. diveLayout, ONCE for this decision (reused for every option so the pages compare): {"sections":[{"title":"...","blocks":[{"id":"flow","kind":"graph","title":"..."}]}]}. ` +
-          `Pick the 3-8 blocks (max ${MAX_LAYOUT_BLOCKS}) that best explain THIS decision, most important first; 2-3 blocks in one section are shown side by side.\n` +
-          `2. deepDives: one entry per option ${entry}. Leave a block out when it does not apply.\n` +
-          'Typical picks (hints, not rules):\n' +
-          archetypesText() +
-          '\nBlock kinds and their data:\n' +
-          catalogText() +
-          '\nchange (optional) is added|modified|removed vs today. Keep strings short: the page draws everything.'
-      );
+      const how =
+        `DEEP DIVES requested for: ${which}. Each is a page showing what that option means for THIS project. Read the relevant code, ` +
+        `then send one deepDives entry per option with ${call}: ${entry}.\n` +
+        `Build each page for what THAT option needs: pick the 3-8 blocks (max ${MAX_DIVE_BLOCKS}) that explain it best, most important first ` +
+        '(the first section leads the page); 2-3 blocks in one section are shown side by side. Options may get different pages.';
+      if (d.catalogSent) {
+        parts.push(`${how}\nBlock kinds and their data: as in get_block_catalog (or the first deep-dive request of this decision). A validation error repeats the format of the kind that failed.`);
+      } else {
+        d.catalogSent = true;
+        parts.push(
+          `${how}\nTypical picks (hints, not rules):\n${archetypesText()}\nBlock kinds and their data:\n${catalogText()}\n` +
+            'change (optional) is added|modified|removed vs today. Keep strings short: the page draws everything.'
+        );
+      }
     }
   }
 

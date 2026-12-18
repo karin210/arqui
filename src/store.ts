@@ -1,5 +1,5 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { layoutBlocks, validateDive, type DeepDive, type DeepDiveInput, type DiveLayout } from './blocks.js';
+import { BLOCKS, parseBlockData, validateDive, type BlockKind, type DeepDive, type DeepDiveInput } from './blocks.js';
 import { DecisionRequest, expandTopology, type ContinueDecision, type DeveloperMessage, type WithdrawMessage } from './schema.js';
 
 // In-memory store of open decisions and their discussion threads.
@@ -77,7 +77,7 @@ export interface PendingDecision {
   threads: Thread[];
   revisions: Revision[];
   dives: Dive[];
-  diveLayout?: DiveLayout; // chosen by the agent with the first deep dive, shared by every option
+  catalogSent?: boolean; // the block catalog went out with an earlier deep-dive request
   rounds: number; // question deliveries to the agent
   questionsAsked: number;
   threadSeq: number;
@@ -327,14 +327,13 @@ export function waitForNext(d: PendingDecision, opts: { signal?: AbortSignal; ti
  * anything is invalid, nothing is applied. Guardrails: options can be updated (patched) or added,
  * never removed; the merged request must still pass the full DecisionRequest validation. Answers
  * to questions the developer cancelled are dropped (with a warning), not shown. Deep dives are
- * validated block by block against the decision's layout.
+ * validated block by block; an error carries the format of the kinds that failed.
  */
 export function applyAgentReply(
   d: PendingDecision,
   answers: ContinueDecision['answers'],
   revise: ContinueDecision['revise'],
-  deepDives: DeepDiveInput[] = [],
-  diveLayout?: DiveLayout
+  deepDives: DeepDiveInput[] = []
 ): { ok: true; warnings: string[] } | { ok: false; error: string } {
   const warnings: string[] = [];
   const accepted: { t: Thread; a: ContinueDecision['answers'][number] }[] = [];
@@ -354,7 +353,9 @@ export function applyAgentReply(
   let next: DecisionRequest | undefined;
   let added: string[] = [];
   let updated: string[] = [];
-  const wantsRevision = !!revise && (revise.updateOptions.length > 0 || revise.addOptions.length > 0 || !!revise.recommendation);
+  // direct callers (preview, tests) may leave the lists out: the MCP schema fills them in
+  if (revise) revise = { ...revise, updateOptions: revise.updateOptions ?? [], addOptions: revise.addOptions ?? [] };
+  const wantsRevision = !!revise && (revise.updateOptions.length > 0 || revise.addOptions.length > 0 || !!revise.recommendation || !!revise.overview);
   if (wantsRevision && d.outcome) {
     warnings.push('The decision is already closed, so the revisions were not applied.');
   } else if (wantsRevision && revise) {
@@ -369,6 +370,7 @@ export function applyAgentReply(
       ...d.request,
       options: [...d.request.options.map((o) => (byId.has(o.id) ? { ...o, ...byId.get(o.id) } : o)), ...revise.addOptions],
       recommendation: revise.recommendation ?? d.request.recommendation,
+      overview: revise.overview ?? d.request.overview,
     };
     const parsed = DecisionRequest.safeParse(merged);
     if (!parsed.success)
@@ -385,26 +387,27 @@ export function applyAgentReply(
   for (const dd of deepDives)
     if (!optionIds.has(dd.optionId)) return { ok: false, error: `deepDives: "${dd.optionId}" is not an option id` };
 
-  const layout = diveLayout ?? d.diveLayout;
-  if (deepDives.length && !layout)
-    return { ok: false, error: 'deepDives need a layout: send diveLayout in the same call (it is then reused for every option)' };
   const dives: DeepDive[] = [];
   const diveErrors: string[] = [];
+  const failedKinds = new Set<BlockKind>();
   deepDives.forEach((dd, i) => {
-    const v = validateDive(layout!, dd, `deepDives[${i}]`);
+    const v = validateDive(dd, `deepDives[${i}]`);
     if (v.ok) dives.push(v.dive);
-    else diveErrors.push(...v.errors);
+    else {
+      diveErrors.push(...v.errors);
+      v.kinds.forEach((k) => failedKinds.add(k));
+    }
   });
-  if (diveErrors.length) return { ok: false, error: `invalid deep dive: ${diveErrors.slice(0, 12).join('; ')}` };
-  if (diveLayout && d.diveLayout && d.dives.some((x) => x.data)) {
-    const kept = new Set(layoutBlocks(diveLayout).map((b) => b.id));
-    const lost = [...new Set(d.dives.flatMap((x) => Object.keys(x.data?.blocks ?? {})).filter((id) => !kept.has(id)))];
-    warnings.push(`The deep-dive layout was replaced.${lost.length ? ` Blocks no longer in it are hidden on pages already delivered: ${lost.join(', ')}.` : ''}`);
-  }
+  if (diveErrors.length)
+    return {
+      ok: false,
+      error:
+        `invalid deep dive: ${diveErrors.slice(0, 12).join('; ')}\n` +
+        [...failedKinds].map((k) => `Format of ${k}: ${BLOCKS[k].spec}`).join('\n'),
+    };
 
   // commit
   const now = Date.now();
-  if (diveLayout) d.diveLayout = diveLayout;
   for (const dd of dives) {
     const existing = d.dives.find((x) => x.optionId === dd.optionId);
     if (existing) Object.assign(existing, { data: dd, readyAt: now, delivered: true });
@@ -445,7 +448,6 @@ export function snapshot(d: PendingDecision) {
     maxTopics: MAX_TOPICS,
     request: pageRequest(d.request),
     revisions: d.revisions,
-    diveLayout: d.diveLayout ?? null,
     threads: d.threads.map((t) => ({ id: t.id, topic: t.topic, topicAuto: t.topicAuto, state: threadState(t), messages: t.messages })),
     dives: d.dives.map((x) => ({
       optionId: x.optionId,
@@ -456,22 +458,31 @@ export function snapshot(d: PendingDecision) {
   };
 }
 
-/** The request as the page draws it: every option's topology expanded to a full graph. */
+/** The request as the page draws it: option topologies expanded to full graphs, block defaults applied. */
 function pageRequest(r: DecisionRequest) {
   return {
     ...r,
     options: r.options.map((o) => ({ ...o, topology: o.topology ? expandTopology(r.currentTopology, o.topology) : undefined })),
+    overview: r.overview?.map((sec) => ({
+      ...sec,
+      blocks: sec.blocks.map((b) => ({
+        ...b,
+        data: b.data === undefined ? undefined : parseBlockData(b.kind, b.data),
+        perOption: b.perOption ? Object.fromEntries(Object.entries(b.perOption).map(([k, v]) => [k, parseBlockData(b.kind, v)])) : undefined,
+      })),
+    })),
   };
 }
 
 /** The "today" paths of every file a ready deep dive shows (the only files the page may read). */
 export function diveFilePaths(d: PendingDecision): Set<string> {
   const out = new Set<string>();
-  const ids = d.diveLayout ? layoutBlocks(d.diveLayout).filter((b) => b.kind === 'files').map((b) => b.id) : [];
   for (const x of d.dives)
-    for (const id of ids)
-      for (const c of (x.data?.blocks[id] as { path: string; from?: string; status: string }[] | undefined) ?? [])
-        if (c.status !== 'new') out.add(c.status === 'moved' || c.status === 'moved-edited' ? c.from! : c.path);
+    for (const sec of x.data?.sections ?? [])
+      for (const b of sec.blocks)
+        if (b.kind === 'files')
+          for (const c of b.data as { path: string; from?: string; status: string }[])
+            if (c.status !== 'new') out.add(c.status === 'moved' || c.status === 'moved-edited' ? c.from! : c.path);
   return out;
 }
 

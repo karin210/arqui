@@ -1,8 +1,8 @@
 import * as z from 'zod/v4';
-import { DeepDiveInput, DiveLayout } from './blocks.js';
+import { checkOverview, DeepDiveInput, Overview } from './blocks.js';
 import { checkGraph, Id, Level } from './common.js';
 
-export { DeepDiveInput, DiveLayout } from './blocks.js';
+export { DeepDiveInput } from './blocks.js';
 
 // Everything the agent sends to `request_decision` and `continue_decision`.
 // The .describe() strings become the JSON Schema the agent sees on EVERY turn while arqui is
@@ -131,6 +131,7 @@ export const DecisionRequest = z
     options: z.array(Option).min(2).max(6).describe('Include the status quo when it is a real option'),
     topologyTitle: z.string().max(40).optional().describe('What the diagram shows, e.g. "Service topology", "CI pipeline", "Module dependencies"'),
     currentTopology: Topology.optional().describe('The diagram as it is today'),
+    overview: Overview.optional().describe('Visual sections shown before the option cards, composed for THIS decision. Formats: get_block_catalog'),
     recommendation: z
       .object({ optionId: Id, rationale: z.string().min(1).max(400) })
       .optional()
@@ -160,6 +161,7 @@ export const DecisionRequest = z
       ctx.addIssue({ code: 'custom', message: `recommendation.optionId "${r.recommendation.optionId}" is not an option id`, path: ['recommendation', 'optionId'] });
 
     checkTopologies(r, ctx);
+    if (r.overview) checkOverview(r.overview, optionIds, ctx, ['overview']);
   });
 
 // What the browser sends when the developer clicks (validated against the request's option ids server-side).
@@ -211,10 +213,10 @@ export const ContinueDecision = z.object({
       updateOptions: z.array(OptionPatch).max(6).default([]).describe('Existing options by id, with ONLY the fields that change'),
       addOptions: z.array(Option).max(4).default([]),
       recommendation: z.object({ optionId: Id, rationale: z.string().min(1).max(400) }).optional(),
+      overview: Overview.optional().describe('Replaces the decision page overview'),
     })
     .optional()
     .describe('Options cannot be removed'),
-  diveLayout: DiveLayout.optional().describe('The deep-dive page layout, once per decision (see the question result)'),
   deepDives: z.array(DeepDiveInput).max(6).default([]),
 });
 

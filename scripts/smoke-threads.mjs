@@ -274,19 +274,13 @@ const check = (name, ok, extra = '') => {
   check('stop after closed -> 409', (await http('POST', `/api/decisions/${info.id}/stop`, { token: info.token, body: {} })).status === 409);
 }
 
-// 10. Deep dives: a layout chosen once per decision, blocks validated per kind
+// 10. Deep dives: each one brings its own page layout, blocks validated per kind
 {
-  const { DiveLayout } = await import('../dist/schema.js');
+  const { DeepDiveInput } = await import('../dist/schema.js');
   const { validateDive, BLOCKS } = await import('../dist/blocks.js');
-  const layout = {
-    sections: [
-      { title: 'What changes', blocks: [{ id: 'impact', kind: 'impact' }, { id: 'flow', kind: 'graph', title: 'Data flow' }] },
-      { title: 'Code', blocks: [{ id: 'files', kind: 'files' }] },
-      { title: 'Plan', blocks: [{ id: 'plan', kind: 'timeline' }] },
-    ],
-  };
   const impact = [{ dimension: 'Scalability', score: 1, note: 'n' }, { dimension: 'Performance', score: 2, note: 'n' }];
-  const dd = (optionId, blocks = {}) => ({ optionId, benefits: ['Atom-level updates'], blocks: { impact, ...blocks } });
+  // a page: an impact section first, then any extra sections
+  const dd = (optionId, ...sections) => ({ optionId, benefits: ['Atom-level updates'], sections: [{ title: 'What changes', blocks: [{ kind: 'impact', data: impact }] }, ...sections] });
 
   const s = start();
   const info = await s.ready;
@@ -299,7 +293,7 @@ const check = (name, ok, extra = '') => {
   check('second request for the same option is a no-op', (await dive('jotai')).json.created === false);
   check('dive for an unknown option -> 400', (await dive('redux')).status === 400);
   let st = await snap(info);
-  check('snapshot shows the dive as preparing, no layout yet', st.dives[0]?.status === 'preparing' && st.dives[0].data === null && st.diveLayout === null);
+  check('snapshot shows the dive as preparing', st.dives[0]?.status === 'preparing' && st.dives[0].data === null);
 
   // the agent researches; meanwhile the developer asks a question and requests another dive
   await ask(info, { topic: 'Q', text: 'And SSR?' });
@@ -307,36 +301,33 @@ const check = (name, ok, extra = '') => {
   const none = await continueDecision({ decisionId: info.id, answers: [] });
   check('continue with nothing while a dive is pending -> error naming it', !none.ok && none.error.includes('deep dive for "jotai"'), none.error);
 
-  const noLayout = await continueDecision({ decisionId: info.id, deepDives: [dd('jotai')] });
-  check('first deep dive without a layout -> error asking for diveLayout', !noLayout.ok && noLayout.error.includes('diveLayout'), noLayout.error);
-  const wrongBlock = await continueDecision({ decisionId: info.id, diveLayout: layout, deepDives: [dd('jotai', { ghost: [] })] });
-  check('a block id that is not in the layout -> error naming the layout blocks', !wrongBlock.ok && wrongBlock.error.includes('ghost') && wrongBlock.error.includes('impact, flow, files, plan'), wrongBlock.error);
-  const badData = await continueDecision({ decisionId: info.id, diveLayout: layout, deepDives: [dd('jotai', { flow: { nodes: [{ id: 'a', label: 'A' }], edges: [{ from: 'a', to: 'zzz' }] } })] });
-  check('invalid block data -> error with block id, kind and path', !badData.ok && badData.error.includes('deepDives[0].blocks.flow (graph).edges.0.to'), badData.error);
-  check('nothing was applied after the errors', (await snap(info)).diveLayout === null);
+  const badData = await continueDecision({ decisionId: info.id, deepDives: [dd('jotai', { title: 'Flow', blocks: [{ kind: 'graph', data: { nodes: [{ id: 'a', label: 'A' }], edges: [{ from: 'a', to: 'zzz' }] } }] })] });
+  check('invalid block data -> error with section, block, kind and path', !badData.ok && badData.error.includes('deepDives[0].sections[1].blocks[0] (graph).data.edges.0.to'), badData.error);
+  check('the error repeats the format of the kind that failed (and only that one)', badData.error.includes('Format of graph:') && !badData.error.includes('Format of impact:'));
+  check('nothing was applied after the error', (await snap(info)).dives.every((x) => x.status !== 'ready'));
 
-  const c1 = await continueDecision({ decisionId: info.id, diveLayout: layout, deepDives: [dd('jotai', { plan: [{ phase: 'Spike', weeks: 1 }] })] });
-  check('delivering layout + dive returns the queued question + dive', c1.ok && c1.outcome.questions.length === 1 && c1.outcome.dives[0]?.optionId === 'stay-zustand', c1.error);
+  const c1 = await continueDecision({ decisionId: info.id, deepDives: [dd('jotai', { title: 'Plan', blocks: [{ kind: 'timeline', data: [{ phase: 'Spike', weeks: 1 }] }] })] });
+  check('delivering the dive returns the queued question + dive', c1.ok && c1.outcome.questions.length === 1 && c1.outcome.dives[0]?.optionId === 'stay-zustand', c1.error);
   st = await snap(info);
   const ready = st.dives.find((x) => x.optionId === 'jotai');
-  check('snapshot has the layout and the ready dive with its blocks', st.diveLayout?.sections.length === 3 && ready?.status === 'ready' && ready.data.benefits[0] === 'Atom-level updates' && ready.data.blocks.plan[0].phase === 'Spike');
-  check('blocks the option left out are simply absent', ready.data.blocks.files === undefined && ready.data.blocks.flow === undefined);
+  check('snapshot has the ready dive with its own sections, in order', ready?.status === 'ready' && ready.data.benefits[0] === 'Atom-level updates' && ready.data.sections.map((x) => x.title).join() === 'What changes,Plan' && ready.data.sections[1].blocks[0].data[0].phase === 'Spike');
 
   const partial = await continueDecision({ decisionId: info.id, answers: [{ threadId: 't1', answer: 'a' }] });
   check('answering the question but not the dive -> reminder for the dive', partial.ok && partial.outcome.reminder && partial.outcome.dives[0]?.optionId === 'stay-zustand' && partial.outcome.questions.length === 0);
 
   const ghost = await continueDecision({ decisionId: info.id, deepDives: [{ ...dd('stay-zustand'), optionId: 'ghost-option' }] });
   check('deep dive for an unknown option id -> error, nothing applied', !ghost.ok && ghost.error.includes('ghost-option'));
-  const empty = await continueDecision({ decisionId: info.id, deepDives: [{ optionId: 'stay-zustand', benefits: ['x'], blocks: {} }] });
-  check('a deep dive with no blocks -> error', !empty.ok && empty.error.includes('at least one block'), empty.error);
 
-  // the layout itself
-  const L = (sections) => DiveLayout.safeParse({ sections });
-  check('layout: duplicate block ids -> rejected', !L([{ title: 'a', blocks: [{ id: 'x', kind: 'impact' }, { id: 'x', kind: 'risks' }] }]).success);
-  check('layout: unknown block kind -> rejected', !L([{ title: 'a', blocks: [{ id: 'x', kind: 'pie' }] }]).success);
-  check('layout: more than 3 blocks side by side -> rejected', !L([{ title: 'a', blocks: ['a', 'b', 'c', 'd'].map((id) => ({ id, kind: 'text' })) }]).success);
-  check('layout: more than 12 blocks -> rejected', !L([1, 2, 3, 4, 5].map((i) => ({ title: `s${i}`, blocks: ['a', 'b', 'c'].map((x) => ({ id: `${x}${i}`, kind: 'text' })) }))).success);
-  check('layout: two files blocks -> rejected', !L([{ title: 'a', blocks: [{ id: 'f1', kind: 'files' }, { id: 'f2', kind: 'files' }] }]).success);
+  // the page structure itself
+  const D = (sections) => DeepDiveInput.safeParse({ optionId: 'x', benefits: ['b'], sections });
+  const T = { kind: 'text', data: { markdown: 'x' } };
+  check('page: no sections -> rejected', !D([]).success);
+  check('page: unknown block kind -> rejected', !D([{ title: 'a', blocks: [{ kind: 'pie', data: {} }] }]).success);
+  check('page: more than 3 blocks side by side -> rejected', !D([{ title: 'a', blocks: [T, T, T, T] }]).success);
+  check('page: more than 12 blocks -> rejected', !D([1, 2, 3, 4, 5].map((i) => ({ title: `s${i}`, blocks: [T, T, T] }))).success);
+  check('page: two files blocks -> rejected', !D([{ title: 'a', blocks: [{ kind: 'files', data: [] }, { kind: 'files', data: [] }] }]).success);
+  check('page: 12 blocks in 4 sections -> accepted', D([1, 2, 3, 4].map((i) => ({ title: `s${i}`, blocks: [T, T, T] }))).success);
+  check('validateDive applies defaults (graph edges)', validateDive(dd('x', { title: 'g', blocks: [{ kind: 'graph', data: { nodes: [{ id: 'a', label: 'A' }] } }] }), 'd').dive?.sections[1].blocks[0].data.edges.length === 0);
 
   // every block kind: a valid example passes, a broken one fails with a readable message
   const kinds = { impact, metrics: [{ label: 'p95', unit: 'ms', today: 180, after: 120, better: 'lower' }], chart: { series: ['a', 'b'], items: [{ label: 'x', values: [1, 2] }] },
@@ -354,7 +345,7 @@ const check = (name, ok, extra = '') => {
   check('entities: relations must use entity ids', !BLOCKS.entities.schema.safeParse({ entities: [{ id: 'o', name: 'O' }], relations: [{ from: 'o', to: 'x' }] }).success);
   check('code: more than 40 lines -> rejected', !BLOCKS.code.schema.safeParse({ after: Array(41).fill('x').join('\n') }).success);
 
-  // files block rules (unchanged from the fixed layout)
+  // files block rules
   const fc = (x) => BLOCKS.files.schema.safeParse(Array.isArray(x) ? x : [x]);
   const H = (startLine, endLine, content = 'x') => ({ startLine, endLine, content });
   check('edited with hunks -> accepted', fc({ path: 'app/stores/cart.ts', status: 'edited', hunks: [H(2, 4), H(10, 12)] }).success);
@@ -370,24 +361,37 @@ const check = (name, ok, extra = '') => {
   check('file change: moved without "from" -> rejected', !fc({ path: 'a.ts', status: 'moved' }).success);
   check('more than 4 file changes -> rejected', !fc([1, 2, 3, 4, 5].map((i) => ({ path: `f${i}.ts`, status: 'removed' }))).success);
   check('the same path twice -> rejected', !fc([{ path: 'a.ts', status: 'removed' }, { path: 'a.ts', status: 'removed' }]).success);
-  check('validateDive applies defaults (graph edges)', validateDive(DiveLayout.parse(layout), dd('x', { flow: { nodes: [{ id: 'a', label: 'A' }] } }), 'd').dive?.blocks.flow.edges.length === 0);
 
   const w = continueDecision({
     decisionId: info.id,
     deepDives: [
-      dd('stay-zustand', {
-        files: [
-          { path: 'package.json', status: 'edited', hunks: [{ startLine: 2, endLine: 2, content: '  "name": "forecast",' }] },
-          { path: 'src/new-thing.ts', status: 'new', content: 'export {}' },
-          { path: '.env', status: 'removed' },
-          { path: 'not-there.txt', status: 'removed' },
+      // a different page than jotai's: code first, no plan
+      {
+        optionId: 'stay-zustand',
+        benefits: ['No new dependency'],
+        sections: [
+          {
+            title: 'How the code would look',
+            blocks: [
+              {
+                kind: 'files',
+                data: [
+                  { path: 'package.json', status: 'edited', hunks: [{ startLine: 2, endLine: 2, content: '  "name": "forecast",' }] },
+                  { path: 'src/new-thing.ts', status: 'new', content: 'export {}' },
+                  { path: '.env', status: 'removed' },
+                  { path: 'not-there.txt', status: 'removed' },
+                ],
+              },
+            ],
+          },
         ],
-      }),
+      },
     ],
   });
   await tick();
   st = await snap(info);
   check('all dives ready, agent waiting again', st.dives.every((x) => x.status === 'ready') && st.agentWaiting === true);
+  check('options can get different pages', st.dives.find((x) => x.optionId === 'stay-zustand').data.sections[0].title === 'How the code would look');
 
   // polling shortcut
   const same = await http('GET', `/api/decisions/${info.id}?v=${st.version}`, { token: info.token });
@@ -432,6 +436,55 @@ const check = (name, ok, extra = '') => {
   check('resolve: unknown -> null, invalid names ignored', res.json.symbols.noSuchSymbolXyz === null && !('bad name!' in res.json.symbols));
   check('resolve: more than 60 names -> 400', (await http('POST', `/api/decisions/${info.id}/resolve`, { token: info.token, body: { symbols: Array(61).fill('a') } })).status === 400);
   check('resolve without token -> 404', (await http('POST', `/api/decisions/${info.id}/resolve`, { body: { symbols: ['runDecision'] } })).status === 404);
+}
+
+// 12. The decision page overview: composed sections, per-option tabs, built-ins placed by the agent
+{
+  const mono = DecisionRequest.parse(JSON.parse(readFileSync(new URL('../examples/monorepo-vs-split.json', import.meta.url), 'utf8')));
+  let ready;
+  const readyP = new Promise((r) => (ready = r));
+  const run = runDecision(mono, { onReady: ready });
+  const info = await readyP;
+  let st = await snap(info);
+  const ov = st.request.overview;
+  check('snapshot carries the overview in the agent\'s order', ov.map((x) => x.title).join('|') === 'Where the friction is|How the code is organised|Repositories and CI|A change to an endpoint|How they score');
+  check('per-option blocks keep their keys, "today" included', Object.keys(ov[1].blocks[0].perOption).join() === 'today,split-codegen,monorepo');
+  check('built-ins are placed as their own sections', ov[2].blocks[0].kind === 'diagram' && ov[4].blocks[0].kind === 'comparison');
+  const seqData = ov[3].blocks[0].perOption.monorepo;
+  check('block data reaches the page validated', seqData.participants.length === 3 && seqData.messages[0].label === 'one PR: api + web');
+
+  // a question so the agent can revise
+  await ask(info, { topic: 'Q', text: 'Could we show build times?' });
+  const { outcome: q } = await run;
+  check('agent receives the question', q.status === 'question');
+  const bad = await continueDecision({
+    decisionId: info.id,
+    answers: [{ threadId: 't1', answer: 'a' }],
+    revise: { overview: [{ title: 'Build', blocks: [{ kind: 'chart', data: { series: ['a'], items: [{ label: 'x', values: [1, 2] }] } }] }] },
+  });
+  check('invalid overview in a revision -> error with the path and the expected format', !bad.ok && bad.error.includes('overview.0.blocks.0.data.items.0.values') && bad.error.includes('expected the chart format'), bad.error);
+  const both = await continueDecision({
+    decisionId: info.id,
+    answers: [{ threadId: 't1', answer: 'a' }],
+    revise: { overview: [{ title: 'Build', blocks: [{ kind: 'chart', data: { series: ['today', 'after'], items: [{ label: 'CI', values: [11, 7] }] } }, { kind: 'diagram' }] }] },
+  });
+  check('a built-in sharing a section -> rejected', !both.ok && both.error.includes('must be alone in its section'), both.error);
+  const ok = continueDecision({
+    decisionId: info.id,
+    answers: [{ threadId: 't1', answer: 'a' }],
+    revise: { overview: [{ title: 'Build', blocks: [{ kind: 'chart', data: { series: ['today', 'after'], items: [{ label: 'CI', values: [11, 7] }] } }] }] },
+  });
+  await tick();
+  st = await snap(info);
+  check('revise.overview replaces the overview (unplaced built-ins come after it)', st.request.overview.length === 1 && st.request.overview[0].title === 'Build' && st.revisions.length === 1);
+  const dupe = DecisionRequest.safeParse({ ...mono, overview: [{ title: 'a', blocks: [{ kind: 'diagram' }] }, { title: 'b', blocks: [{ kind: 'diagram' }] }] });
+  check('a built-in placed twice -> rejected', !dupe.success && dupe.error.issues.some((i) => i.message.includes('placed twice')));
+  const files = DecisionRequest.safeParse({ ...mono, overview: [{ title: 'a', blocks: [{ kind: 'files', data: [] }] }] });
+  check('files blocks are for deep dives only', !files.success);
+  const neither = DecisionRequest.safeParse({ ...mono, overview: [{ title: 'a', blocks: [{ kind: 'text' }] }] });
+  check('a block without data or perOption -> rejected', !neither.success && neither.error.issues.some((i) => i.message.includes('either data')));
+  await http('POST', `/api/decisions/${info.id}/cancel`, { token: info.token, body: {} });
+  await ok;
 }
 
 await stopServer();

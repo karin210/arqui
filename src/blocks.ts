@@ -5,12 +5,12 @@ import { Change, checkGraph, formatIssues, Id, Level, lineCount, RelPath } from 
 // their data (graph, tree, sequence, table...), not a topic, so they cover any engineering area:
 // a CI pipeline is a `graph`, a repo layout a `tree`, a DB schema `entities`, a protocol a `sequence`.
 //
-// Token budget: the MCP input schema only says "blocks: { id: data }". The per-kind specs below are
+// Token budget: the MCP input schema only says "block: { kind, data }". The per-kind specs below are
 // sent to the agent in the question result, and only when it needs them (see index.ts), then every
 // block is validated here with readable errors.
 //
-// The layout is chosen ONCE per decision (sections of blocks, most important first) and reused by
-// every option's deep dive, so the pages of different options can be compared side by side.
+// Each deep dive brings its OWN layout (sections of blocks, most important first), built for what that
+// option needs: options of one decision can get different pages.
 
 const short = (n: number) => z.string().min(1).max(n);
 const Ch = Change.optional();
@@ -264,77 +264,133 @@ export const BLOCKS = {
 export type BlockKind = keyof typeof BLOCKS;
 export const BLOCK_KINDS = Object.keys(BLOCKS) as [BlockKind, ...BlockKind[]];
 
-export const MAX_LAYOUT_BLOCKS = 12;
+export const MAX_DIVE_BLOCKS = 12;
 
-export const DiveLayout = z
+const BlockInput = z.object({
+  kind: z.enum(BLOCK_KINDS),
+  title: z.string().max(48).optional(),
+  data: z.unknown().describe('Shaped per kind: see the question result'),
+});
+
+/** What the agent sends per option: its page layout with each block's data inline. */
+export const DeepDiveInput = z
   .object({
+    optionId: Id,
+    benefits: z.array(short(60)).min(1).max(6).describe('Main benefits as chips of 2-6 words'),
     sections: z
-      .array(
-        z.object({
-          title: short(40),
-          blocks: z
-            .array(z.object({ id: Id, kind: z.enum(BLOCK_KINDS), title: z.string().max(48).optional() }))
-            .min(1)
-            .max(3)
-            .describe('2-3 blocks are shown side by side'),
-        })
-      )
+      .array(z.object({ title: short(40), blocks: z.array(BlockInput).min(1).max(3).describe('2-3 are shown side by side') }))
       .min(1)
       .max(8)
-      .describe('Most important first: the first section leads the page'),
+      .describe('This page, built for what THIS option needs; most important first'),
   })
-  .superRefine((l, ctx) => {
-    const ids = new Set<string>();
-    let total = 0;
-    let files = 0;
-    l.sections.forEach((s, i) =>
-      s.blocks.forEach((b, j) => {
-        total++;
-        if (b.kind === 'files') files++;
-        if (ids.has(b.id)) ctx.addIssue({ code: 'custom', path: ['sections', i, 'blocks', j, 'id'], message: `duplicate block id "${b.id}"` });
-        ids.add(b.id);
-      })
-    );
-    if (total > MAX_LAYOUT_BLOCKS) ctx.addIssue({ code: 'custom', path: ['sections'], message: `at most ${MAX_LAYOUT_BLOCKS} blocks in total (${total}): keep what matters most` });
-    if (files > 1) ctx.addIssue({ code: 'custom', path: ['sections'], message: 'at most one "files" block' });
+  .superRefine((d, ctx) => {
+    const blocks = d.sections.flatMap((s) => s.blocks);
+    if (blocks.length > MAX_DIVE_BLOCKS)
+      ctx.addIssue({ code: 'custom', path: ['sections'], message: `at most ${MAX_DIVE_BLOCKS} blocks in total (${blocks.length}): keep what matters most` });
+    if (blocks.filter((b) => b.kind === 'files').length > 1) ctx.addIssue({ code: 'custom', path: ['sections'], message: 'at most one "files" block' });
   });
-export type DiveLayout = z.infer<typeof DiveLayout>;
-
-/** What the agent sends per option. Blocks are validated against the layout in validateDive. */
-export const DeepDiveInput = z.object({
-  optionId: Id,
-  benefits: z.array(short(60)).min(1).max(6).describe('Main benefits as chips of 2-6 words'),
-  blocks: z.record(z.string(), z.unknown()).describe('Layout block id -> its data. Leave out blocks that do not apply to this option'),
-});
 export type DeepDiveInput = z.infer<typeof DeepDiveInput>;
 
+export interface DiveBlock {
+  kind: BlockKind;
+  title?: string;
+  data: unknown; // validated against its kind, defaults applied
+}
 export interface DeepDive {
   optionId: string;
   benefits: string[];
-  blocks: Record<string, unknown>; // validated (defaults applied) per the layout
+  sections: { title: string; blocks: DiveBlock[] }[];
 }
 
-export function layoutBlocks(layout: DiveLayout) {
-  return layout.sections.flatMap((s) => s.blocks);
-}
-
-/** Validate every block against its kind in the layout. Returns the parsed dive or readable errors. */
-export function validateDive(layout: DiveLayout, dive: DeepDiveInput, prefix: string): { ok: true; dive: DeepDive } | { ok: false; errors: string[] } {
-  const kinds = new Map(layoutBlocks(layout).map((b) => [b.id, b.kind]));
+/** Validate every block's data against its kind. Returns the parsed dive, or readable errors plus the kinds that failed. */
+export function validateDive(dive: DeepDiveInput, prefix: string): { ok: true; dive: DeepDive } | { ok: false; errors: string[]; kinds: BlockKind[] } {
   const errors: string[] = [];
-  const blocks: Record<string, unknown> = {};
-  for (const [id, data] of Object.entries(dive.blocks)) {
-    const kind = kinds.get(id);
-    if (!kind) {
-      errors.push(`${prefix}.blocks.${id}: not a block of the layout (blocks: ${[...kinds.keys()].join(', ')})`);
-      continue;
-    }
-    const r = BLOCKS[kind].schema.safeParse(data);
-    if (r.success) blocks[id] = r.data;
-    else errors.push(...formatIssues(r.error.issues, `${prefix}.blocks.${id} (${kind})`));
-  }
-  if (!errors.length && !Object.keys(blocks).length) errors.push(`${prefix}.blocks: fill at least one block of the layout`);
-  return errors.length ? { ok: false, errors } : { ok: true, dive: { optionId: dive.optionId, benefits: dive.benefits, blocks } };
+  const kinds = new Set<BlockKind>();
+  const sections = dive.sections.map((sec, i) => ({
+    title: sec.title,
+    blocks: sec.blocks.map((b, j) => {
+      const r = BLOCKS[b.kind].schema.safeParse(b.data);
+      if (!r.success) {
+        errors.push(...formatIssues(r.error.issues, `${prefix}.sections[${i}].blocks[${j}] (${b.kind}).data`));
+        kinds.add(b.kind);
+      }
+      return { kind: b.kind, ...(b.title ? { title: b.title } : {}), data: r.success ? r.data : null };
+    }),
+  }));
+  return errors.length ? { ok: false, errors, kinds: [...kinds] } : { ok: true, dive: { optionId: dive.optionId, benefits: dive.benefits, sections } };
+}
+
+// ---------- the decision page's overview ----------
+// Below the option cards, the agent composes sections that compare THESE options. A block shows one
+// thing for all options (`data`) or one per option as tabs (`perOption`, keys: option ids or "today").
+// Two built-ins can be placed too, each alone in its section: the criteria matrix ("comparison") and
+// the topology diagram ("diagram"). Built-ins it does not place come after its sections.
+
+export const BUILTIN_KINDS = ['comparison', 'diagram'] as const;
+export const OVERVIEW_KINDS = [...BLOCK_KINDS.filter((k) => k !== 'files'), ...BUILTIN_KINDS] as string[] as [string, ...string[]];
+export const MAX_OVERVIEW_BLOCKS = 8;
+
+export const Overview = z
+  .array(
+    z.object({
+      title: short(40),
+      blocks: z
+        .array(
+          z.object({
+            kind: z.enum(OVERVIEW_KINDS),
+            title: z.string().max(48).optional(),
+            data: z.unknown().optional().describe('One block for all options'),
+            perOption: z.record(z.string(), z.unknown()).optional().describe('Or one per option, shown as tabs: { "<optionId>" | "today": data }'),
+          })
+        )
+        .min(1)
+        .max(3),
+    })
+  )
+  .min(1)
+  .max(6);
+export type Overview = z.infer<typeof Overview>;
+
+/** Cross-checks that need the options: per-option keys, built-ins, and every block's data. */
+export function checkOverview(overview: Overview, optionIds: Set<string>, ctx: z.RefinementCtx, base: PropertyKey[]) {
+  const issue = (path: PropertyKey[], message: string) => ctx.addIssue({ code: 'custom', path: [...base, ...path], message });
+  let total = 0;
+  const builtins = new Set<string>();
+  overview.forEach((sec, i) =>
+    sec.blocks.forEach((b, j) => {
+      total++;
+      const at = [i, 'blocks', j];
+      if ((BUILTIN_KINDS as readonly string[]).includes(b.kind)) {
+        if (builtins.has(b.kind)) issue(at, `"${b.kind}" is placed twice`);
+        builtins.add(b.kind);
+        if (sec.blocks.length > 1) issue(at, `"${b.kind}" must be alone in its section`);
+        if (b.data !== undefined || b.perOption) issue(at, `"${b.kind}" takes no data: it shows ${b.kind === 'comparison' ? 'criteria and scores' : 'currentTopology and the option topologies'}`);
+        return;
+      }
+      const kind = b.kind as BlockKind;
+      if ((b.data === undefined) === !b.perOption) return issue(at, 'give either data (one block for all options) or perOption (one per option)');
+      const entries: [string, unknown][] = b.perOption ? Object.entries(b.perOption) : [['', b.data]];
+      if (b.perOption && !entries.length) issue([...at, 'perOption'], 'perOption is empty');
+      let failed = false;
+      for (const [key, data] of entries) {
+        const path = key ? [...at, 'perOption', key] : [...at, 'data'];
+        if (key && key !== 'today' && !optionIds.has(key)) issue(path, `"${key}" is not an option id (or "today")`);
+        const r = BLOCKS[kind].schema.safeParse(data);
+        if (!r.success) {
+          failed = true;
+          for (const x of r.error.issues) issue([...path, ...x.path], x.message);
+        }
+      }
+      if (failed) issue([...at, 'kind'], `expected the ${kind} format: ${BLOCKS[kind].spec}`);
+    })
+  );
+  if (total > MAX_OVERVIEW_BLOCKS) issue([], `at most ${MAX_OVERVIEW_BLOCKS} blocks in total (${total}): keep what compares the options best`);
+}
+
+/** Block data with its defaults applied (validated already). */
+export function parseBlockData(kind: string, data: unknown): unknown {
+  const b = BLOCKS[kind as BlockKind];
+  return b ? b.schema.parse(data) : data;
 }
 
 // ---------- what the agent is told, only when it needs it ----------
@@ -360,4 +416,24 @@ export function catalogText(only?: BlockKind[]): string {
 
 export function archetypesText(): string {
   return ARCHETYPES.map((a) => `- ${a}`).join('\n');
+}
+
+/** What get_block_catalog returns: everything needed to compose the decision page and the deep dives. */
+export function fullCatalogText(): string {
+  return [
+    'arqui block catalog. Blocks are named after the SHAPE of their data, so any engineering area fits.',
+    'DECISION PAGE (request_decision.overview, optional): the visuals shown right after the question and your recommendation, before the option cards: sections that best compare THESE options, ' +
+      `most important first, max ${MAX_OVERVIEW_BLOCKS} blocks, 1-3 per section (2-3 shown side by side). ` +
+      'A block is {"kind","title"?,"data"} (one for all options) or {"kind","title"?,"perOption":{"<optionId>"|"today":data}} (tabs). ' +
+      'Place the built-ins where they belong, each alone in its section: {"kind":"comparison"} (criteria matrix), {"kind":"diagram"} (topology); ' +
+      'built-ins you do not place come after your sections. The files kind is for deep dives only.',
+    'DEEP DIVES (continue_decision.deepDives): one page per option, built for what that option needs: ' +
+      '{"optionId","benefits":["2-6 word chips"],"sections":[{"title","blocks":[{"kind","title"?,"data"}]}]}, ' +
+      `most important first, max ${MAX_DIVE_BLOCKS} blocks.`,
+    'Typical picks (hints, not rules):',
+    archetypesText(),
+    'Block kinds and their data:',
+    catalogText(),
+    'change (optional) is added|modified|removed vs today. Keep strings short: the page draws everything.',
+  ].join('\n');
 }

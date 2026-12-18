@@ -18,15 +18,18 @@ npm run preview -- examples/zustand-to-jotai.json
 npm run preview -- examples/monorepo-vs-split.json
 ```
 
+The monorepo example also has a composed `overview`, so its decision page shows the agent's own sections
+(per-option tabs, the diagram and the comparison placed among them). The other example shows the default.
+
 This opens the decision view for a payload, with a **simulated agent**:
 
 - Questions get a canned answer after about 2.5 seconds.
 - Auto-named topics get renamed.
 - Asking about an "alternative" adds an option, so you can see revisions.
-- **Dive into** gets a complete, made-up deep dive in one of two layouts. Between them they use every block
-  kind: layout `a` (the default) and layout `b` (the default for the monorepo example). Force one with
-  `--layout=a` or `--layout=b`. In layout `a`, the first option leaves the wireframes out, as an option
-  with no visible change would.
+- **Dive into** gets a complete, made-up deep dive. Options alternate between two page layouts, `a` and `b`,
+  which between them use every block kind, so you can see that options get different pages. Force one for
+  every option with `--layout=a` or `--layout=b`. In layout `a`, the first option leaves the wireframes out,
+  as an option with no visible change would.
 - When you click, the outcome is printed in the terminal.
 
 In preview mode the `ui/` files are re-read on every request, so you can **edit the UI and just reload the
@@ -40,7 +43,7 @@ page**. Changes to `src/` need `npm run build` and a restart of the preview.
 |---|---|
 | `scripts/smoke-http.mjs` | Tokens, Host check, CSP, assets, path traversal, expiry, no HTML assignment in the page code |
 | `scripts/smoke-handoff.mjs` | Choose, cancel, timeout, abort, progress heartbeats, CSRF checks, first-outcome-wins |
-| `scripts/smoke-threads.mjs` | The discussion: queueing, reminders, revisions and their guardrails, limits, auto-named topics, cancelling messages, stop, deep dives (layouts, every block kind, files), patches, and option diagrams built from changes |
+| `scripts/smoke-threads.mjs` | The discussion: queueing, reminders, revisions and their guardrails, limits, auto-named topics, cancelling messages, stop, deep dives (per-option pages, every block kind, files), the decision page overview, patches, and option diagrams built from changes |
 
 They play both sides: the developer with raw HTTP requests, like the page, and the agent through the same
 functions the MCP tools use.

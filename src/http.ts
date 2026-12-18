@@ -95,6 +95,7 @@ const UI_DIR = new URL('../ui/', import.meta.url);
 const UI_LIVE = !!process.env.ARQUI_UI_LIVE;
 const ASSETS: Record<string, string> = {
   'app.js': 'text/javascript; charset=utf-8',
+  'blocks.js': 'text/javascript; charset=utf-8',
   'dive.js': 'text/javascript; charset=utf-8',
   'shared.js': 'text/javascript; charset=utf-8',
   'styles.css': 'text/css; charset=utf-8',
@@ -102,7 +103,7 @@ const ASSETS: Record<string, string> = {
 const UI_FILES = ['index.html', 'dive.html', ...Object.keys(ASSETS)];
 const uiCache = new Map(UI_FILES.map((name) => [name, readFileSync(new URL(name, UI_DIR), 'utf8')]));
 const uiFile = async (name: string) => (UI_LIVE ? readFile(new URL(name, UI_DIR), 'utf8') : uiCache.get(name)!);
-const ASSET_ROUTE = /^\/assets\/(app\.js|dive\.js|shared\.js|styles\.css)$/;
+const ASSET_ROUTE = /^\/assets\/(app\.js|blocks\.js|dive\.js|shared\.js|styles\.css)$/;
 const PAGE_CSP =
   "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
   "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";

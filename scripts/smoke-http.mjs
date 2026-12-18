@@ -37,7 +37,7 @@ const js = await get('/assets/app.js');
 check('app.js served as javascript', js.status === 200 && js.headers['content-type'].startsWith('text/javascript'));
 check('styles.css served as css', (await get('/assets/styles.css')).headers['content-type']?.startsWith('text/css') === true);
 check('app.js never uses innerHTML', !/\.(innerHTML|outerHTML)\s*[+]?=|insertAdjacentHTML\s*\(|document\.write\s*\(|setAttribute\(\s*['"]style/.test(js.body));
-for (const name of ['shared.js', 'dive.js']) {
+for (const name of ['shared.js', 'dive.js', 'blocks.js']) {
   const a = await get(`/assets/${name}`);
   check(`${name} served as javascript, no HTML assignment`, a.status === 200 && a.headers['content-type'].startsWith('text/javascript') && !/\.(innerHTML|outerHTML)\s*[+]?=|insertAdjacentHTML\s*\(|document\.write\s*\(|setAttribute\(\s*['"]style/.test(a.body));
 }

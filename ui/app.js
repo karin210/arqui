@@ -1,5 +1,6 @@
 // arqui decision view.
 import { $, h, s, api, pageUrl, decisionId, markdown, LEVEL, badge, fit, diagram, showBanner, setWorkspace, enhanceRefs, wireEditorPicker } from './shared.js';
+import { renderBlock } from './blocks.js';
 // SECURITY: every string in the request was written by an LLM that read arbitrary code.
 // It is rendered with text nodes / textContent ONLY. Never innerHTML, never style attributes
 // (the CSP forbids inline styles; use classes or the CSSOM).
@@ -24,6 +25,9 @@ const state = {
   view: null, // topology tab key
   showDropped: true, // draw connections that exist today but not in the option
   zoom: null, // architecture diagram: null = fit the width, else a scale of its natural size
+  overviewTabs: new Map(), // overview block key -> the tab shown (an option id or "today")
+  overviewDraws: [], // per-option overview blocks: { keys, draw(key) }, to follow the selection
+  diagramTitle: null, // the overview section title the agent gave the diagram
   closed: false,
   timers: [],
   panelOpen: false,
@@ -97,7 +101,7 @@ function applySnapshot(data) {
   if (requestChanged) renderDecision();
   renderPanel();
   // project references -> editor links (only real files / defined symbols are linked)
-  for (const id of ['context', 'rec', 'options', 'matrix', 'panel-body']) enhanceRefs($(id));
+  for (const id of ['context', 'rec', 'options', 'overview', 'panel-body']) enhanceRefs($(id));
   renderDiveStatus();
   renderStatus();
   if (data.status !== 'pending' && !state.closed) showClosed(data.status);
@@ -116,6 +120,7 @@ function renderIntro() {
 function renderDecision() {
   renderRecommendation();
   renderOptions();
+  renderOverview();
   renderMatrix();
   renderTopologyTabs();
   applySelection();
@@ -253,6 +258,7 @@ function select(id) {
   applySelection();
   if (optionById(id).topology) showView(id);
   else renderTopologyTabs(); // refresh the "selected" dot on tabs
+  for (const x of state.overviewDraws) if (x.keys.includes(id)) x.draw(id); // per-option blocks follow the choice
 }
 
 // Re-apply the selection to freshly rendered cards/matrix (after a revision, too).
@@ -342,6 +348,71 @@ function renderMatrix() {
   block.hidden = false;
 }
 
+// ---------- overview ----------
+// Below the option cards, the agent composes sections that compare THESE options, from the same
+// blocks as the deep dives. A block shows one thing for all options, or one per option as tabs.
+// The criteria matrix and the diagram are built-ins it can place; the ones it doesn't come last.
+function renderOverview() {
+  const builtin = { comparison: $('matrix-block'), diagram: $('topo-block') };
+  const placed = [];
+  state.overviewDraws = [];
+  state.diagramTitle = null;
+  $('matrix-h').textContent = 'Comparison';
+  const nodes = (state.req.overview ?? []).map((sec, i) => {
+    const only = sec.blocks.length === 1 ? sec.blocks[0] : null;
+    if (only && builtin[only.kind]) {
+      placed.push(only.kind);
+      if (only.kind === 'comparison') $('matrix-h').textContent = sec.title;
+      else state.diagramTitle = sec.title;
+      return builtin[only.kind];
+    }
+    const items = sec.blocks
+      .map((b, j) => {
+        const body = b.perOption ? perOptionBlock(b, `${i}.${j}`) : renderBlock(b, b.data);
+        return body ? h('div', { class: `dblock k-${b.kind}` }, b.title ? h('h3', { class: 'dblock-h' }, b.title) : null, body) : null;
+      })
+      .filter(Boolean);
+    if (!items.length) return null;
+    const id = `ov${i + 1}`;
+    return h(
+      'section',
+      { class: 'block dsec', id, 'aria-labelledby': `${id}-h` },
+      h('header', { class: 'block-head' }, h('h2', { id: `${id}-h` }, sec.title)),
+      h('div', { class: `dgrid n${items.length}` }, items)
+    );
+  });
+  const rest = Object.keys(builtin).filter((k) => !placed.includes(k)).map((k) => builtin[k]);
+  $('overview').replaceChildren(...nodes.filter(Boolean), ...rest);
+}
+
+// One block per option (and maybe "today"), as tabs. Follows the selected option.
+function perOptionBlock(b, key) {
+  const names = new Map(state.req.options.map((o) => [o.id, o.name]));
+  const keys = ['today', ...state.req.options.map((o) => o.id)].filter((k) => b.perOption[k] !== undefined);
+  if (!keys.length) return null;
+  const wrap = h('div', { class: 'ov-tabs' });
+  const draw = (sel) => {
+    state.overviewTabs.set(key, sel);
+    const tabs = h(
+      'nav',
+      { class: 'tabs', role: 'tablist', 'aria-label': b.title ?? 'Options' },
+      keys.map((k) =>
+        h(
+          'button',
+          { type: 'button', class: 'tab', role: 'tab', 'aria-selected': String(k === sel), onclick: () => draw(k) },
+          k === state.selected ? h('span', { class: 'tab-sel', 'aria-label': 'your choice' }) : null,
+          k === 'today' ? 'Today' : names.get(k)
+        )
+      )
+    );
+    wrap.replaceChildren(tabs, h('div', { class: 'ov-panel', role: 'tabpanel' }, renderBlock(b, b.perOption[sel])));
+  };
+  const remembered = state.overviewTabs.get(key);
+  draw(keys.includes(remembered) ? remembered : keys.includes(state.selected) ? state.selected : keys.find((k) => k !== 'today') ?? keys[0]);
+  state.overviewDraws.push({ keys, draw });
+  return wrap;
+}
+
 // ---------- topology ----------
 function topologyViews() {
   const req = state.req;
@@ -354,7 +425,7 @@ function topologyViews() {
 function renderTopologyTabs() {
   const views = topologyViews();
   const block = $('topo-block');
-  $('topo-h').textContent = state.req.topologyTitle || 'Architecture';
+  $('topo-h').textContent = state.req.topologyTitle || state.diagramTitle || 'Architecture';
   if (!views.length) return void (block.hidden = true);
   if (!state.view || !views.some((v) => v.key === state.view)) {
     state.view = (views.find((v) => !v.isToday) ?? views[0]).key;

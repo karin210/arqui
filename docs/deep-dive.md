@@ -19,16 +19,16 @@ or two per option.
 
 ## What the page shows
 
-The page is **composed by the agent** for the decision at hand. It picks the blocks that explain the decision
-best and puts the most important first. A library adoption might lead with a dependency graph and code; a
-monorepo question with the repository tree and the CI pipeline; a database change with the data model.
+The page is **composed by the agent for this option**. It picks the blocks that explain the option best and
+puts the most important first. A library adoption might lead with a dependency graph and code; a monorepo
+with the repository tree and the CI pipeline; a database change with the data model. Two options of the same
+decision can get different pages: staying put might be a short page about risks, the migration a long one
+with files, a timeline and a runbook.
 
 - **The header** is always the same: the option, the decision, effort/risk/reversibility, weighted fit and
   the **main benefits** as chips.
 - **Sections** follow in the agent's order, with a sticky index at the top. The first section leads the page.
   Blocks that share a section are shown side by side on wide screens.
-- **Every option of a decision uses the same layout,** so you can compare their pages tab by tab. A block that
-  doesn't apply to an option (no screens change, say) is left out of that option's page.
 
 | Block | Shown as |
 |---|---|
@@ -93,6 +93,6 @@ don't allow a page to switch tabs for you, so the page tells you to.
 ## For the agent
 
 The request arrives in a `question` result, under "DEEP DIVES requested for…". The first one of a decision
-carries the block catalog and asks for the layout; later ones list the layout's blocks to fill. The agent
+carries the block catalog; later ones point back to it. The agent
 must deliver every requested deep dive before it can wait again, the same rule as for questions. The format
 is in [MCP tools](tools.md#deep-dives).

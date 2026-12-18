@@ -2,8 +2,8 @@
 // Questions asked in the Discussion panel get canned answers from a simulated agent, so the
 // whole loop can be tried (and the UI developed) without Claude.
 // UI files are read per request: edit ui/* and just reload the page.
-// Deep dives are simulated in one of two layouts (between them, every block kind shows):
-// "a" (default) or "b" (default for the monorepo example). Force one with --layout=a|b.
+// Deep dives are simulated in two page layouts that between them show every block kind. Options
+// alternate between them (a real agent builds each page for its option); force one with --layout=a|b.
 // Usage: npm run preview -- [payload.json] [--no-open] [--layout=a|b]
 import { existsSync, readFileSync } from 'node:fs';
 
@@ -12,8 +12,8 @@ if (args.includes('--no-open')) process.env.ARQUI_NO_OPEN = '1';
 process.env.ARQUI_UI_LIVE = '1'; // re-read ui/* per request: edit the UI and just reload (set before importing http.js)
 const file = args.find((a) => !a.startsWith('--')) ?? new URL('../examples/zustand-to-jotai.json', import.meta.url);
 
-const { DecisionRequest, DiveLayout, expandTopology } = await import('../dist/schema.js');
-const LAYOUT_NAME = args.find((a) => a.startsWith('--layout='))?.slice(9) ?? (String(file).includes('monorepo') ? 'b' : 'a');
+const { DecisionRequest, expandTopology } = await import('../dist/schema.js');
+const FORCED_LAYOUT = args.find((a) => a.startsWith('--layout='))?.slice(9);
 const { runDecision, continueDecision } = await import('../dist/handoff.js');
 
 // Parse exactly like the MCP SDK does, so defaults (e.g. node.change) are applied.
@@ -60,9 +60,7 @@ while (outcome.status === 'question') {
     };
   }
   const deepDives = outcome.dives.map((x) => simulatedDeepDive(decision, x.optionId));
-  // the layout is chosen once per decision, with the first deep dive
-  const diveLayout = deepDives.length && !decision.diveLayout ? layouts()[LAYOUT_NAME] : undefined;
-  const r = await continueDecision({ decisionId: decision.id, answers, revise, diveLayout, deepDives }, { signal: ac.signal });
+  const r = await continueDecision({ decisionId: decision.id, answers, revise, deepDives }, { signal: ac.signal });
   if (!r.ok) {
     console.error('continue failed:', r.error);
     process.exit(1);
@@ -72,11 +70,12 @@ while (outcome.status === 'question') {
 console.log('Outcome:', JSON.stringify(outcome, null, 2));
 process.exit(0);
 
-// Two made-up layouts. A real agent picks the blocks that explain ITS decision best.
+// Two made-up page layouts (block ids point at the simulated data below). A real agent builds each
+// option's page from the blocks that explain that option best.
 // (A function: the simulation loop above runs before a const down here would be initialised.)
 function layouts() {
   return {
-  a: DiveLayout.parse({
+  a: {
     sections: [
       { title: 'What changes', blocks: [{ id: 'impact', kind: 'impact' }, { id: 'perf', kind: 'metrics', title: 'Measured today, estimated after' }] },
       { title: 'Structure', blocks: [{ id: 'flow', kind: 'graph', title: 'Data flow' }, { id: 'modules', kind: 'tree', title: 'Modules' }] },
@@ -85,8 +84,8 @@ function layouts() {
       { title: 'How users see it', blocks: [{ id: 'screens', kind: 'wireframes' }] },
       { title: 'Plan and risks', blocks: [{ id: 'plan', kind: 'timeline' }, { id: 'risks', kind: 'risks' }, { id: 'areas', kind: 'areas', title: 'Code impact' }] },
     ],
-  }),
-  b: DiveLayout.parse({
+  },
+  b: {
     sections: [
       { title: 'Repository layout', blocks: [{ id: 'repo', kind: 'tree' }] },
       { title: 'Pipeline', blocks: [{ id: 'pipeline', kind: 'graph', title: 'CI and deploys' }, { id: 'ci', kind: 'metrics', title: 'CI per change' }] },
@@ -96,14 +95,16 @@ function layouts() {
       { title: 'Notes', blocks: [{ id: 'note', kind: 'text' }] },
       { title: 'Plan', blocks: [{ id: 'plan', kind: 'timeline' }, { id: 'risks', kind: 'risks' }] },
     ],
-  }),
+  },
   };
 }
 
 // A complete, made-up deep dive built from the option itself, so every block of the layout shows.
 // A real agent reads the codebase and sends specific content instead.
 function simulatedDeepDive(decision, optionId) {
-  const o = decision.request.options.find((x) => x.id === optionId);
+  const index = decision.request.options.findIndex((x) => x.id === optionId);
+  const o = decision.request.options[index];
+  const name = FORCED_LAYOUT ?? (index % 2 ? 'b' : 'a');
   const heavy = o.effort === 'high' ? 2 : o.effort === 'medium' ? 1.5 : 1;
   const chips = o.pros.map((p) => p.split(/[,.;:(]/)[0].trim().split(/\s+/).slice(0, 5).join(' ')).slice(0, 5);
   const risks = o.cons.slice(0, 4).map((c, i) => ({
@@ -119,7 +120,7 @@ function simulatedDeepDive(decision, optionId) {
     { phase: 'Hardening', weeks: 1 },
   ];
   const blocks =
-    LAYOUT_NAME === 'b'
+    name === 'b'
       ? {
           repo: {
             caption: 'Simulated',
@@ -231,8 +232,8 @@ function simulatedDeepDive(decision, optionId) {
             },
             { title: 'Release', steps: [{ label: 'Merge', actor: 'dev' }, { label: 'Canary', actor: 'CI', change: 'added' }, { label: 'Rollout', actor: 'CI' }] },
           ],
-          // shown for one option only: the other one has no visible change, so it leaves the block out
-          ...(optionId === decision.request.options[0].id
+          // the first option has no visible change, so its page leaves the wireframes out
+          ...(index === 0
             ? {}
             : {
                 screens: [
@@ -252,7 +253,14 @@ function simulatedDeepDive(decision, optionId) {
             { area: 'tests', size: 'small', files: 2 },
           ],
         };
-  return { optionId, benefits: chips.length ? chips : ['Simpler code'], blocks };
+  // the page: the layout's sections, each block with its data inline; blocks without data are left out
+  const sections = layouts()
+    [name].sections.map((sec) => ({
+      title: sec.title,
+      blocks: sec.blocks.filter((b) => blocks[b.id] !== undefined).map((b) => ({ kind: b.kind, title: b.title, data: blocks[b.id] })),
+    }))
+    .filter((sec) => sec.blocks.length);
+  return { optionId, benefits: chips.length ? chips : ['Simpler code'], sections };
 }
 
 // Forecasts for files that exist in THIS folder (the preview's project root), so the deep dive's
