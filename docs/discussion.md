@@ -56,8 +56,8 @@ The questions come from the agent through the same loop as everything else, so t
 the pick reaches it like a question (`POST /api/decisions/<id>/question-suggestions`), and it answers with
 `suggestedQuestions` in `continue_decision`, first and without research. They don't count against the
 question limit (there's a separate limit of 20 picks per decision). If the agent is busy answering
-something else, the box says so and the suggestions follow. If it's paused because you left the view, the
-box says to tell it to continue. Only the latest pick matters: a newer one replaces it, and an answer to
+something else, the box says so and the suggestions follow. If it's paused because you were away from the
+view, the box says to write to it in the terminal. Only the latest pick matters: a newer one replaces it, and an answer to
 the old one is dropped.
 
 ### The picked line
@@ -90,22 +90,27 @@ chat between rounds.
 
 ## Answering in the chat
 
-The view isn't the only place to answer. Every page reports whether it has the developer's focus, and once
-they've been out of the view for 3 seconds (switched to the terminal, another app or another tab), the wait
-ends with `away` and the agent ends its turn with one line: the view is still open, decide there or tell
-me here. The chat is then free in any client, with no Esc. A message typed before then is simply delivered
-a few seconds later, when the wait returns.
+The view isn't the only place to answer. While the agent waits on the view, its chat is busy, so there are
+two ways to reach it:
 
-In the chat:
+- **Press Esc** in the client. The wait stops, the decision stays open, and the agent reads what you write.
+  Before it starts waiting, the agent says so in one line.
+- **Stay away from the view.** Every page reports whether it has the developer's focus. After 45 seconds out
+  of the view (in the terminal, another app, another tab), the wait ends with `away` and the agent ends its
+  turn with one line: the view is still open, decide there or tell me here. Short trips (a look at the code,
+  a quick reply elsewhere) don't stop the wait. A message typed while it waits is delivered when the
+  current wait returns.
+
+Then, in the chat:
 
 - **A choice** ("let's go with jotai", or "none of them"): the agent asks "Close the decision view and go
   with jotai?" and only after a yes calls `close_decision`. The view shows **Decided in the terminal**, and
-  the outcome keeps the developer's own words.
-- **A question about the decision:** the agent answers in the chat, and the view stays open.
-- **"Continue"**, after deciding or asking something in the view: the agent calls `wait_decision`, which
-  returns the click or the questions at once.
+  the outcome keeps the developer's own words. A no is treated like any other message.
+- **Anything else** (a question, a task, or just "continue"): the agent answers it or does it, then calls
+  `wait_decision` and waits on the view again. A click or questions from the view meanwhile come back at
+  once.
 
-While the agent is away, the view's status pill says **Agent paused · say “continue” in your terminal**.
+While the agent is away, the view's status pill says **Agent paused · write to it in your terminal**.
 Questions asked there queue with the same hint, and a click is recorded with a reminder to tell the agent.
 Before the developer has looked at the view at all (it may not have opened, or opened behind another
 window), the wait lasts 30 seconds instead, and the `away` result gives the agent the link to pass on.

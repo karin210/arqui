@@ -6,8 +6,9 @@ the developer gave in the agent's chat. `get_block_catalog` returns the block fo
 
 A wait is short. It ends after about 45 seconds with "still waiting" (the agent calls `wait_decision` again,
 which keeps every call under a client's tool-call timeout: Codex's default is 60 seconds), or as soon as the
-developer has been out of the view for 3 seconds. Then the agent ends its turn, so the developer can answer
-in its chat, in any client, without pressing Esc. See [Answering in the chat](discussion.md#answering-in-the-chat).
+developer has been out of the view for 45 seconds. Then the agent ends its turn, so the developer can answer
+in its chat. To talk to it sooner they press Esc, which the agent tells them before it starts waiting. See
+[Answering in the chat](discussion.md#answering-in-the-chat).
 
 ## `get_block_catalog`
 
@@ -134,9 +135,9 @@ The rules (all-or-nothing, answer every open question, cannot remove options) ar
 ## `wait_decision`
 
 Keeps waiting on an open decision. Input: `{ decisionId }`. The agent calls it after a `waiting` result, and
-after an `away` result once the developer tells it in chat to continue (they decided, or asked something, in
-the view meanwhile). A choice made in the view while the agent was away, and questions asked there, come
-back at once. If a question it already received is still unanswered, it gets a reminder instead of a wait.
+after it has handled what the developer wrote in the chat while the decision is open (after Esc or an `away`
+result), unless that was their decision: then it asks and calls `close_decision` instead. A choice made in
+the view meanwhile, and questions asked there, come back at once. If a question it already received is still unanswered, it gets a reminder instead of a wait.
 
 ## `close_decision`
 
@@ -246,7 +247,7 @@ Structured output and an ADR are planned.
 |---|---|
 | `question` | The questions (each with its `threadId` and topic, inside `<developer-question>` tags), the requested deep dives and/or the picks to suggest questions for (each with its `requestId`, inside `<pointed>` tags), plus instructions for answering with `continue_decision` |
 | `waiting` | The developer is still in the view: handle anything they wrote in chat meanwhile, otherwise call `wait_decision` |
-| `away` | The developer left the view (or never looked at it: the result then carries the link). End the turn with one short line; when they write, ask before `close_decision`, answer questions in chat, or call `wait_decision` if they say continue |
+| `away` | The developer left the view (or never looked at it: the result then carries the link). End the turn with one short line; when they write: their decision → ask before `close_decision`; anything else → answer it, then call `wait_decision` |
 | `decided` | The chosen option, the developer's rationale, and how many discussion topics were held. A choice made in chat says so |
 | `cancelled` | No decision was made: ask the developer in chat, do not assume an option |
 | `stopped` | Stop working on the task, do not make the changes, do not retry, end the turn |

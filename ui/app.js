@@ -663,6 +663,7 @@ function wireKeys() {
 }
 
 // ---------- status pill & polling ----------
+const WAITING_TIP = 'The agent is waiting for your answer on this page. To talk to it in its chat first, press Esc there.';
 function renderStatus() {
   const el = $('timer');
   if (state.closed) {
@@ -673,8 +674,8 @@ function renderStatus() {
   el.title = '';
   if (state.agentAway) {
     el.className = 'timer away';
-    el.textContent = 'Agent paused · say “continue” in your terminal';
-    el.title = 'You left this page, so the agent stopped waiting and you can answer it in its chat. Decide here or there; to ask here, tell it to continue first.';
+    el.textContent = 'Agent paused · write to it in your terminal';
+    el.title = 'You were away from this page for a while, so the agent stopped waiting. Decide here or tell it in its chat; any message there (even “continue”) gets it back to this page.';
   } else if (researching) {
     el.className = 'timer busy';
     el.textContent = 'Agent is answering…';
@@ -684,9 +685,11 @@ function renderStatus() {
     const sec = Math.max(0, Math.floor((left % 60000) / 1000));
     el.className = left < 60000 ? 'timer warn' : 'timer';
     el.textContent = `Agent waiting · ${m}:${String(sec).padStart(2, '0')} left`;
+    el.title = WAITING_TIP;
   } else if (state.agentWaiting) {
     el.className = 'timer';
     el.textContent = 'Agent waiting for you';
+    el.title = WAITING_TIP;
   } else {
     el.className = 'timer';
     el.textContent = 'Agent is working…';
@@ -784,7 +787,7 @@ function close() {
 
 // `listening`: the agent was waiting for this click. If not (it stopped waiting when you left the
 // page), it learns of it when you next write in its chat.
-const NOT_LISTENING = 'The agent isn’t waiting on this page right now: say “continue” in your terminal and it picks this up.';
+const NOT_LISTENING = 'The agent isn’t waiting on this page right now: write to it in your terminal (even “continue”) and it picks this up.';
 
 function showDone(listening = true) {
   const opt = optionById(state.selected);

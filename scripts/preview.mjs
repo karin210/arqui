@@ -1,8 +1,8 @@
 // Open the decision view for a fixture, without an agent. Prints the outcome when you click.
 // Questions asked in the Discussion panel get canned answers from a simulated agent, so the
-// whole loop can be tried (and the UI developed) without Claude. When you leave the page the agent
-// stops waiting, as a real one does; this terminal then plays its chat: type "continue", or
-// "pick <optionId>" / "decline" to answer there.
+// whole loop can be tried (and the UI developed) without Claude. When you are away from the page for
+// ARQUI_AWAY_GRACE_MS (45 s) the agent stops waiting, as a real one does; this terminal then plays
+// its chat: type "continue", or "pick <optionId>" / "decline" to answer there.
 // UI files are read per request: edit ui/* and just reload the page.
 // Deep dives are simulated in two page layouts that between them show every block kind. Options
 // alternate between them (a real agent builds each page for its option); force one with --layout=a|b.

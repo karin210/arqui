@@ -90,8 +90,9 @@ While a decision is open, the agent is in one of three states:
 - **Waiting:** inside a tool call, while you are in the view. A question you ask is delivered immediately.
 - **Working:** the tool returned a question and the agent is researching. New questions are **queued** and
   delivered on its next `continue_decision` call.
-- **Away:** you left the view, so the wait ended and the agent's chat is free. Questions and clicks in the
-  view wait for its next `wait_decision`, which it calls when you tell it to continue.
+- **Away:** you were out of the view for 45 seconds, or pressed Esc, so the wait ended and the agent's chat
+  is free. Questions and clicks in the view wait for its next `wait_decision`, which it calls once it has
+  handled what you write (unless that's your decision: then it asks before closing the view).
 
 ## Source map
 
@@ -124,8 +125,8 @@ While a decision is open, the agent is in one of three states:
 
 - **The tool call waits while the developer reads, but never for long.** The agent gets the answer as the
   tool result, so it can keep going in the same turn with no second message. Each call returns within about
-  45 seconds (some clients end longer calls), and 3 seconds after the developer leaves the view, so the
-  agent's chat is free whenever they go there. Only plain tool calls are used: no background tasks or
+  45 seconds (some clients end longer calls), and the waiting stops after 45 seconds out of the view, so a
+  forgotten tab doesn't hold the agent's chat; Esc frees it at once. Only plain tool calls are used: no background tasks or
   subagents, which not every client has.
 - **The page polls every 2 seconds** instead of using WebSockets. It sends the version it already has
   (`?v=`), so an unchanged decision costs a tiny `{ unchanged: true }` answer.

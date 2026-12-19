@@ -5,11 +5,13 @@ The page arqui opens in the browser. It follows your system's light or dark them
 ## Top bar
 
 - **Status pill**:
-  - "Agent waiting for you": the agent is waiting on your decision.
+  - "Agent waiting for you": the agent is waiting on your decision. To talk to it in its chat first, press
+    Esc there; it answers, then goes back to waiting.
   - "Agent is answering…": the agent is researching one of your questions.
-  - "Agent paused · say “continue” in your terminal": you left the page, so the agent stopped waiting and
-    you can answer it in its chat instead. A click here is still recorded; questions asked here wait until
-    you tell it to continue. See [Answering in the chat](discussion.md#answering-in-the-chat).
+  - "Agent paused · write to it in your terminal": you were away from the page for 45 seconds, so the agent
+    stopped waiting and you can answer it in its chat instead. A click here is still recorded; questions
+    asked here wait until you write to it (even just "continue"). See
+    [Answering in the chat](discussion.md#answering-in-the-chat).
   - A countdown, only if a timeout is configured.
 - **Open in**: the editor that project references open (Zed, VS Code, Cursor, JetBrains IDEs…). The choice applies to every open arqui tab. It only appears when the page has a reference that can be opened, and shows up as soon as one does (for example when a deep dive's files or an answer with a file path arrive).
 - **Stop task**: tells the agent to stop working on the whole task. It needs two clicks: the first turns it

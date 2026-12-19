@@ -25,7 +25,7 @@ developer ──asks──▶ agent ──request_decision──▶ arqui ──
 | **Sections as images** | Copy any section or block (a table, a chart, a diagram…) to the clipboard as a PNG, or download it, to paste into a chat, a PR or a document. |
 | **Deep dive** | Open any option in its own tab. The agent composes the page from 16 block kinds (graphs, trees, sequence diagrams, data models, metrics, code, wireframes, risks…) to fit the decision, from frontend state to CI, infra, data or embedded. |
 | **The developer decides** | The agent's recommendation is shown but never preselected. Only you decide: with a click in the browser, or by answering in the agent's chat, which it confirms with you before closing the view. |
-| **Answer in the view or the chat** | The agent waits while you're in the view and stops a few seconds after you leave it, so its chat is free for your answer, in any client, without Esc. No call waits longer than 45 seconds, under any client's tool-call limit. |
+| **Answer in the view or the chat** | The agent waits on the view while you decide, and quick trips elsewhere don't stop it. To talk to it in its chat, press Esc (it tells you so before waiting); after 45 seconds away it stops waiting by itself. In the chat, your decision is confirmed before the view closes; anything else is answered, then the agent waits on the view again. No call waits longer than 45 seconds, under any client's tool-call limit. |
 | **Stop task** | One button tells the agent to stop working on the task entirely. |
 | **Local and private** | Everything runs on `127.0.0.1`, behind a per-decision secret token and a strict security policy. |
 

@@ -114,7 +114,7 @@ function renderPreparing(dive, data) {
         ? data.agentWaiting
           ? 'Sending the request to the agent…'
           : data.agentAway
-            ? 'Queued: the agent stopped waiting when you left the view. Say “continue” in your terminal and it starts on this.'
+            ? 'Queued: the agent stopped waiting while you were away. Write to it in your terminal (even “continue”) and it starts on this.'
             : 'Queued: the agent starts on it as soon as it finishes its current task.'
         : 'The agent is reading your code to prepare this deep dive. This usually takes a minute or two.';
   box.replaceChildren(
@@ -130,7 +130,7 @@ function renderStatus(dive, data) {
   if (data.status !== 'pending') return void (el.textContent = '');
   if (data.agentAway && dive?.status !== 'ready') {
     el.className = 'timer away';
-    el.textContent = 'Agent paused · say “continue” in your terminal';
+    el.textContent = 'Agent paused · write to it in your terminal';
     return;
   }
   el.className = dive?.status === 'ready' ? 'timer' : 'timer busy';

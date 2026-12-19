@@ -22,9 +22,10 @@ const DEFAULT_HEARTBEAT_MS = 15_000;
 // One call waits at most this long, then returns "still waiting" and the agent calls wait_decision
 // again: some clients end a tool call after 60 s (Codex's default).
 export const WAIT_SLICE_MS = Number(process.env.ARQUI_WAIT_SLICE_MS) || 45_000;
-// The developer switched from the view to the chat: after this long the wait ends, so the agent's
-// chat is free for their answer. Short, so they never wait to type there; long enough to ignore a stray alt-tab.
-export const AWAY_GRACE_MS = Number(process.env.ARQUI_AWAY_GRACE_MS) || 3_000;
+// The developer left the view: after this long the wait ends, so the agent's chat is free for them.
+// Long enough for a look at the code or a quick reply elsewhere; to talk to the agent sooner, they
+// press Esc in their client (the agent tells them so before it starts waiting).
+export const AWAY_GRACE_MS = Number(process.env.ARQUI_AWAY_GRACE_MS) || 45_000;
 // Before the developer has looked at the view at all (it may not have opened, or opened behind
 // another window), the wait lasts this long instead.
 export const OPEN_GRACE_MS = Number(process.env.ARQUI_OPEN_GRACE_MS) || 30_000;
@@ -87,7 +88,7 @@ export async function runDecision(
   tryOpenBrowser(url);
   opts.onReady?.({ id: decision.id, token: decision.token, url });
   console.error(`arqui: decision ${decision.id} opened`);
-  await safeProgress(opts)(`Decision view opened in the browser. If it did not open, visit: ${url}`);
+  await safeProgress(opts)(`Decision view opened in the browser. If it did not open, visit: ${url} (to talk to the agent before deciding, press Esc)`);
   const outcome = await waitWithProgress(decision, opts);
   return { outcome, decision };
 }

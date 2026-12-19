@@ -229,7 +229,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
         : req?.status === 'superseded'
           ? h('p', { class: 'suggest-note' }, 'Replaced by a newer pick in another tab.')
           : data.agentAway
-            ? h('p', { class: 'suggest-note' }, 'The agent is paused: say “continue” in your terminal to get suggestions.')
+            ? h('p', { class: 'suggest-note' }, 'The agent is paused: write to it in your terminal (even “continue”) to get suggestions.')
             : req?.status === 'queued' && !data.agentWaiting
               ? h('p', { class: 'suggest-note' }, dots(), 'The agent is busy with something else; suggestions follow.')
               : h('p', { class: 'suggest-note' }, dots(), 'Asking the agent what you might ask about this…');
@@ -369,7 +369,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
         'p',
         { class: 'queued', role: 'status' },
         data.agentAway
-          ? 'Queued: the agent stopped waiting when you left the view. Say “continue” in your terminal and it gets this.'
+          ? 'Queued: the agent stopped waiting while you were away. Write to it in your terminal (even “continue”) and it gets this.'
           : 'Queued: the agent gets it as soon as it finishes its current answer.'
       );
 

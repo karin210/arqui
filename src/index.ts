@@ -58,10 +58,11 @@ function createServer(): McpServer {
     {
       description:
         'Hand a software engineering decision (any area: architecture, libraries, infra, data, CI, mobile, embedded...) to the ' +
-        'developer as an interactive view in their browser: options, pros/cons, scores and a diagram. Waits while the developer ' +
-        'is in the view, at most ~45 s per call. The result is their choice, a dismissal, QUESTIONS/deep-dive requests from the ' +
-        'view (answer with continue_decision; the view stays open), "still waiting" (call wait_decision), or "away": they went ' +
-        'back to the chat and may answer there (see close_decision). Research narrowly first: grep and read only the code the decision touches, ' +
+        'developer as an interactive view in their browser: options, pros/cons, scores and a diagram. Just before calling it, ' +
+        'tell the developer in one short line that you will wait for their answer in the view and that they can press Esc to ' +
+        'talk to you here first. Waits at most ~45 s per call. The result is their choice, a dismissal, QUESTIONS/deep-dive ' +
+        'requests from the view (answer with continue_decision; the view stays open), "still waiting" (call wait_decision), or ' +
+        '"away": they left the view for a while and may answer in chat. Research narrowly first: grep and read only the code the decision touches, ' +
         'not whole docs or journals; at most one or two web lookups. Diagram: currentTopology is today; each option.topology ' +
         'lists only what changes (new/changed nodes, new edges, removeNodes, removeEdges). Compose overview (shown below the option cards, comparing ' +
         'THESE options: trees, sequences, metrics, data models...) with the formats from get_block_catalog; what applies whatever is chosen (prerequisites, setup) goes above the cards with placement "before". ' +
@@ -101,8 +102,9 @@ function createServer(): McpServer {
     'wait_decision',
     {
       description:
-        'Keep waiting on an open arqui decision view: after a "still waiting" result, or after an "away" result once the ' +
-        'developer tells you in chat to continue (they decided, or asked something, in the view). Returns the same results as request_decision.',
+        'Keep waiting on an open arqui decision view: after a "still waiting" result, and after you handled what the developer ' +
+        'wrote in chat while it is open (they pressed Esc, or after "away"). If what they wrote is their decision, ask "Close ' +
+        'the decision view and go with <option>?" and call close_decision after a yes instead. Returns the same results as request_decision.',
       inputSchema: WaitDecision,
     },
     async (input, ctx) => {
@@ -225,9 +227,8 @@ function describeQuestion(d: PendingDecision, outcome: QuestionResult): string {
 function inChat(d: PendingDecision): string {
   return [
     'Do not call wait_decision until they write. When they do:',
-    `- they choose an option or decline in chat: ask "Close the decision view and go with <option>?" and call close_decision (decisionId "${d.id}") only after they say yes`,
-    '- they ask something about the decision: answer in chat; the view stays open',
-    '- they say they decided or asked something in the view, or tell you to continue: call wait_decision',
+    `- they choose an option or decline: ask "Close the decision view and go with <option>?" and call close_decision (decisionId "${d.id}") only after they say yes; a no is like any other message`,
+    '- anything else (a question, a task, "continue"): answer it or do it, then call wait_decision to wait on the view again',
   ].join('\n');
 }
 
@@ -249,7 +250,7 @@ function describe(d: PendingDecision, outcome: WaitResult): string {
     case 'question':
       return describeQuestion(d, outcome);
     case 'waiting':
-      return `Still waiting (decisionId: ${d.id}): the developer is in the view. If they wrote to you in chat meanwhile, handle that first (an answer there: ask before close_decision); otherwise call wait_decision now.`;
+      return `Still waiting (decisionId: ${d.id}): the developer is in the view. If they wrote to you in chat meanwhile, handle that first (their decision: ask before close_decision; anything else: answer it, then call wait_decision); otherwise call wait_decision now.`;
     case 'away':
       if (outcome.reason === 'not-opened')
         return (
