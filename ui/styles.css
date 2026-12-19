@@ -287,10 +287,11 @@ h2 { font-size: 18px; letter-spacing: -0.01em; }
 .topbar-right { display: flex; align-items: center; gap: 8px; }
 .btn-stop {
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px;
-  border: 1px solid var(--line-strong); background: var(--panel); color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--bad) 35%, transparent); background: var(--bad-soft); color: var(--bad); font-size: 13px; font-weight: 600; cursor: pointer;
   transition: color 0.15s, border-color 0.15s, background 0.15s;
 }
-.btn-stop:hover { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 50%, transparent); }
+.btn-stop:hover { border-color: color-mix(in srgb, var(--bad) 65%, transparent); background: color-mix(in srgb, var(--bad) 18%, var(--bad-soft)); }
+.btn-stop .stop-icon { flex: none; }
 .btn-stop.armed { color: #fff; background: var(--bad); border-color: var(--bad); }
 .btn-stop:disabled { opacity: 0.6; cursor: default; }
 
