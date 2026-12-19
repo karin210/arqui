@@ -5,7 +5,7 @@ import { request } from 'node:http';
 import { readFileSync } from 'node:fs';
 
 process.env.ARQUI_NO_OPEN = '1';
-const { runDecision } = await import('../dist/handoff.js');
+const { runDecision, waitDecision, closeDecision } = await import('../dist/handoff.js');
 const { getOrigin, stopServer } = await import('../dist/http.js');
 
 const payload = JSON.parse(readFileSync(new URL('../examples/zustand-to-jotai.json', import.meta.url), 'utf8'));
@@ -100,19 +100,26 @@ const check = (name, ok, extra = '') => {
   check('late click after timeout -> 409', late.status === 409 && late.json?.status === 'timeout');
 }
 
-// 5. Agent cancels / disconnects
+// 5. The agent's call is cancelled (Esc): the decision stays open, the view keeps working
 {
   const ac = new AbortController();
   const s = start({ signal: ac.signal });
   const info = await s.ready;
   ac.abort();
-  check('outcome aborted', (await s.run).outcome.status === 'aborted');
-  check('click after abort -> 409', (await post(info, 'submit', { optionId: 'jotai' })).status === 409);
+  const { outcome } = await s.run;
+  check('cancelled call -> away (detached), not settled', outcome.status === 'away' && outcome.reason === 'detached', JSON.stringify(outcome));
+  const st = (await http('GET', `/api/decisions/${info.id}`, { token: info.token })).json;
+  check('still pending, shown as agent away', st.status === 'pending' && st.agentAway === true && st.agentWaiting === false);
+  const click = await post(info, 'submit', { optionId: 'jotai' });
+  check('click after the cancel still records the choice, and says the agent is not listening', click.status === 200 && click.json?.agentListening === false, click.text);
+  const w = await waitDecision(info.id);
+  check('wait_decision then returns the choice at once', w.ok && w.outcome.status === 'decided' && w.outcome.via === 'view');
 }
 {
   const ac = new AbortController();
   ac.abort();
-  check('already-aborted signal settles immediately', (await start({ signal: ac.signal }).run).outcome.status === 'aborted');
+  const { outcome, decision } = await start({ signal: ac.signal }).run;
+  check('already-cancelled signal returns at once, decision open', outcome.status === 'away' && !decision.outcome);
 }
 
 // 6. Progress: the URL first, then heartbeats
@@ -131,6 +138,116 @@ const check = (name, ok, extra = '') => {
   const run = runDecision(payload, { timeoutMs: 100, progress: () => { throw new Error('boom'); }, onReady: ready });
   await readyP;
   check('progress that throws does not break the wait', (await run).outcome.status === 'timeout');
+}
+
+// 8. Short waits: "still waiting" after a slice, then the agent calls again
+const presence = (info, tab, focused) => http('GET', `/api/decisions/${info.id}?ping`, { token: info.token, headers: { 'x-arqui-presence': `${tab}:${focused ? 1 : 0}` } });
+{
+  const s = start({ sliceMs: 120, openMs: 10_000 });
+  const info = await s.ready;
+  const { outcome } = await s.run;
+  check('a wait ends after the slice with "waiting"', outcome.status === 'waiting', JSON.stringify(outcome));
+  check('the page still shows the agent waiting right after', (await http('GET', `/api/decisions/${info.id}`, { token: info.token })).json?.agentWaiting === true);
+  const again = waitDecision(info.id, { sliceMs: 5_000, openMs: 10_000 });
+  await new Promise((r) => setTimeout(r, 30));
+  await post(info, 'submit', { optionId: 'jotai' });
+  const r = await again;
+  check('wait_decision gets the click', r.ok && r.outcome.status === 'decided');
+  check('wait_decision on an unknown id -> error', !(await waitDecision('0'.repeat(16))).ok);
+}
+
+// 9. Presence: leaving the view ends the wait; never looking at it too
+{
+  const s = start({ sliceMs: 10_000, graceMs: 150, openMs: 10_000 });
+  const info = await s.ready;
+  check('presence ping -> 200', (await presence(info, 'tabAAAAAAAA', true)).status === 200);
+  await presence(info, 'tabBBBBBBBB', false); // a second tab in the background
+  await new Promise((r) => setTimeout(r, 250));
+  check('still waiting while one page has the focus', !(await Promise.race([s.run.then(() => true), new Promise((r) => setTimeout(() => r(false), 10))])));
+  const left = Date.now();
+  await presence(info, 'tabAAAAAAAA', false);
+  const { outcome } = await s.run;
+  const took = Date.now() - left;
+  check('leaving the view ends the wait with away (left)', outcome.status === 'away' && outcome.reason === 'left', JSON.stringify(outcome));
+  check('...after the grace period, not before', took >= 140 && took < 1500, `${took} ms`);
+  let st = (await http('GET', `/api/decisions/${info.id}`, { token: info.token })).json;
+  check('page shows the agent away', st.agentAway === true && st.agentWaiting === false && st.status === 'pending');
+  const q = await http('POST', `/api/decisions/${info.id}/messages`, { token: info.token, headers: JSON_CT, body: JSON.stringify({ topic: 'Q', text: 'asked while away' }) });
+  st = (await http('GET', `/api/decisions/${info.id}`, { token: info.token })).json;
+  check('a question asked while away queues', q.status === 200 && st.threads[0].state === 'queued');
+  const w = await waitDecision(info.id, { graceMs: 150, openMs: 10_000 });
+  check('wait_decision ("continue") delivers it at once', w.ok && w.outcome.status === 'question' && w.outcome.questions[0].text === 'asked while away');
+  const remind = await waitDecision(info.id, { graceMs: 150, openMs: 10_000 });
+  check('wait_decision with an unanswered question -> reminder, no wait', remind.ok && remind.outcome.status === 'question' && remind.outcome.reminder === true);
+  await post(info, 'cancel', {});
+}
+{
+  const s = start({ sliceMs: 10_000, graceMs: 100, openMs: 150 });
+  await s.ready;
+  const { outcome } = await s.run;
+  check('nobody looks at the view -> away (not-opened) after the open grace', outcome.status === 'away' && outcome.reason === 'not-opened', JSON.stringify(outcome));
+}
+{
+  const s = start({ sliceMs: 10_000, graceMs: 100, openMs: 200 });
+  const info = await s.ready;
+  await presence(info, 'tabCCCCCCCC', false); // opened behind another window: not "left" yet
+  await new Promise((r) => setTimeout(r, 120));
+  check('a page that was never focused does not count as leaving', !(await Promise.race([s.run.then(() => true), new Promise((r) => setTimeout(() => r(false), 10))])));
+  const { outcome } = await s.run;
+  check('...it ends as not-opened instead', outcome.status === 'away' && outcome.reason === 'not-opened');
+  await post(info, 'cancel', {});
+}
+{
+  const s = start({ sliceMs: 10_000, graceMs: 100, openMs: 10_000 });
+  const info = await s.ready;
+  check('bad presence header is ignored', (await http('GET', `/api/decisions/${info.id}?ping`, { token: info.token, headers: { 'x-arqui-presence': 'x:1' } })).status === 200);
+  check('presence without token -> 404', (await http('GET', `/api/decisions/${info.id}?ping`, { headers: { 'x-arqui-presence': 'tabDDDDDDDD:1' } })).status === 404);
+  await presence(info, 'tabDDDDDDDD', true);
+  const click = await post(info, 'submit', { optionId: 'stay-zustand' });
+  check('a click while the agent waits says it is listening', click.json?.agentListening === true);
+  await s.run;
+}
+
+// 10. The developer answers in the chat: close_decision
+{
+  const s = start({ sliceMs: 10_000, graceMs: 100, openMs: 100 });
+  const info = await s.ready;
+  await s.run; // away
+  const bad = closeDecision({ decisionId: info.id, optionId: 'redux', developerWords: 'redux' });
+  check('close with an unknown option -> error listing the ids', !bad.ok && bad.error.includes('jotai'));
+  const r = closeDecision({ decisionId: info.id, optionId: 'jotai', developerWords: 'go with jotai. yes, close it', rationale: ' atoms ' });
+  check('close from chat -> decided via chat', r.ok && !r.already && r.outcome.status === 'decided' && r.outcome.via === 'chat' && r.outcome.optionId === 'jotai' && r.outcome.rationale === 'atoms' && r.outcome.developerWords === 'go with jotai. yes, close it');
+  const st = (await http('GET', `/api/decisions/${info.id}`, { token: info.token })).json;
+  check('the page sees it closed in the chat, with the option', st.status === 'decided' && st.closedVia === 'chat' && st.decidedOptionId === 'jotai');
+  check('a click afterwards -> 409', (await post(info, 'submit', { optionId: 'stay-zustand' })).status === 409);
+  const twice = closeDecision({ decisionId: info.id, declined: true, developerWords: 'no' });
+  check('closing again returns the first outcome (already)', twice.ok && twice.already && twice.outcome.status === 'decided');
+  check('close on an unknown id -> error', !closeDecision({ decisionId: '0'.repeat(16), declined: true, developerWords: 'x' }).ok);
+}
+{
+  const s = start({ sliceMs: 10_000, graceMs: 100, openMs: 100 });
+  const info = await s.ready;
+  await s.run;
+  const r = closeDecision({ decisionId: info.id, declined: true, developerWords: 'not now' });
+  check('declined in chat -> cancelled via chat', r.ok && r.outcome.status === 'cancelled' && r.outcome.via === 'chat');
+}
+{
+  // the developer clicks in the view while the agent is away, then answers in chat too: the click wins
+  const s = start({ sliceMs: 10_000, graceMs: 100, openMs: 100 });
+  const info = await s.ready;
+  await s.run;
+  await post(info, 'submit', { optionId: 'stay-zustand' });
+  const r = closeDecision({ decisionId: info.id, optionId: 'jotai', developerWords: 'jotai' });
+  check('close after a click in the view -> the click, marked already', r.ok && r.already && r.outcome.optionId === 'stay-zustand' && r.outcome.via === 'view');
+}
+{
+  const { CloseDecision } = await import('../dist/schema.js');
+  const base = { decisionId: 'a'.repeat(16), developerWords: 'yes' };
+  check('close schema: optionId alone ok', CloseDecision.safeParse({ ...base, optionId: 'jotai' }).success);
+  check('close schema: declined alone ok', CloseDecision.safeParse({ ...base, declined: true }).success);
+  check('close schema: both -> rejected', !CloseDecision.safeParse({ ...base, optionId: 'jotai', declined: true }).success);
+  check('close schema: neither -> rejected', !CloseDecision.safeParse(base).success);
+  check('close schema: no developer words -> rejected', !CloseDecision.safeParse({ decisionId: base.decisionId, optionId: 'jotai' }).success);
 }
 
 await stopServer();

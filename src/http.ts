@@ -12,6 +12,7 @@ import {
   diveFilePaths,
   getAuthorized,
   hasOpenDecisions,
+  reportPresence,
   settle,
   snapshot,
   withdrawMessage,
@@ -86,6 +87,7 @@ const API_ROUTE = new RegExp(`^/api/decisions/${ID}$`);
 const TREE_ROUTE = new RegExp(`^/api/decisions/${ID}/tree$`);
 const FILE_ROUTE = new RegExp(`^/api/decisions/${ID}/file$`);
 const ACTION_ROUTE = new RegExp(`^/api/decisions/${ID}/(submit|cancel|stop|messages|withdraw|dives|editor|resolve)$`);
+const PRESENCE = /^([A-Za-z0-9_-]{8,40}):([01])$/;
 
 // The view lives in ui/ (package root, next to dist/). Only these exact names are served: no path
 // handling at all. The files are loaded ONCE, when this module loads, so a running server always
@@ -157,6 +159,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (!isGet) return methodNotAllowed('GET');
     const d = getAuthorized(api[1]!, tokenHeader(req));
     if (!d) return notFound(res);
+    // Every request of a page says whether it has the developer's focus: "<tab id>:<1|0>".
+    const presence = PRESENCE.exec(String(req.headers['x-arqui-presence'] ?? ''));
+    if (presence) reportPresence(d, presence[1]!, presence[2] === '1');
+    if (url.searchParams.has('ping')) return sendJson(res, 200, { ok: true }); // a closing tab's last report
     // Pages poll every 2 s: if they already have this version, skip the (possibly large) snapshot.
     if (url.searchParams.get('v') === String(d.version)) return sendJson(res, 200, { unchanged: true, version: d.version });
     return sendJson(res, 200, { ...snapshot(d), workspace: workspace() });
@@ -226,10 +232,14 @@ async function handleAction(req: IncomingMessage, res: ServerResponse, d: Pendin
 
   if (d.outcome) return sendJson(res, 409, { error: 'decision already closed', status: d.outcome.status });
 
+  // Is the agent waiting for this click? If not (it is away or working), the page tells the developer
+  // to say "continue" in their chat, or the agent only learns of it when they next write there.
+  const agentListening = !!d.waiter;
+
   if (kind === 'cancel' || kind === 'stop') {
-    settle(d, { status: kind === 'stop' ? 'stopped' : 'cancelled' });
+    settle(d, kind === 'stop' ? { status: 'stopped' } : { status: 'cancelled', via: 'view' });
     maybeIdleShutdown();
-    return sendJson(res, 200, { ok: true });
+    return sendJson(res, 200, { ok: true, agentListening });
   }
 
   if (kind === 'messages') {
@@ -261,9 +271,9 @@ async function handleAction(req: IncomingMessage, res: ServerResponse, d: Pendin
   if (!d.request.options.some((o) => o.id === parsed.data.optionId))
     return sendJson(res, 400, { error: `unknown optionId "${parsed.data.optionId}"` });
 
-  settle(d, { status: 'decided', optionId: parsed.data.optionId, rationale: parsed.data.rationale.trim(), decidedAt: Date.now() });
+  settle(d, { status: 'decided', optionId: parsed.data.optionId, rationale: parsed.data.rationale.trim(), decidedAt: Date.now(), via: 'view' });
   maybeIdleShutdown();
-  return sendJson(res, 200, { ok: true });
+  return sendJson(res, 200, { ok: true, agentListening });
 }
 
 function readJson(req: IncomingMessage): Promise<{ ok: true; value: unknown } | { ok: false; status: number }> {

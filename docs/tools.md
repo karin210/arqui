@@ -1,7 +1,13 @@
 # MCP tools
 
-arqui exposes three tools. `request_decision` and `continue_decision` **block** until the developer does
-something, and both return the same kinds of result. `get_block_catalog` returns the block formats right away.
+arqui exposes five tools. `request_decision`, `continue_decision` and `wait_decision` **wait** while the
+developer is in the view, and all three return the same kinds of result. `close_decision` records an answer
+the developer gave in the agent's chat. `get_block_catalog` returns the block formats right away.
+
+A wait is short. It ends after about 45 seconds with "still waiting" (the agent calls `wait_decision` again,
+which keeps every call under a client's tool-call timeout: Codex's default is 60 seconds), or as soon as the
+developer has been out of the view for 3 seconds. Then the agent ends its turn, so the developer can answer
+in its chat, in any client, without pressing Esc. See [Answering in the chat](discussion.md#answering-in-the-chat).
 
 ## `get_block_catalog`
 
@@ -124,6 +130,29 @@ The agent calls it only after a result with status `question`.
 
 The rules (all-or-nothing, answer every open question, cannot remove options) are in [Discussion](discussion.md).
 
+## `wait_decision`
+
+Keeps waiting on an open decision. Input: `{ decisionId }`. The agent calls it after a `waiting` result, and
+after an `away` result once the developer tells it in chat to continue (they decided, or asked something, in
+the view meanwhile). A choice made in the view while the agent was away, and questions asked there, come
+back at once. If a question it already received is still unanswered, it gets a reminder instead of a wait.
+
+## `close_decision`
+
+Records a decision the developer made in the agent's chat instead of the view, and closes the view. The
+agent asks first ("Close the decision view and go with *X*?") and calls it only after the developer says yes.
+
+| Field | Limits | Notes |
+|---|---|---|
+| `decisionId` | 16 hex chars | |
+| `optionId` | an option id | The developer's choice. Exactly one of `optionId` and `declined` |
+| `declined` | `true` | The developer declined to choose any option |
+| `developerWords` | 1–500 chars | Their chat messages that made the choice and confirmed it, quoted. Kept with the outcome |
+| `rationale` | ≤ 2000 chars | Their reasons, in their own words, if they gave any |
+
+The first outcome wins: if the developer already clicked in the view, the result says so and nothing
+changes. The view then shows **Decided in the terminal: *X***.
+
 ## Deep dives
 
 When the developer clicks **Dive into**, the agent receives a deep-dive request. A deep-dive page is
@@ -204,21 +233,26 @@ to estimate how long the work takes: no hours, days, weeks, sprints or dates, in
 `effort` is a relative size (low / medium / high), and the `timeline` block is an order of phases with no
 durations. Measured durations, like build time or latency in `metrics`, are fine.
 
-The tools' schemas and descriptions together take about 4,100 tokens; before these changes, the schemas
-alone took about 6,400.
+The tools' schemas and descriptions together take about 4,600 tokens (about 4,100 before `wait_decision`
+and `close_decision`); before these changes, the schemas alone took about 6,400.
 
 ## Results
 
-`request_decision` and `continue_decision` return text for the agent. Structured output and an ADR are planned.
+`request_decision`, `continue_decision`, `wait_decision` and `close_decision` return text for the agent.
+Structured output and an ADR are planned.
 
 | Status | What the agent is told |
 |---|---|
 | `question` | The questions (each with its `threadId` and topic, inside `<developer-question>` tags) and/or the requested deep dives, plus instructions for answering with `continue_decision` |
-| `decided` | The chosen option, the developer's rationale, and how many discussion topics were held |
+| `waiting` | The developer is still in the view: handle anything they wrote in chat meanwhile, otherwise call `wait_decision` |
+| `away` | The developer left the view (or never looked at it: the result then carries the link). End the turn with one short line; when they write, ask before `close_decision`, answer questions in chat, or call `wait_decision` if they say continue |
+| `decided` | The chosen option, the developer's rationale, and how many discussion topics were held. A choice made in chat says so |
 | `cancelled` | No decision was made: ask the developer in chat, do not assume an option |
 | `stopped` | Stop working on the task, do not make the changes, do not retry, end the turn |
-| `aborted` | The call was cancelled before the developer answered |
 | `timeout` | Only with `ARQUI_TIMEOUT_MS`: no decision was made |
+
+Cancelling the agent's call (Esc) no longer ends the decision: the view stays open, and a click there is
+picked up by the next `wait_decision`.
 
 Errors come back with `isError: true` and a message the agent can act on, for example an unknown
 `decisionId`, an invalid revision, or "answer the open questions first".

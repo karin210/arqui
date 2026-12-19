@@ -5,21 +5,33 @@ import { DecisionRequest, expandTopology, type ContinueDecision, type DeveloperM
 // In-memory store of open decisions and their discussion threads.
 //
 // Lifecycle: a decision is OPEN until it settles exactly once (first outcome wins).
-// While open, the agent is either WAITING (blocked in a tool call, `waiter` set) or
-// WORKING (the tool returned a question; the agent is researching an answer).
-// Developer messages posted while the agent works are queued and delivered on its next call.
+// While open, the agent is either WAITING (blocked in a tool call, `waiter` set), WORKING (the
+// tool returned a question; the agent is researching an answer) or AWAY (the wait ended because
+// the developer left the view for the chat, where they may answer instead; `away` set).
+// Developer messages posted while the agent works or is away are queued and delivered on its next call.
+//
+// A wait never blocks for long: it ends after a slice ("still waiting": the agent calls again, which
+// keeps every call under a client's tool-call timeout) or as soon as the developer has been out of
+// the view for a few seconds, which frees the agent's chat in any client.
 
 const IDLE_TTL_MS = 2 * 60 * 60 * 1000; // an open decision nobody touches for 2h is dropped (never while the agent waits)
 const SETTLED_GRACE_MS = 10 * 60 * 1000; // keep a settled decision so open tabs can show its final state
 export const MAX_QUESTIONS = 12; // guardrail: developer messages per decision
 export const MAX_TOPICS = 8; // guardrail: topics (panel tabs) per decision
 
+// Where the developer gave the outcome: a click in the view, or an answer in the agent's chat
+// (recorded by close_decision after they confirmed it).
+export type Via = 'view' | 'chat';
 export type Outcome =
-  | { status: 'decided'; optionId: string; rationale: string; decidedAt: number }
-  | { status: 'cancelled' } // the developer declined to choose ("Not now")
+  | { status: 'decided'; optionId: string; rationale: string; decidedAt: number; via: Via; developerWords?: string }
+  | { status: 'cancelled'; via: Via; developerWords?: string } // the developer declined to choose ("Not now")
   | { status: 'stopped' } // the developer stopped the whole task ("Stop task")
-  | { status: 'timeout' } // only if ARQUI_TIMEOUT_MS is set
-  | { status: 'aborted' }; // the agent/client cancelled the call or disconnected
+  | { status: 'timeout' }; // only if ARQUI_TIMEOUT_MS is set
+
+// Why a wait ended without the developer acting: they left the view, never looked at it, or the
+// agent's call was cancelled (Esc). The decision stays open in all three.
+export type AwayReason = 'left' | 'not-opened' | 'detached';
+export type Released = { status: 'waiting' } | { status: 'away'; reason: AwayReason };
 
 export interface Question {
   threadId: string;
@@ -32,7 +44,7 @@ export interface DiveAsk {
   name: string;
 }
 export type QuestionResult = { status: 'question'; questions: Question[]; dives: DiveAsk[]; reminder: boolean };
-export type WaitResult = Outcome | QuestionResult;
+export type WaitResult = Outcome | QuestionResult | Released;
 
 export interface Message {
   id: string; // "m1", "m2"...
@@ -84,6 +96,12 @@ export interface PendingDecision {
   messageSeq: number;
   version: number; // bumped on every change; the page re-renders when it moves
   waiter?: (r: WaitResult) => void; // the agent's blocked tool call, if any
+  url?: string; // the page's address, for results that hand it to the developer
+  // Presence: is the developer in the view? Each open page (decision or deep dive) reports its focus.
+  tabs: Map<string, { focused: boolean; at: number }>;
+  presentAt?: number; // the last time a page of this decision had the developer's focus
+  away?: AwayReason; // the last wait ended without the developer acting (cleared when a wait starts)
+  rewaitUntil?: number; // a wait just returned "still waiting": the agent is about to call again
 }
 
 const pending = new Map<string, PendingDecision>();
@@ -106,6 +124,7 @@ export function createPending(request: DecisionRequest, ttlMs = IDLE_TTL_MS): Pe
     threadSeq: 0,
     messageSeq: 0,
     version: 0,
+    tabs: new Map(),
   };
   pending.set(d.id, d);
   return d;
@@ -138,6 +157,27 @@ export function hasOpenDecisions(): boolean {
 function touch(d: PendingDecision): void {
   d.version++;
   if (!d.outcome) d.expiresAt = Math.max(d.expiresAt, Date.now() + IDLE_TTL_MS);
+}
+
+// ---------- presence ----------
+
+const PRESENCE_STALE_MS = 8_000; // a focused page reports at least every 2 s (it polls)
+const MAX_TABS = 32;
+
+/** A page reports whether it has the developer's focus (on every poll, and at once when it changes). */
+export function reportPresence(d: PendingDecision, tabId: string, focused: boolean): void {
+  const now = Date.now();
+  const wasPresent = isPresent(d, now);
+  d.tabs.delete(tabId); // re-insert: the map stays ordered by the last report
+  d.tabs.set(tabId, { focused, at: now });
+  if (d.tabs.size > MAX_TABS) d.tabs.delete(d.tabs.keys().next().value!);
+  if (focused || wasPresent) d.presentAt = now; // leaving: the grace period starts now
+}
+
+/** Is the developer in the view right now (some page of this decision focused, and still reporting)? */
+export function isPresent(d: PendingDecision, now = Date.now()): boolean {
+  for (const t of d.tabs.values()) if (t.focused && now - t.at < PRESENCE_STALE_MS) return true;
+  return false;
 }
 
 /** Settle a decision. Returns false if it was already settled (first outcome wins). */
@@ -295,31 +335,79 @@ export function unansweredQuestions(d: PendingDecision): Question[] {
 
 // ---------- agent side ----------
 
+export interface WaitTiming {
+  signal?: AbortSignal; // the agent's call was cancelled (Esc): the decision stays open
+  sliceMs: number; // the longest one call waits: then "still waiting"
+  graceMs: number; // how long the developer may be out of the view before the wait ends
+  openMs: number; // before the developer has been in the view at all: how long to wait for them
+}
+const REWAIT_MS = 15_000; // after "still waiting", the page keeps showing "agent waiting" this long
+
 /**
- * Block until the developer does something: decides, dismisses, stops, or asks.
- * Queued questions are returned immediately. The timeout is optional (none by default).
+ * Wait until the developer does something (decides, dismisses, stops, asks), leaves the view, or the
+ * slice runs out. Queued questions and an outcome reached while the agent was away return at once.
+ * The optional timeout (d.deadline) settles the decision.
  */
-export function waitForNext(d: PendingDecision, opts: { signal?: AbortSignal; timeoutMs?: number } = {}): Promise<WaitResult> {
+export function waitForNext(d: PendingDecision, t: WaitTiming): Promise<WaitResult> {
   if (d.outcome) return Promise.resolve(d.outcome);
   const queued = deliverQueued(d);
   if (queued) return Promise.resolve(queued);
   if (d.waiter) return Promise.reject(new Error('another call is already waiting on this decision'));
 
   return new Promise((resolve) => {
-    let timer: NodeJS.Timeout | undefined;
-    const onAbort = () => settle(d, { status: 'aborted' });
+    const started = Date.now();
+    let release: Released | undefined;
+    const check = () => {
+      const now = Date.now();
+      if (isPresent(d, now)) d.presentAt = now;
+      if (d.deadline && now >= d.deadline) return void settle(d, { status: 'timeout' });
+      const gone = d.presentAt === undefined ? now - d.createdAt >= t.openMs : now - d.presentAt >= t.graceMs;
+      if (gone) return end({ status: 'away', reason: d.presentAt === undefined ? 'not-opened' : 'left' });
+      if (now - started >= t.sliceMs) end({ status: 'waiting' });
+    };
+    const end = (r: Released) => {
+      release = r;
+      d.waiter?.(r);
+    };
+    const onAbort = () => end({ status: 'away', reason: 'detached' });
+    const timer = setInterval(check, Math.max(20, Math.min(250, t.graceMs / 3, t.sliceMs / 3)));
     d.waiter = (r) => {
-      clearTimeout(timer);
-      opts.signal?.removeEventListener('abort', onAbort);
+      clearInterval(timer);
+      t.signal?.removeEventListener('abort', onAbort);
       d.waiter = undefined;
+      if (r === release && r.status === 'away') d.away = r.reason;
+      if (r === release && r.status === 'waiting') d.rewaitUntil = Date.now() + REWAIT_MS;
       touch(d);
       resolve(r);
     };
+    d.away = undefined;
+    d.rewaitUntil = undefined;
     d.version++; // the page shows "agent waiting" now
-    if (opts.timeoutMs) timer = setTimeout(() => settle(d, { status: 'timeout' }), opts.timeoutMs);
-    if (opts.signal?.aborted) onAbort();
-    else opts.signal?.addEventListener('abort', onAbort, { once: true });
+    if (t.signal?.aborted) onAbort();
+    else {
+      t.signal?.addEventListener('abort', onAbort, { once: true });
+      check();
+    }
   });
+}
+
+/**
+ * The developer decided (or declined) in the agent's chat instead of the view, and confirmed that the
+ * view can close. First outcome wins: if the view already settled it, that outcome is returned.
+ */
+export function closeFromChat(
+  d: PendingDecision,
+  c: { optionId?: string; declined?: boolean; developerWords: string; rationale?: string }
+): { ok: true; outcome: Outcome; already: boolean } | { ok: false; error: string } {
+  if (d.outcome) return { ok: true, outcome: d.outcome, already: true };
+  const words = c.developerWords.trim();
+  if (c.declined) settle(d, { status: 'cancelled', via: 'chat', developerWords: words });
+  else {
+    if (!d.request.options.some((o) => o.id === c.optionId))
+      return { ok: false, error: `"${c.optionId}" is not an option id of this decision (${d.request.options.map((o) => o.id).join(', ')})` };
+    settle(d, { status: 'decided', optionId: c.optionId!, rationale: (c.rationale ?? '').trim(), decidedAt: Date.now(), via: 'chat', developerWords: words });
+  }
+  return { ok: true, outcome: d.outcome!, already: false };
 }
 
 /**
@@ -441,7 +529,10 @@ export function snapshot(d: PendingDecision) {
     id: d.id,
     version: d.version,
     status: d.outcome?.status ?? 'pending',
-    agentWaiting: !!d.waiter,
+    closedVia: d.outcome && 'via' in d.outcome ? d.outcome.via : null,
+    decidedOptionId: d.outcome?.status === 'decided' ? d.outcome.optionId : null,
+    agentWaiting: !!d.waiter || (!d.outcome && (d.rewaitUntil ?? 0) > Date.now()),
+    agentAway: !d.waiter && !d.outcome && !!d.away,
     deadline: d.waiter && d.deadline ? d.deadline : null,
     questionsAsked: d.questionsAsked,
     maxQuestions: MAX_QUESTIONS,

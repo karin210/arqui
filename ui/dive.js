@@ -3,7 +3,7 @@
 // prepared, then renders it graphically. Confirming stays on the decision page: "Select this
 // option" selects it there (BroadcastChannel between same-origin tabs).
 // SECURITY: all data was written by an LLM: text nodes only, never HTML, never style attributes.
-import { $, h, api, decisionId, LEVEL, badge, fit, showBanner, setWorkspace, enhanceRefs, wireEditorPicker } from './shared.js';
+import { $, h, api, decisionId, LEVEL, badge, fit, showBanner, setWorkspace, enhanceRefs, wireEditorPicker, watchPresence } from './shared.js';
 import { renderBlock } from './blocks.js';
 import { createPanel } from './panel.js';
 import { enableExport } from './export.js';
@@ -33,6 +33,7 @@ async function boot() {
   if (state.closed) return;
   await requestDive();
   state.timers.push(setInterval(poll, POLL_MS));
+  watchPresence(poll); // this page counts as "in the view" too
 }
 
 // Ask the agent for this deep dive (idempotent on the server: reloading the tab is harmless).
@@ -112,7 +113,9 @@ function renderPreparing(dive, data) {
       : !dive || dive.status === 'queued'
         ? data.agentWaiting
           ? 'Sending the request to the agent…'
-          : 'Queued: the agent starts on it as soon as it finishes its current task.'
+          : data.agentAway
+            ? 'Queued: the agent stopped waiting when you left the view. Say “continue” in your terminal and it starts on this.'
+            : 'Queued: the agent starts on it as soon as it finishes its current task.'
         : 'The agent is reading your code to prepare this deep dive. This usually takes a minute or two.';
   box.replaceChildren(
     h('span', { class: 'dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
@@ -125,6 +128,11 @@ function renderPreparing(dive, data) {
 function renderStatus(dive, data) {
   const el = $('timer');
   if (data.status !== 'pending') return void (el.textContent = '');
+  if (data.agentAway && dive?.status !== 'ready') {
+    el.className = 'timer away';
+    el.textContent = 'Agent paused · say “continue” in your terminal';
+    return;
+  }
   el.className = dive?.status === 'ready' ? 'timer' : 'timer busy';
   el.textContent = dive?.status === 'ready' ? 'Deep dive ready' : 'Agent is preparing…';
 }
@@ -199,7 +207,6 @@ const CLOSED = {
   cancelled: ['The decision was dismissed.', 'No option was recorded.'],
   stopped: ['The task was stopped.', 'The agent was told to stop working on it.'],
   timeout: ['The agent stopped waiting.', 'It timed out before a choice was made.'],
-  aborted: ['The agent cancelled this request.', 'Nothing was recorded.'],
   expired: ['This deep dive is no longer available.', 'It expired, or the agent session that opened it has ended.'],
 };
 function closed(status) {
@@ -209,7 +216,13 @@ function closed(status) {
   panel?.close(); // the discussion stays readable, but read-only
   $('select-btn').disabled = true;
   $('timer').textContent = '';
-  const [title, detail] = CLOSED[status] ?? CLOSED.expired;
+  let [title, detail] = CLOSED[status] ?? CLOSED.expired;
+  if (state.snap?.closedVia === 'chat' && status === 'decided') {
+    const name = state.snap.request.options.find((o) => o.id === state.snap.decidedOptionId)?.name ?? state.snap.decidedOptionId;
+    [title, detail] = [`Decided in the terminal: ${name}`, 'You answered the agent in its chat. This deep dive stays readable.'];
+  } else if (state.snap?.closedVia === 'chat' && status === 'cancelled') {
+    [title, detail] = ['Dismissed in the terminal.', 'No option was recorded.'];
+  }
   showBanner(status === 'decided' ? 'ok' : 'warn', title, detail);
   if (!state.snap) $('title').textContent = 'Deep dive unavailable';
 }

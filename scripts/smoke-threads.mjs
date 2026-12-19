@@ -182,7 +182,8 @@ const check = (name, ok, extra = '') => {
   check('second concurrent wait on the same decision -> error', !dbl.ok && dbl.error.includes('already waiting'));
   ac.abort();
   const r = await w;
-  check('abort during continue -> aborted', r.ok && r.outcome.status === 'aborted');
+  check('abort during continue -> away, the decision stays open', r.ok && r.outcome.status === 'away' && !r.decision.outcome);
+  await http('POST', `/api/decisions/${info.id}/cancel`, { token: info.token, body: {} });
 }
 
 // 6. Optional timeout still works when configured

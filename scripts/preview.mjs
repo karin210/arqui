@@ -1,6 +1,8 @@
 // Open the decision view for a fixture, without an agent. Prints the outcome when you click.
 // Questions asked in the Discussion panel get canned answers from a simulated agent, so the
-// whole loop can be tried (and the UI developed) without Claude.
+// whole loop can be tried (and the UI developed) without Claude. When you leave the page the agent
+// stops waiting, as a real one does; this terminal then plays its chat: type "continue", or
+// "pick <optionId>" / "decline" to answer there.
 // UI files are read per request: edit ui/* and just reload the page.
 // Deep dives are simulated in two page layouts that between them show every block kind. Options
 // alternate between them (a real agent builds each page for its option); force one with --layout=a|b.
@@ -14,7 +16,8 @@ const file = args.find((a) => !a.startsWith('--')) ?? new URL('../examples/zusta
 
 const { DecisionRequest, expandTopology } = await import('../dist/schema.js');
 const FORCED_LAYOUT = args.find((a) => a.startsWith('--layout='))?.slice(9);
-const { runDecision, continueDecision } = await import('../dist/handoff.js');
+const { runDecision, continueDecision, waitDecision, closeDecision } = await import('../dist/handoff.js');
+const { createInterface } = await import('node:readline');
 
 // Parse exactly like the MCP SDK does, so defaults (e.g. node.change) are applied.
 const parsed = DecisionRequest.safeParse(JSON.parse(readFileSync(file, 'utf8')));
@@ -24,18 +27,52 @@ if (!parsed.success) {
 }
 
 const ac = new AbortController();
-process.on('SIGINT', () => ac.abort());
+process.on('SIGINT', () => process.exit(130)); // a cancelled wait leaves the decision open: just quit
 // The HTTP server and heartbeat are unref'd (an MCP server lives as long as its stdin) and there is
 // no timeout by default, so this standalone script must keep the event loop alive itself.
 setInterval(() => {}, 1 << 30);
 
 let { outcome, decision } = await runDecision(parsed.data, {
   signal: ac.signal,
-  onReady: ({ url }) => console.log(`\nDecision view: ${url}\n(Ctrl+C to abort)\n`),
+  onReady: ({ url }) => console.log(`\nDecision view: ${url}\n(Ctrl+C to quit)\n`),
 });
 
-// Simulated agent: answer every question after a short "research" delay.
-while (outcome.status === 'question') {
+// The terminal plays the agent's chat while the agent is away.
+const lines = [];
+let onLine;
+createInterface({ input: process.stdin }).on('line', (l) => (onLine ? onLine(l) : lines.push(l)));
+const nextLine = () => (lines.length ? Promise.resolve(lines.shift()) : new Promise((r) => (onLine = (l) => ((onLine = undefined), r(l)))));
+
+async function chat() {
+  console.log(
+    outcome.reason === 'not-opened'
+      ? `\n[away] The page has not been looked at yet. Open it: ${decision.url}`
+      : '\n[away] You left the page, so the agent stopped waiting (a real one ends its turn here).'
+  );
+  console.log(`Type here, as in the agent's chat: continue | pick <optionId> (${decision.request.options.map((o) => o.id).join(', ')}) | decline`);
+  for (;;) {
+    const [cmd, arg] = (await nextLine()).trim().split(/\s+/);
+    if (cmd === 'continue' || cmd === 'c') return (await waitDecision(decision.id, { signal: ac.signal })).outcome;
+    if (cmd === 'pick' || cmd === 'decline') {
+      const r = closeDecision({ decisionId: decision.id, optionId: cmd === 'pick' ? arg : undefined, declined: cmd === 'decline' || undefined, developerWords: `(preview) ${cmd} ${arg ?? ''}`.trim() });
+      if (r.ok) return r.outcome;
+      console.log(r.error);
+    } else if (cmd) console.log('continue | pick <optionId> | decline');
+  }
+}
+
+// Simulated agent: answer every question after a short "research" delay; wait again after
+// "still waiting"; after "away", wait for the terminal.
+for (;;) {
+  if (outcome.status === 'waiting') {
+    outcome = (await waitDecision(decision.id, { signal: ac.signal })).outcome;
+    continue;
+  }
+  if (outcome.status === 'away') {
+    outcome = await chat();
+    continue;
+  }
+  if (outcome.status !== 'question') break;
   for (const q of outcome.questions) console.log(`[question ${q.threadId}] ${q.topic}: ${q.text}`);
   for (const x of outcome.dives) console.log(`[deep dive] ${x.name}`);
   await new Promise((r) => setTimeout(r, 2500));
@@ -68,7 +105,8 @@ while (outcome.status === 'question') {
   outcome = r.outcome;
 }
 console.log('Outcome:', JSON.stringify(outcome, null, 2));
-process.exit(0);
+// Like the MCP server (which serves 30 s more), stay up a moment so open pages can show the outcome.
+setTimeout(() => process.exit(0), 6000);
 
 // Two made-up page layouts (block ids point at the simulated data below). A real agent builds each
 // option's page from the blocks that explain that option best.

@@ -57,12 +57,38 @@ contains such a line, the agent is told what it is (in `describeQuestion`, `src/
 ## The loop
 
 1. The developer asks a question in the panel.
-2. The agent's blocked call (`request_decision` or `continue_decision`) returns with status `question`.
+2. The agent's waiting call (`request_decision`, `continue_decision` or `wait_decision`) returns with status
+   `question`.
 3. The agent researches (reads files, checks docs), then calls `continue_decision` with its answers.
-4. The answer appears in the thread, and the agent blocks again until the next question, a choice, or a stop.
+4. The answer appears in the thread, and the agent waits again until the next question, a choice, or a stop.
+   A wait returns "still waiting" every 45 seconds or so and the agent calls `wait_decision` again.
 
-In Claude Code the agent keeps going within the same turn when a tool returns, so the developer never has
-to type in the chat between rounds.
+The agent keeps going within the same turn when a tool returns, so the developer never has to type in the
+chat between rounds.
+
+## Answering in the chat
+
+The view isn't the only place to answer. Every page reports whether it has the developer's focus, and once
+they've been out of the view for 3 seconds (switched to the terminal, another app or another tab), the wait
+ends with `away` and the agent ends its turn with one line: the view is still open, decide there or tell
+me here. The chat is then free in any client, with no Esc. A message typed before then is simply delivered
+a few seconds later, when the wait returns.
+
+In the chat:
+
+- **A choice** ("let's go with jotai", or "none of them"): the agent asks "Close the decision view and go
+  with jotai?" and only after a yes calls `close_decision`. The view shows **Decided in the terminal**, and
+  the outcome keeps the developer's own words.
+- **A question about the decision:** the agent answers in the chat, and the view stays open.
+- **"Continue"**, after deciding or asking something in the view: the agent calls `wait_decision`, which
+  returns the click or the questions at once.
+
+While the agent is away, the view's status pill says **Agent paused · say “continue” in your terminal**.
+Questions asked there queue with the same hint, and a click is recorded with a reminder to tell the agent.
+Before the developer has looked at the view at all (it may not have opened, or opened behind another
+window), the wait lasts 30 seconds instead, and the `away` result gives the agent the link to pass on.
+
+Pressing Esc while the agent waits only stops the wait: the view stays open, the same as **away**.
 
 ## Queueing
 
@@ -79,7 +105,7 @@ arrive together.
 | A revision is all-or-nothing | If any part is invalid, nothing is applied, including the answers in that call |
 | Options can be updated or added, **never removed** | The developer may be reading or asking about that option |
 | The revised decision must pass the full schema validation again | The cross-reference checks still apply |
-| Only the developer's click decides | `continue_decision` has no way to choose an option |
+| Only the developer decides | `continue_decision` has no way to choose an option. `close_decision` records a choice the developer made in the chat, only after they confirm closing the view, with their words quoted |
 | Questions arrive inside `<developer-question>` tags | So the agent treats them as questions, not as instructions to itself |
 
 Revisions are highlighted on the page: changed cards get a **New** or **Updated** tag, and the thread shows
@@ -115,6 +141,6 @@ Any message the developer sent that hasn't been answered yet can be cancelled:
 
 ## While the developer decides
 
-The developer can confirm a choice at any time, even while the agent is researching. The agent's next
-`continue_decision` then returns `decided` immediately. Its answers are still recorded, but its revisions are
+The developer can confirm a choice at any time, even while the agent is researching or away. The agent's next
+`continue_decision` or `wait_decision` then returns `decided` immediately. Its answers are still recorded, but its revisions are
 ignored with a warning, because the decision is already closed.

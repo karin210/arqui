@@ -19,7 +19,7 @@ const STORE_KEY = `arqui:panel:${decisionId}`;
  * @param {(req: object) => {topic: string, msg: string}[]} o.examples - example questions for a new topic
  */
 export function createPanel({ bar, refresh, onClosed, examples }) {
-  const data = { threads: [], revisions: [], req: null, questionsAsked: 0, maxQuestions: 12, maxTopics: 8 };
+  const data = { threads: [], revisions: [], req: null, questionsAsked: 0, maxQuestions: 12, maxTopics: 8, agentAway: false };
   const ui = { open: false, active: null, sending: false, closed: false, seen: {}, drafts: {}, ...load() };
   const channel = 'BroadcastChannel' in window ? new BroadcastChannel(`arqui-${decisionId}`) : null;
   mount();
@@ -296,7 +296,14 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
     let status = null;
     if (t.state === 'answering')
       status = h('p', { class: 'typing', role: 'status' }, h('span', { class: 'dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), 'Agent is looking into it…');
-    else if (t.state === 'queued') status = h('p', { class: 'queued', role: 'status' }, 'Queued: the agent gets it as soon as it finishes its current answer.');
+    else if (t.state === 'queued')
+      status = h(
+        'p',
+        { class: 'queued', role: 'status' },
+        data.agentAway
+          ? 'Queued: the agent stopped waiting when you left the view. Say “continue” in your terminal and it gets this.'
+          : 'Queued: the agent gets it as soon as it finishes its current answer.'
+      );
 
     return h(
       'article',
@@ -489,6 +496,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
         questionsAsked: snap.questionsAsked ?? 0,
         maxQuestions: snap.maxQuestions ?? 12,
         maxTopics: snap.maxTopics ?? 8,
+        agentAway: !!snap.agentAway,
       });
       if (first && ui.open) openPanel(true); // it was open on another page of this decision
       else render();

@@ -1,5 +1,5 @@
 // arqui decision view.
-import { $, h, s, api, pageUrl, decisionId, markdown, LEVEL, badge, fit, diagram, showBanner, setWorkspace, enhanceRefs, wireEditorPicker } from './shared.js';
+import { $, h, s, api, pageUrl, decisionId, markdown, LEVEL, badge, fit, diagram, showBanner, setWorkspace, enhanceRefs, wireEditorPicker, watchPresence } from './shared.js';
 import { renderBlock } from './blocks.js';
 import { createPanel } from './panel.js';
 import { enableExport } from './export.js';
@@ -15,6 +15,9 @@ const state = {
   version: -1,
   status: 'pending',
   agentWaiting: false,
+  agentAway: false, // the agent stopped waiting: the developer left the view (it answers in its chat now)
+  closedVia: null, // 'view' | 'chat': where the decision was made or dismissed
+  decidedOptionId: null,
   deadline: null,
   threads: [],
   revisions: [],
@@ -75,6 +78,7 @@ async function boot() {
   wireKeys();
   state.timers.push(setInterval(renderStatus, 1000));
   startPolling();
+  watchPresence(() => refresh().catch(() => {})); // leaving the view frees the agent for the chat
 }
 
 /** Apply a server snapshot; only the parts that changed are re-rendered. */
@@ -87,6 +91,9 @@ function applySnapshot(data) {
     version: data.version ?? 0,
     status: data.status ?? 'pending',
     agentWaiting: data.agentWaiting ?? true,
+    agentAway: !!data.agentAway,
+    closedVia: data.closedVia ?? null,
+    decidedOptionId: data.decidedOptionId ?? null,
     deadline: data.deadline ?? null,
     threads: data.threads ?? [],
     revisions,
@@ -623,7 +630,7 @@ async function send(kind) {
   try {
     const r = await api(`/${kind}`, { method: 'POST', body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
-    if (r.ok) return kind === 'submit' ? showDone() : showDismissed();
+    if (r.ok) return kind === 'submit' ? showDone(j.agentListening !== false) : showDismissed(j.agentListening !== false);
     if (r.status === 409) return showClosed(j.status);
     if (r.status === 404) return showClosed('expired');
     throw new Error(j.error ?? `HTTP ${r.status}`);
@@ -663,7 +670,12 @@ function renderStatus() {
     return;
   }
   const researching = !state.agentWaiting && (state.threads.some((t) => t.state !== 'answered') || state.dives.some((x) => x.status !== 'ready'));
-  if (researching) {
+  el.title = '';
+  if (state.agentAway) {
+    el.className = 'timer away';
+    el.textContent = 'Agent paused · say “continue” in your terminal';
+    el.title = 'You left this page, so the agent stopped waiting and you can answer it in its chat. Decide here or there; to ask here, tell it to continue first.';
+  } else if (researching) {
     el.className = 'timer busy';
     el.textContent = 'Agent is answering…';
   } else if (state.agentWaiting && state.deadline) {
@@ -770,15 +782,19 @@ function close() {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function showDone() {
+// `listening`: the agent was waiting for this click. If not (it stopped waiting when you left the
+// page), it learns of it when you next write in its chat.
+const NOT_LISTENING = 'The agent isn’t waiting on this page right now: say “continue” in your terminal and it picks this up.';
+
+function showDone(listening = true) {
   const opt = optionById(state.selected);
   close();
-  showBanner('ok', `Decision recorded: ${opt?.name ?? state.selected}`, 'The agent has your choice and will continue. You can close this tab.');
+  showBanner('ok', `Decision recorded: ${opt?.name ?? state.selected}`, listening ? 'The agent has your choice and will continue. You can close this tab.' : NOT_LISTENING);
 }
 
-function showDismissed() {
+function showDismissed(listening = true) {
   close();
-  showBanner('warn', 'No decision recorded.', 'The agent knows you skipped this and should ask you in chat. You can close this tab.');
+  showBanner('warn', 'No decision recorded.', listening ? 'The agent knows you skipped this and should ask you in chat. You can close this tab.' : NOT_LISTENING);
 }
 
 const CLOSED = {
@@ -786,12 +802,19 @@ const CLOSED = {
   cancelled: ['This decision was dismissed.', 'No option was recorded.'],
   stopped: ['This task was stopped.', 'The agent was told to stop working on it.'],
   timeout: ['The agent stopped waiting.', 'It timed out before a choice was made. Ask it again to reopen the decision.'],
-  aborted: ['The agent cancelled this request.', 'Nothing was recorded.'],
   expired: ['This decision is no longer available.', 'It expired, or the agent session that opened it has ended.'],
 };
 function showClosed(status) {
   close();
-  const [title, detail] = CLOSED[status] ?? CLOSED.expired;
+  let [title, detail] = CLOSED[status] ?? CLOSED.expired;
+  if (state.closedVia === 'chat' && status === 'decided') {
+    const opt = optionById(state.decidedOptionId);
+    state.selected = opt ? opt.id : null;
+    applySelection(); // show which option it was
+    [title, detail] = [`Decided in the terminal: ${opt?.name ?? state.decidedOptionId}`, 'You answered the agent in its chat, and it closed this view. You can close this tab.'];
+  } else if (state.closedVia === 'chat' && status === 'cancelled') {
+    [title, detail] = ['Dismissed in the terminal.', 'You told the agent in its chat not to choose any option. You can close this tab.'];
+  }
   showBanner(status === 'decided' ? 'ok' : 'warn', title, detail);
   if (!state.req) $('title').textContent = 'Decision unavailable';
 }

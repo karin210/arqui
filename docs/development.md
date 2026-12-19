@@ -30,7 +30,11 @@ This opens the decision view for a payload, with a **simulated agent**:
   which between them use every block kind, so you can see that options get different pages. Force one for
   every option with `--layout=a` or `--layout=b`. In layout `a`, the first option leaves the wireframes out,
   as an option with no visible change would.
-- When you click, the outcome is printed in the terminal.
+- Leave the page (another app, another tab) and the agent stops waiting, as a real one does. The terminal
+  then plays its chat: type `continue`, `pick <optionId>` (answering in the chat, which closes the view
+  with **Decided in the terminal**) or `decline`.
+- When you click, the outcome is printed in the terminal, and the preview stays up a few seconds so the
+  page can show it.
 
 In preview mode the `ui/` files are re-read on every request, so you can **edit the UI and just reload the
 page**. Changes to `src/` need `npm run build` and a restart of the preview.
@@ -42,7 +46,7 @@ page**. Changes to `src/` need `npm run build` and a restart of the preview.
 | Suite | Covers |
 |---|---|
 | `scripts/smoke-http.mjs` | Tokens, Host check, CSP, assets, path traversal, expiry, no HTML assignment in the page code |
-| `scripts/smoke-handoff.mjs` | Choose, cancel, timeout, abort, progress heartbeats, CSRF checks, first-outcome-wins |
+| `scripts/smoke-handoff.mjs` | Choose, cancel, timeout, a cancelled call leaving the view open, progress heartbeats, CSRF checks, first-outcome-wins, short waits ("still waiting"), presence (leaving the view, never looking at it), `close_decision` |
 | `scripts/smoke-threads.mjs` | The discussion: queueing, reminders, revisions and their guardrails, limits, auto-named topics, cancelling messages, stop, deep dives (per-option pages, every block kind, files), the decision page overview, patches, and option diagrams built from changes |
 
 They play both sides: the developer with raw HTTP requests, like the page, and the agent through the same
@@ -91,7 +95,8 @@ tell whether the agent actually called arqui.
 | The page loads but shows an error, or no option cards | The running server is older than the page. Reconnect it with `/mcp` |
 | The browser doesn't open | Headless machine, or `ARQUI_NO_OPEN` is set. Open the URL from the first progress message |
 | A tool that exists isn't listed | Claude Code cached the tool list. Reconnect with `/mcp` |
-| The agent keeps waiting after you closed the tab | Expected, since there's no timeout by default. Press Esc in Claude Code, or set `ARQUI_TIMEOUT_MS` |
+| The agent stops waiting as soon as you switch away from the page | Expected: that frees its chat for your answer. Tell it to continue when you're back in the view, or raise `ARQUI_AWAY_GRACE_MS` |
+| Your client ends arqui's tool calls with a timeout | Its tool-call limit is below 45 s. Lower `ARQUI_WAIT_SLICE_MS` under it |
 | `npm run preview` fails with a module or import error | Run `npm run build`: the preview runs the compiled code in `dist/` |
 | **Download PNG** saves an `.svg` file instead | The browser refuses to read back a canvas drawn from a `<foreignObject>` (older Safari). The SVG is the same picture: open it in a browser, or use Chrome, Edge or Firefox for PNGs |
 | **Copy as image** shows a red icon | The browser can't put images on the clipboard (no `ClipboardItem`), or the page isn't on `127.0.0.1`/`localhost`. **Download PNG** still works. The cause is in the browser console |

@@ -328,6 +328,7 @@ a.ref:hover code { box-shadow: inset 0 -2px 0 var(--accent); }
 
 /* ---------- status pill: agent researching ---------- */
 .timer.busy { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); background: var(--accent-soft); }
+.timer.away { color: var(--mid); border-color: color-mix(in srgb, var(--mid) 45%, transparent); background: var(--mid-soft); cursor: help; }
 .timer.busy::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--accent); vertical-align: 1px; animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
 

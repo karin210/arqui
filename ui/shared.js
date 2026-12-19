@@ -31,9 +31,32 @@ function build(el, attrs, kids) {
 export const decisionId = location.pathname.split('/')[2];
 export const token = new URLSearchParams(location.search).get('t') ?? '';
 export function api(path = '', init = {}) {
-  const headers = { 'x-arqui-token': token };
+  const headers = { 'x-arqui-token': token, 'x-arqui-presence': presence() };
   if (init.body) headers['content-type'] = 'application/json';
   return fetch(`/api/decisions/${decisionId}${path}`, { ...init, headers });
+}
+
+// ---------- presence: is the developer in the view? ----------
+// Every request says whether this tab has the developer's focus. When they leave the view (for the
+// agent's chat, say) the agent stops waiting a few seconds later, so they can answer there instead.
+const tabId = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+const inView = () => document.visibilityState === 'visible' && document.hasFocus();
+const presence = () => `${tabId}:${inView() ? 1 : 0}`;
+
+/** Report focus changes at once (`report` re-polls), and a closing tab as gone. */
+export function watchPresence(report) {
+  let last = inView();
+  const changed = () => {
+    if (inView() === last) return;
+    last = inView();
+    report();
+  };
+  window.addEventListener('focus', changed);
+  window.addEventListener('blur', changed);
+  document.addEventListener('visibilitychange', changed);
+  window.addEventListener('pagehide', () => {
+    fetch(`/api/decisions/${decisionId}?ping`, { headers: { 'x-arqui-token': token, 'x-arqui-presence': `${tabId}:0` }, keepalive: true }).catch(() => {});
+  });
 }
 export const pageUrl = (optionId) => `/d/${decisionId}${optionId ? `/options/${encodeURIComponent(optionId)}` : ''}?t=${encodeURIComponent(token)}`;
 

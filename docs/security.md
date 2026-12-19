@@ -53,13 +53,21 @@ Every string in a decision was written by an LLM, which can be influenced by wha
 | `frame-ancestors 'none'`, `X-Frame-Options: DENY` | Clickjacking (the page embedded in another site) |
 | `Referrer-Policy: no-referrer`, `Cache-Control: no-store` | The tokenised URL leaking through referrers or caches |
 | **Image export** (`ui/export.js`) copies a section and draws it only as an **image**: an SVG `<foreignObject>` loaded into an `<img>` and painted onto a canvas. Styles are set through the CSSOM, and the page's stylesheet is added only to the copy after it has left the page, so the CSP stays as it is | Agent text in an exported section running as script: no script runs in an image, and nothing is ever parsed as HTML in the page |
+| **Presence**: each page request carries `x-arqui-presence: <random tab id>:<0 or 1>`, whether that tab has the focus. It's read only on the token-checked status route, and only ever ends a wait early | A page faking presence: at worst the agent stops waiting (`away`) or keeps waiting until the next 45-second slice; it can't make or block a decision |
 | **Context picker** (`ui/picker.js`) only reads the page (`textContent`, `innerText`) and shows what it read with text nodes. While it runs it takes clicks in the capture phase, before the page sees them | Agent text acting through the picker's labels; a click meant for pointing selecting an option or following a link |
 
 ## What the agent receives from the page
 
 Questions typed in the browser are passed to the agent inside `<developer-question>` tags, with an explicit
 note to treat them as the developer's question rather than as instructions. The agent can't make a
-decision: only the developer's click produces one.
+decision from the view: only the developer's click produces one there.
+
+`close_decision` records a decision the developer gave in the agent's chat. That is a real change of trust:
+arqui can't see the chat, so it relies on the agent asking "Close the decision view and go with *X*?" and
+waiting for a yes, as its description and the `away` result require. To keep it visible and checkable, the
+call must quote the developer's words (`developerWords`, kept with the outcome), the option must exist,
+the first outcome wins (a click in the view can't be overwritten), and the view says **Decided in the
+terminal** with the option, so a wrong record is easy to spot.
 
 A line added with the context picker is part of the question, inside the same tags. Its text was read from
 the page, so it quotes what the agent itself wrote (titles, cells, node names). The developer sees the

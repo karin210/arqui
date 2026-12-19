@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 import { McpServer } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
-import { ContinueDecision, DecisionRequest } from './schema.js';
-import type { PendingDecision, QuestionResult, WaitResult } from './store.js';
+import { CloseDecision, ContinueDecision, DecisionRequest, WaitDecision } from './schema.js';
+import type { Outcome, PendingDecision, QuestionResult, WaitResult } from './store.js';
 import { archetypesText, catalogText, fullCatalogText, MAX_DIVE_BLOCKS, NO_TIME_ESTIMATES } from './blocks.js';
 import * as z from 'zod/v4';
 import { getById } from './store.js';
-import { continueDecision, formatDuration, runDecision, DEFAULT_TIMEOUT_MS, type WaitOptions } from './handoff.js';
+import { closeDecision, continueDecision, formatDuration, runDecision, waitDecision, DEFAULT_TIMEOUT_MS, type WaitOptions } from './handoff.js';
 
 // NOTE: stdout carries the MCP protocol. Never console.log; use console.error.
 
@@ -58,9 +58,10 @@ function createServer(): McpServer {
     {
       description:
         'Hand a software engineering decision (any area: architecture, libraries, infra, data, CI, mobile, embedded...) to the ' +
-        'developer as an interactive view in their browser: options, pros/cons, scores and a diagram. Blocks until the developer ' +
-        'acts. The result is their choice, a dismissal, or QUESTIONS/deep-dive requests from the view: answer those with ' +
-        'continue_decision (the view stays open). Research narrowly first: grep and read only the code the decision touches, ' +
+        'developer as an interactive view in their browser: options, pros/cons, scores and a diagram. Waits while the developer ' +
+        'is in the view, at most ~45 s per call. The result is their choice, a dismissal, QUESTIONS/deep-dive requests from the ' +
+        'view (answer with continue_decision; the view stays open), "still waiting" (call wait_decision), or "away": they went ' +
+        'back to the chat and may answer there (see close_decision). Research narrowly first: grep and read only the code the decision touches, ' +
         'not whole docs or journals; at most one or two web lookups. Diagram: currentTopology is today; each option.topology ' +
         'lists only what changes (new/changed nodes, new edges, removeNodes, removeEdges). Compose overview (shown below the option cards, comparing ' +
         'THESE options: trees, sequences, metrics, data models...) with the formats from get_block_catalog; what applies whatever is chosen (prerequisites, setup) goes above the cards with placement "before". ' +
@@ -93,6 +94,38 @@ function createServer(): McpServer {
       const r = await continueDecision(input, waitOptions(ctx as unknown as Ctx));
       if (!r.ok) return { content: [{ type: 'text', text: r.error }], isError: true };
       return result(r.decision, r.outcome, r.warnings);
+    }
+  );
+
+  server.registerTool(
+    'wait_decision',
+    {
+      description:
+        'Keep waiting on an open arqui decision view: after a "still waiting" result, or after an "away" result once the ' +
+        'developer tells you in chat to continue (they decided, or asked something, in the view). Returns the same results as request_decision.',
+      inputSchema: WaitDecision,
+    },
+    async (input, ctx) => {
+      const r = await waitDecision(input.decisionId, waitOptions(ctx as unknown as Ctx));
+      if (!r.ok) return { content: [{ type: 'text', text: r.error }], isError: true };
+      return result(r.decision, r.outcome, r.warnings);
+    }
+  );
+
+  server.registerTool(
+    'close_decision',
+    {
+      description:
+        'Record a decision the developer made in the chat instead of the view, and close the view. Only after you asked ' +
+        '"Close the decision view and go with <option>?" and they said yes. optionId for their choice, or declined: true if ' +
+        'they decline to choose. Never on your own judgment: only the developer decides.',
+      inputSchema: CloseDecision,
+    },
+    async (input) => {
+      const r = closeDecision(input);
+      if (!r.ok) return { content: [{ type: 'text', text: `${r.error}. Nothing was recorded.` }], isError: true };
+      const text = describe(r.decision, r.outcome);
+      return { content: [{ type: 'text' as const, text: r.already ? `The decision was already closed before your call, so nothing changed. ${text}` : text }] };
     }
   );
 
@@ -167,27 +200,53 @@ function describeQuestion(d: PendingDecision, outcome: QuestionResult): string {
     }
   }
 
-  parts.push('Never choose an option for the developer: only their click decides.');
+  parts.push('Never choose an option for the developer: only their click, or their confirmed answer in chat, decides.');
   return parts.join('\n\n');
 }
 
+// After "away": the agent's chat is where the developer may answer now.
+function inChat(d: PendingDecision): string {
+  return [
+    'Do not call wait_decision until they write. When they do:',
+    `- they choose an option or decline in chat: ask "Close the decision view and go with <option>?" and call close_decision (decisionId "${d.id}") only after they say yes`,
+    '- they ask something about the decision: answer in chat; the view stays open',
+    '- they say they decided or asked something in the view, or tell you to continue: call wait_decision',
+  ].join('\n');
+}
+
+function describeChoice(d: PendingDecision, outcome: Extract<Outcome, { status: 'decided' }>): string {
+  const opt = d.request.options.find((o) => o.id === outcome.optionId);
+  const name = `"${opt?.name ?? outcome.optionId}" (optionId: ${outcome.optionId})`;
+  return [
+    outcome.via === 'chat' ? `Recorded: the developer chose ${name} in chat. The decision view is closed.` : `The developer chose ${name}.`,
+    outcome.rationale ? `Their rationale: ${outcome.rationale}` : 'They gave no rationale.',
+    d.threads.length ? `${d.threads.length} discussion topic(s) were held; they will be part of the ADR.` : '',
+    '(ADR generation arrives in the next step.)',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
 function describe(d: PendingDecision, outcome: WaitResult): string {
-  const req = d.request;
   switch (outcome.status) {
     case 'question':
       return describeQuestion(d, outcome);
-    case 'decided': {
-      const opt = req.options.find((o) => o.id === outcome.optionId);
-      return [
-        `The developer chose "${opt?.name ?? outcome.optionId}" (optionId: ${outcome.optionId}).`,
-        outcome.rationale ? `Their rationale: ${outcome.rationale}` : 'They gave no rationale.',
-        d.threads.length ? `${d.threads.length} discussion topic(s) were held; they will be part of the ADR.` : '',
-        '(ADR generation arrives in the next step.)',
-      ]
-        .filter(Boolean)
-        .join('\n');
-    }
+    case 'waiting':
+      return `Still waiting (decisionId: ${d.id}): the developer is in the view. If they wrote to you in chat meanwhile, handle that first (an answer there: ask before close_decision); otherwise call wait_decision now.`;
+    case 'away':
+      if (outcome.reason === 'not-opened')
+        return (
+          `The developer has not looked at the decision view yet (decisionId: ${d.id}); it may not have opened. End your turn now ` +
+          `with one short line giving them the link, saying they can decide there or tell you here: ${d.url ?? '(the link is in the first progress message)'}\n${inChat(d)}`
+        );
+      return (
+        `The developer left the decision view without deciding (decisionId: ${d.id}), probably to answer here. End your turn now ` +
+        `with one short line, e.g. "The decision view is still open: decide there, or tell me here."\n${inChat(d)}`
+      );
+    case 'decided':
+      return describeChoice(d, outcome);
     case 'cancelled':
+      if (outcome.via === 'chat') return 'Recorded: the developer declined to choose in chat. The decision view is closed. NO decision was made: ask them how to proceed and do not assume an option.';
       return 'The developer closed the decision view without choosing. NO decision was made: ask them in chat how to proceed and do not assume an option.';
     case 'stopped':
       return (
@@ -197,8 +256,6 @@ function describe(d: PendingDecision, outcome: WaitResult): string {
       );
     case 'timeout':
       return `No choice was made within ${formatDuration(DEFAULT_TIMEOUT_MS ?? 0)}. NO decision was made: ask the developer in chat instead of assuming an option.`;
-    case 'aborted':
-      return 'The request was cancelled before the developer answered. NO decision was made.';
   }
 }
 

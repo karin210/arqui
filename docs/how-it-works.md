@@ -39,15 +39,36 @@ sequenceDiagram
     A->>M: request_decision(options, pros/cons, topology…)
     M->>M: validate, create decision (id + secret token)
     M->>B: open http://127.0.0.1:port/d/<id>?t=<token>
-    Note over A,M: the tool call blocks (progress heartbeat every 15 s)
+    Note over A,M: the tool call waits (progress heartbeat every 15 s)
     B->>M: developer asks a question
     M-->>A: result: status "question"
     A->>A: reads code, researches
     A->>M: continue_decision(answers, optional revisions)
     M->>B: answer appears in the thread
-    Note over A,M: blocks again
+    Note over A,M: waits again, at most ~45 s per call
+    M-->>A: result: status "waiting"
+    A->>M: wait_decision
     B->>M: developer clicks an option
     M-->>A: result: status "decided" + rationale
+```
+
+If the developer leaves the view instead (every page reports whether it has the focus), the wait ends 3
+seconds later with `away` and the agent ends its turn:
+
+```mermaid
+sequenceDiagram
+    participant D as Developer
+    participant A as Agent (its chat)
+    participant M as arqui (MCP)
+    participant B as Browser page
+    B->>M: focus lost (the developer switched to the chat)
+    M-->>A: result: status "away"
+    A->>D: "The decision view is still open: decide there, or tell me here."
+    D->>A: "Let's go with jotai."
+    A->>D: "Close the decision view and go with jotai?"
+    D->>A: "Yes."
+    A->>M: close_decision(optionId, developerWords)
+    M->>B: "Decided in the terminal: jotai"
 ```
 
 A decision is **open** until it settles exactly once. The first outcome wins, and later clicks get `409`.
@@ -57,22 +78,26 @@ A decision is **open** until it settles exactly once. The first outcome wins, an
 | `decided` | The developer confirms an option |
 | `cancelled` | The developer clicks **Not now** |
 | `stopped` | The developer clicks **Stop task** |
-| `aborted` | The agent's call was cancelled (Esc in Claude Code) or the client disconnected |
 | `timeout` | Only if `ARQUI_TIMEOUT_MS` is set. By default there is no timeout |
 
-`question` is not an outcome: the decision stays open, and the agent answers with `continue_decision`.
+`decided` and `cancelled` also say where they came from: a click in the view, or an answer in the chat that
+the agent recorded with `close_decision`. `question`, `waiting` and `away` are not outcomes: the decision
+stays open. Cancelling the agent's call (Esc) doesn't close it either; the client disconnecting ends the
+MCP process, and with it the page.
 
-While a decision is open, the agent is in one of two states:
+While a decision is open, the agent is in one of three states:
 
-- **Waiting:** blocked inside a tool call. A question you ask is delivered immediately.
+- **Waiting:** inside a tool call, while you are in the view. A question you ask is delivered immediately.
 - **Working:** the tool returned a question and the agent is researching. New questions are **queued** and
   delivered on its next `continue_decision` call.
+- **Away:** you left the view, so the wait ended and the agent's chat is free. Questions and clicks in the
+  view wait for its next `wait_decision`, which it calls when you tell it to continue.
 
 ## Source map
 
 | File | Responsibility |
 |---|---|
-| `src/index.ts` | MCP server: registers the three tools, formats the results for the agent |
+| `src/index.ts` | MCP server: registers the five tools, formats the results for the agent |
 | `src/schema.ts` | zod schemas: the decision request, submissions, developer messages, `continue_decision` input |
 | `src/blocks.ts` | The deep-dive block catalog: each kind's schema and the spec the agent is sent, the page structure, validation |
 | `src/common.ts` | Shared schema pieces: ids, change marks, graph checks, project paths |
@@ -97,8 +122,11 @@ While a decision is open, the agent is in one of two states:
 
 ## Design choices worth knowing
 
-- **The tool call blocks while the developer reads.** The agent gets the answer as the tool result, so it can
-  keep going in the same turn with no polling and no second message.
+- **The tool call waits while the developer reads, but never for long.** The agent gets the answer as the
+  tool result, so it can keep going in the same turn with no second message. Each call returns within about
+  45 seconds (some clients end longer calls), and 3 seconds after the developer leaves the view, so the
+  agent's chat is free whenever they go there. Only plain tool calls are used: no background tasks or
+  subagents, which not every client has.
 - **The page polls every 2 seconds** instead of using WebSockets. It sends the version it already has
   (`?v=`), so an unchanged decision costs a tiny `{ unchanged: true }` answer.
 - **Deep dives are separate routes**, one browser tab per option, so options can be compared side by side.

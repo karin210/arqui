@@ -33,7 +33,10 @@ Check it with `claude mcp list` (it should say `✔ Connected`). Remove it with
 
 | Variable | Default | Effect |
 |---|---|---|
-| `ARQUI_TIMEOUT_MS` | *(unset: no timeout)* | Give up waiting for the developer after this many milliseconds (outcome `timeout`). Applies to each wait |
+| `ARQUI_TIMEOUT_MS` | *(unset: no timeout)* | Give up waiting for the developer after this many milliseconds (outcome `timeout`). The clock runs across "still waiting" and "away" results and restarts after each question |
+| `ARQUI_WAIT_SLICE_MS` | `45000` | The longest one call waits before it returns "still waiting" and the agent calls `wait_decision` again. Keep it under your client's tool-call timeout (Codex: 60 s by default) |
+| `ARQUI_AWAY_GRACE_MS` | `3000` | How long the developer can be out of the view before the wait ends (`away`) and the agent's chat is free |
+| `ARQUI_OPEN_GRACE_MS` | `30000` | Before the developer has looked at the view at all: how long the first wait lasts before `away`, with the link for the agent to pass on |
 | `ARQUI_NO_OPEN` | *(unset)* | Don't open the browser. The URL still appears in the first progress message. Useful on headless machines and in tests |
 | `ARQUI_IDLE_SHUTDOWN_MS` | `30000` | How long the HTTP server stays up after the last open decision settles |
 | `ARQUI_EDITOR` | *(detected, else `vscode`)* | The editor that clickable references open: `zed`, `vscode`, `cursor`, `windsurf`, `vscodium`, `idea`, `webstorm`, `pycharm`, `phpstorm`, `goland`, `rider`. Detection only works when Claude Code runs in an editor's terminal. The page's **Open in** picker overrides it until the MCP server restarts |
@@ -51,17 +54,21 @@ claude mcp add --scope user arqui -e ARQUI_TIMEOUT_MS=900000 -- node /absolute/p
 | What | Value |
 |---|---|
 | Progress heartbeat while the agent waits | every 15 s |
+| One wait, at most | 45 s (configurable) |
+| The developer out of the view before the agent stops waiting | 3 s (configurable) |
 | Page status poll | every 2 s |
 | An open decision with no activity and no waiting agent is dropped | after 2 h |
 | A settled decision stays viewable | 10 min |
 | HTTP server shutdown when idle | 30 s (configurable) |
 
-## No timeout by default: the trade-off
+## No timeout by default
 
-Discussions can take a while, so arqui waits as long as the developer needs. That means:
+Discussions can take a while, so a decision stays open as long as the developer needs. That doesn't keep
+the agent stuck:
 
-- The agent's turn is blocked until the developer acts. **Esc** in Claude Code cancels cleanly (outcome
-  `aborted`).
-- A forgotten tab keeps the agent waiting. Use **Not now** or **Stop task**, press Esc, or set
-  `ARQUI_TIMEOUT_MS`.
-- If the client has its own limit on tool calls and it fires, the call ends as `aborted`.
+- Each call waits at most 45 seconds, under any client's tool-call limit, and ends 3 seconds after the
+  developer leaves the view. A forgotten tab therefore doesn't hold the agent's chat.
+- **Esc** while the agent waits stops the wait, not the decision: the view keeps working, and the next
+  `wait_decision` picks up what happened there.
+- A view left open with no activity and no waiting agent is dropped after 2 hours. **Not now**, **Stop task**
+  or `ARQUI_TIMEOUT_MS` close it sooner.

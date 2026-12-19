@@ -195,9 +195,11 @@ export const WithdrawMessage = z.object({
   messageId: z.string().regex(/^m\d{1,5}$/),
 });
 
+const DecisionId = z.string().regex(/^[a-f0-9]{16}$/);
+
 // What the agent sends to continue_decision.
 export const ContinueDecision = z.object({
-  decisionId: z.string().regex(/^[a-f0-9]{16}$/),
+  decisionId: DecisionId,
   answers: z
     .array(
       z.object({
@@ -219,6 +221,26 @@ export const ContinueDecision = z.object({
     .describe('Options cannot be removed'),
   deepDives: z.array(DeepDiveInput).max(6).default([]),
 });
+
+// What the agent sends to wait_decision.
+export const WaitDecision = z.object({ decisionId: DecisionId });
+
+// What the agent sends to close_decision: the developer decided (or declined) in the chat, and
+// confirmed that the view can close. Exactly one of optionId and declined.
+export const CloseDecision = z
+  .object({
+    decisionId: DecisionId,
+    optionId: Id.optional().describe('The option the developer chose in chat'),
+    declined: z.literal(true).optional().describe('The developer declined to choose any option'),
+    developerWords: z
+      .string()
+      .trim()
+      .min(1)
+      .max(500)
+      .describe('Their chat messages that made the choice and confirmed closing the view, quoted as written'),
+    rationale: z.string().max(2000).optional().describe('Their reasons, in their own words, if they gave any'),
+  })
+  .refine((c) => (c.optionId === undefined) !== (c.declined === undefined), { message: 'give exactly one of optionId or declined' });
 
 export type DecisionRequest = z.infer<typeof DecisionRequest>;
 export type DecisionSubmission = z.infer<typeof DecisionSubmission>;

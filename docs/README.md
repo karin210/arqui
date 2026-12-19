@@ -24,7 +24,8 @@ developer ──asks──▶ agent ──request_decision──▶ arqui ──
 | **Discussion panel** | Ask the agent questions while you read. It can read your code before answering, and can revise or add options. Point at anything on the page, like the browser inspector's element picker, to quote it in your question. |
 | **Sections as images** | Copy any section or block (a table, a chart, a diagram…) to the clipboard as a PNG, or download it, to paste into a chat, a PR or a document. |
 | **Deep dive** | Open any option in its own tab. The agent composes the page from 16 block kinds (graphs, trees, sequence diagrams, data models, metrics, code, wireframes, risks…) to fit the decision, from frontend state to CI, infra, data or embedded. |
-| **The developer decides** | The agent's recommendation is shown but never preselected. Only a click in the browser produces a decision. |
+| **The developer decides** | The agent's recommendation is shown but never preselected. Only you decide: with a click in the browser, or by answering in the agent's chat, which it confirms with you before closing the view. |
+| **Answer in the view or the chat** | The agent waits while you're in the view and stops a few seconds after you leave it, so its chat is free for your answer, in any client, without Esc. No call waits longer than 45 seconds, under any client's tool-call limit. |
 | **Stop task** | One button tells the agent to stop working on the task entirely. |
 | **Local and private** | Everything runs on `127.0.0.1`, behind a per-decision secret token and a strict security policy. |
 
@@ -34,7 +35,7 @@ developer ──asks──▶ agent ──request_decision──▶ arqui ──
 |---|---|
 | [How it works](how-it-works.md) | Architecture, the decision lifecycle, and a map of the source files |
 | [Code tour](code-tour.md) | A roadmap to read the whole codebase in the order a developer meets it: install, first question, deep dives, the decision |
-| [MCP tools](tools.md) | `get_block_catalog`, `request_decision` and `continue_decision`: inputs, results, outcomes |
+| [MCP tools](tools.md) | `get_block_catalog`, `request_decision`, `continue_decision`, `wait_decision` and `close_decision`: inputs, results, outcomes |
 | [The decision view](decision-view.md) | Everything on the page and how to use it |
 | [Discussion](discussion.md) | How questions, answers, revisions and cancelling work |
 | [Deep dive](deep-dive.md) | The per-option deep-dive pages and what they show |

@@ -1,30 +1,44 @@
 import type { ContinueDecision, DecisionRequest } from './schema.js';
 import {
   applyAgentReply,
+  closeFromChat,
   createPending,
   getById,
   pendingDives,
   unansweredQuestions,
   waitForNext,
+  type Outcome,
   type PendingDecision,
   type WaitResult,
 } from './store.js';
 import { getOrigin, maybeIdleShutdown } from './http.js';
 import { tryOpenBrowser } from './open.js';
 
-// No timeout by default: discussions can take a while, and Esc in the client still aborts.
-// Set ARQUI_TIMEOUT_MS to bring one back (applies to each wait for the developer).
+// No timeout by default: discussions can take a while. Set ARQUI_TIMEOUT_MS to bring one back: the
+// decision settles as "timeout" after the agent has waited that long with no question in between.
 export const DEFAULT_TIMEOUT_MS: number | undefined = Number(process.env.ARQUI_TIMEOUT_MS) || undefined;
 const DEFAULT_HEARTBEAT_MS = 15_000;
+// One call waits at most this long, then returns "still waiting" and the agent calls wait_decision
+// again: some clients end a tool call after 60 s (Codex's default).
+export const WAIT_SLICE_MS = Number(process.env.ARQUI_WAIT_SLICE_MS) || 45_000;
+// The developer switched from the view to the chat: after this long the wait ends, so the agent's
+// chat is free for their answer. Short, so they never wait to type there; long enough to ignore a stray alt-tab.
+export const AWAY_GRACE_MS = Number(process.env.ARQUI_AWAY_GRACE_MS) || 3_000;
+// Before the developer has looked at the view at all (it may not have opened, or opened behind
+// another window), the wait lasts this long instead.
+export const OPEN_GRACE_MS = Number(process.env.ARQUI_OPEN_GRACE_MS) || 30_000;
 
 export function formatDuration(ms: number): string {
   return ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))} seconds` : `${Math.round(ms / 60_000)} minutes`;
 }
 
 export interface WaitOptions {
-  signal?: AbortSignal; // aborts when the client cancels the call or disconnects
+  signal?: AbortSignal; // aborts when the client cancels the call (Esc): the decision stays open
   timeoutMs?: number;
   heartbeatMs?: number;
+  sliceMs?: number;
+  graceMs?: number;
+  openMs?: number;
   progress?: (message: string) => void | Promise<void>; // forwarded as MCP progress notifications
 }
 
@@ -42,13 +56,19 @@ function safeProgress(opts: WaitOptions) {
 async function waitWithProgress(d: PendingDecision, opts: WaitOptions): Promise<WaitResult> {
   const progress = safeProgress(opts);
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  d.deadline = timeoutMs ? Date.now() + timeoutMs : undefined;
+  if (timeoutMs) d.deadline ??= Date.now() + timeoutMs; // kept across "still waiting" and "away"
   const heartbeat = setInterval(() => void progress('Waiting for the developer...'), opts.heartbeatMs ?? DEFAULT_HEARTBEAT_MS);
   heartbeat.unref();
   try {
-    const r = await waitForNext(d, { signal: opts.signal, timeoutMs });
-    console.error(`arqui: decision ${d.id} -> ${r.status}`);
-    if (r.status !== 'question') maybeIdleShutdown();
+    const r = await waitForNext(d, {
+      signal: opts.signal,
+      sliceMs: opts.sliceMs ?? WAIT_SLICE_MS,
+      graceMs: opts.graceMs ?? AWAY_GRACE_MS,
+      openMs: opts.openMs ?? OPEN_GRACE_MS,
+    });
+    if (r.status === 'question') d.deadline = undefined; // the developer is active: the clock restarts
+    if (r.status !== 'waiting') console.error(`arqui: decision ${d.id} -> ${r.status}${r.status === 'away' ? ` (${r.reason})` : ''}`);
+    if (d.outcome) maybeIdleShutdown();
     return r;
   } finally {
     clearInterval(heartbeat);
@@ -62,6 +82,7 @@ export async function runDecision(
 ): Promise<{ outcome: WaitResult; decision: PendingDecision }> {
   const decision = createPending(request);
   const url = `${await getOrigin()}/d/${decision.id}?t=${decision.token}`;
+  decision.url = url;
   tryOpenBrowser(url);
   opts.onReady?.({ id: decision.id, token: decision.token, url });
   console.error(`arqui: decision ${decision.id} opened`);
@@ -74,9 +95,9 @@ export async function runDecision(
 export async function continueDecision(
   input: ContinueDecision,
   opts: WaitOptions = {}
-): Promise<{ ok: true; outcome: WaitResult; decision: PendingDecision; warnings: string[] } | { ok: false; error: string }> {
+): Promise<Result> {
   const d = getById(input.decisionId);
-  if (!d) return { ok: false, error: `Unknown or expired decisionId "${input.decisionId}". Start a new one with request_decision.` };
+  if (!d) return unknown(input.decisionId);
 
   // Lists default to empty: the MCP schema fills them in, direct callers (preview, tests) may not.
   const answers = input.answers ?? [];
@@ -111,4 +132,40 @@ export async function continueDecision(
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
+}
+
+type Result = { ok: true; outcome: WaitResult; decision: PendingDecision; warnings: string[] } | { ok: false; error: string };
+const unknown = (id: string) => ({ ok: false as const, error: `Unknown or expired decisionId "${id}". Start a new one with request_decision.` });
+
+/** wait_decision: keep waiting (after "still waiting", or when the developer is back in the view). */
+export async function waitDecision(decisionId: string, opts: WaitOptions = {}): Promise<Result> {
+  const d = getById(decisionId);
+  if (!d) return unknown(decisionId);
+  // What the agent already received must be delivered first: remind it instead of waiting.
+  const open = unansweredQuestions(d);
+  const dives = pendingDives(d);
+  if (!d.outcome && (open.length || dives.length))
+    return { ok: true, outcome: { status: 'question', questions: open, dives, reminder: true }, decision: d, warnings: [] };
+  try {
+    return { ok: true, outcome: await waitWithProgress(d, opts), decision: d, warnings: [] };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** close_decision: the developer decided (or declined) in the chat and confirmed the view can close. */
+export function closeDecision(input: {
+  decisionId: string;
+  optionId?: string;
+  declined?: boolean;
+  developerWords: string;
+  rationale?: string;
+}): { ok: true; outcome: Outcome; already: boolean; decision: PendingDecision } | { ok: false; error: string } {
+  const d = getById(input.decisionId);
+  if (!d) return unknown(input.decisionId);
+  const r = closeFromChat(d, input);
+  if (!r.ok) return r;
+  if (!r.already) console.error(`arqui: decision ${d.id} -> ${r.outcome.status} (in chat)`);
+  maybeIdleShutdown();
+  return { ...r, decision: d };
 }
