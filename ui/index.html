@@ -27,14 +27,17 @@
   <main class="wrap" id="main">
     <section id="banner" class="banner" role="status" aria-live="polite" hidden></section>
 
-    <header class="intro">
-      <p class="eyebrow">Decision needed</p>
-      <h1 id="title">Loading decision…</h1>
-      <div id="context" class="prose"></div>
-      <button id="ctx-toggle" class="more" type="button" aria-controls="context" hidden></button>
-    </header>
+    <!-- The recommendation sits in a column beside the intro, and below it when there is no room. -->
+    <div class="intro-row">
+      <header class="intro">
+        <p class="eyebrow">Decision needed</p>
+        <h1 id="title">Loading decision…</h1>
+        <div id="context" class="prose"></div>
+        <button id="ctx-toggle" class="more" type="button" aria-controls="context" hidden></button>
+      </header>
 
-    <aside id="rec" class="rec" aria-labelledby="rec-h" hidden></aside>
+      <aside id="rec" class="rec" aria-labelledby="rec-h" hidden></aside>
+    </div>
 
     <section class="block" aria-labelledby="options-h">
       <header class="block-head">

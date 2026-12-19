@@ -18,7 +18,8 @@ The decision title (always a sentence, never a question) and its context. The co
 quotes and code blocks. Long context collapses behind **Show full context** so the options stay on the first
 screen.
 
-The agent's **recommendation** appears as a callout with a highlighted header naming the option. It's never preselected.
+The agent's **recommendation** appears as a callout with a highlighted header naming the option, in a column
+beside the title and context (below them on narrow screens). It's never preselected.
 
 ## Project references
 
