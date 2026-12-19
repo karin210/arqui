@@ -2,6 +2,7 @@
 import { $, h, s, api, pageUrl, decisionId, markdown, LEVEL, badge, fit, diagram, showBanner, setWorkspace, enhanceRefs, wireEditorPicker } from './shared.js';
 import { renderBlock } from './blocks.js';
 import { createPanel } from './panel.js';
+import { enableExport } from './export.js';
 // SECURITY: every string in the request was written by an LLM that read arbitrary code.
 // It is rendered with text nodes / textContent ONLY. Never innerHTML, never style attributes
 // (the CSP forbids inline styles; use classes or the CSSOM).
@@ -122,6 +123,7 @@ function renderDecision() {
   renderMatrix();
   renderTopologyTabs();
   applySelection();
+  enableExport($('main'));
 }
 
 // Long context would push the options below the fold: collapse it behind a toggle.

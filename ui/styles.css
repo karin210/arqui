@@ -653,6 +653,27 @@ body.closed .card-top h3 label { cursor: default; }
   * { transition: none !important; animation: none !important; }
 }
 
+/* ---------- export as image (ui/export.js) ---------- */
+.xport { display: inline-flex; gap: 2px; margin-right: auto; margin-left: -8px; align-self: center; }
+.xport-btn { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--faint); cursor: pointer; }
+.xport-btn:hover { color: var(--ink); background: var(--panel); border-color: var(--line); }
+.xport-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.xport-btn:disabled { cursor: progress; opacity: 0.6; }
+.xport-btn.done { color: var(--good); }
+.xport-btn.fail { color: var(--bad); }
+/* One block of a several-block section: in its top-right corner. */
+.dblock { position: relative; }
+.xport-float { position: absolute; top: -4px; right: 0; margin: 0; z-index: 1; padding: 2px; border-radius: 9px; background: color-mix(in srgb, var(--bg) 85%, transparent); }
+/* With a mouse, they show on hover (or keyboard focus) of what they export. */
+@media (hover: hover) {
+  .xport { opacity: 0; transition: opacity 0.15s; }
+  .block:hover > .block-head > .xport, .dblock:hover > .xport, .xport:focus-within { opacity: 1; }
+}
+/* The off-screen copy drawn into the image: ancestors only carry selectors, not boxes. */
+.xp-anc { display: block !important; margin: 0 !important; padding: 0 !important; border: 0 !important; width: auto !important; max-width: none !important; background: none !important; box-shadow: none !important; }
+.xp-root .diagram { max-width: none; }
+.xp-frame, .xp-frame * { animation: none !important; transition: none !important; }
+
 /* ---------- deep dive: composed layout ---------- */
 .dgrid { display: grid; gap: 16px; }
 .dgrid.n2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }

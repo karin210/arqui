@@ -6,6 +6,7 @@
 import { $, h, api, decisionId, LEVEL, badge, fit, showBanner, setWorkspace, enhanceRefs, wireEditorPicker } from './shared.js';
 import { renderBlock } from './blocks.js';
 import { createPanel } from './panel.js';
+import { enableExport } from './export.js';
 
 const optionId = decodeURIComponent(location.pathname.split('/')[4] ?? '');
 const POLL_MS = 2000;
@@ -153,6 +154,7 @@ function renderDive(d) {
   $('toc').hidden = rendered.length < 2;
   $('content').replaceChildren(...rendered.map((x) => x.el));
   enhanceRefs($('main'));
+  enableExport($('content'));
 }
 
 function section(id, title, body, lead) {

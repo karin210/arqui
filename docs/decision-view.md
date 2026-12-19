@@ -98,6 +98,17 @@ The line under the heading summarises the change, for example
 **Show dropped connections** toggles the red lines. Dropped connections of a removed node are always hidden,
 because the struck-through node already says it.
 
+## Saving sections as images
+
+Every section (the comparison, the diagram, each overview section, and each section of a deep dive) has two
+small buttons next to its title, shown when you point at the section: **Copy as image** puts a PNG on the
+clipboard, ready to paste into a chat or a document, and **Download PNG** saves it. In a section with several
+blocks, each block has the same buttons in its top-right corner, to export it on its own.
+
+The image is drawn at twice the screen resolution, in the page's current light or dark theme. It shows the
+whole content: a diagram at its natural size (whatever the zoom), and a wide table or a long file tree
+in full, without scrollbars. Buttons such as the zoom controls are left out.
+
 ## Discussion panel
 
 The **Discussion** button in the bottom-right corner opens a full-height panel on the right. It shows a

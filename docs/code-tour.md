@@ -19,6 +19,7 @@ src/index.ts  ── tools ──►  src/handoff.ts ──► src/http.ts ─�
                                  ▼                 ▼           ui/panel.js  (discussion, every page)
                             src/store.ts ◄─────────┘           ui/blocks.js (block renderers)
                      (decisions, threads, dives)               ui/shared.js (DOM, API, diagrams, links)
+                                                               ui/export.js (sections as images)
    validation: src/schema.ts, src/blocks.ts, src/common.ts
    project access: src/files.ts · editor choice: src/editor.ts · browser: src/open.ts
 ```
