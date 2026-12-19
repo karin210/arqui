@@ -67,6 +67,9 @@ For a graphical client, use the MCP Inspector: `npx @modelcontextprotocol/inspec
 - **Never render agent text as HTML** in `ui/app.js`. Use the `h()` helper and text nodes. There are no
   `style` attributes either, because the CSP blocks them: use classes, or `element.style` from JavaScript.
 - **After changing `src/`**, rebuild, and reconnect the MCP server in Claude Code.
+- **A new file in `ui/`** is only served once it is listed in `ASSETS` and `ASSET_ROUTE` in `src/http.ts`
+  (exact names, no path handling). Add it to the asset list in `scripts/smoke-http.mjs` too, so the
+  no-HTML-assignment check covers it. A running preview has to be restarted to serve it.
 
 ## Logs
 
@@ -90,3 +93,6 @@ tell whether the agent actually called arqui.
 | A tool that exists isn't listed | Claude Code cached the tool list. Reconnect with `/mcp` |
 | The agent keeps waiting after you closed the tab | Expected, since there's no timeout by default. Press Esc in Claude Code, or set `ARQUI_TIMEOUT_MS` |
 | `npm run preview` fails with a module or import error | Run `npm run build`: the preview runs the compiled code in `dist/` |
+| **Download PNG** saves an `.svg` file instead | The browser refuses to read back a canvas drawn from a `<foreignObject>` (older Safari). The SVG is the same picture: open it in a browser, or use Chrome, Edge or Firefox for PNGs |
+| **Copy as image** shows a red icon | The browser can't put images on the clipboard (no `ClipboardItem`), or the page isn't on `127.0.0.1`/`localhost`. **Download PNG** still works. The cause is in the browser console |
+| A new `ui/` module fails to load (404 in the console) | It isn't listed in `src/http.ts`, or the server was started before it was. See the rules above |

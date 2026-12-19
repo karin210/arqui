@@ -29,6 +29,9 @@ with files, a timeline and a runbook.
   the **main benefits** as chips.
 - **Sections** follow in the agent's order, with a sticky index at the top. The first section leads the page.
   Blocks that share a section are shown side by side on wide screens.
+- **Any section can be saved as an image**: **Copy as image** and **Download PNG** sit next to its title, and
+  next to each block of a section with several. See
+  [Saving sections as images](decision-view.md#saving-sections-as-images).
 
 | Block | Shown as |
 |---|---|
@@ -79,7 +82,9 @@ today's file at the change being shown. References elsewhere on the page work as
 ## Asking about it
 
 The **Discussion** panel is on deep-dive pages too, with the same topics as the decision page. See
-[Discussion](discussion.md#on-every-page).
+[Discussion](discussion.md#on-every-page). Its picker works here as well: point at a block, a table row or a
+diagram node, and the line it adds starts with the deep dive's option, then the section and block. See
+[Pointing at the page](discussion.md#pointing-at-the-page).
 
 ## Selecting from a deep dive
 

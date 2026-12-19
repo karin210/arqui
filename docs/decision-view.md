@@ -107,7 +107,14 @@ blocks, each block has the same buttons in its top-right corner, to export it on
 
 The image is drawn at twice the screen resolution, in the page's current light or dark theme. It shows the
 whole content: a diagram at its natural size (whatever the zoom), and a wide table or a long file tree
-in full, without scrollbars. Buttons such as the zoom controls are left out.
+in full, without scrollbars. Buttons such as the zoom controls are left out. Per-option tabs show the tab
+that is selected, as on the page. The file is named after the section or block, for example
+`comparison.png`.
+
+The button turns into a green check when it's done, and red if the browser refused. Copying needs a browser
+that can put images on the clipboard; where it can't, use **Download PNG**. A browser that can't turn the
+picture into a PNG (older Safari) downloads it as an `.svg` instead. See
+[Troubleshooting](development.md#troubleshooting).
 
 ## Discussion panel
 
