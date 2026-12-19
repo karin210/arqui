@@ -2,13 +2,14 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
-import { DecisionSubmission, DeveloperMessage, DiveRequest, WithdrawMessage } from './schema.js';
+import { DecisionSubmission, DeveloperMessage, DiveRequest, QuestionSuggestionRequest, WithdrawMessage } from './schema.js';
 import { PROJECT_ROOT, isSymbolName, listProjectFiles, readProjectFile, resolveSymbols } from './files.js';
 import { currentEditor, isEditorId, setEditor } from './editor.js';
 import {
   bumpAll,
   addDeveloperMessage,
   addDiveRequest,
+  addSuggestionRequest,
   diveFilePaths,
   getAuthorized,
   hasOpenDecisions,
@@ -86,7 +87,7 @@ const DIVE_ROUTE = new RegExp(`^/d/${ID}/options/([a-z0-9][a-z0-9-]{0,40})$`);
 const API_ROUTE = new RegExp(`^/api/decisions/${ID}$`);
 const TREE_ROUTE = new RegExp(`^/api/decisions/${ID}/tree$`);
 const FILE_ROUTE = new RegExp(`^/api/decisions/${ID}/file$`);
-const ACTION_ROUTE = new RegExp(`^/api/decisions/${ID}/(submit|cancel|stop|messages|withdraw|dives|editor|resolve)$`);
+const ACTION_ROUTE = new RegExp(`^/api/decisions/${ID}/(submit|cancel|stop|messages|withdraw|dives|question-suggestions|editor|resolve)$`);
 const PRESENCE = /^([A-Za-z0-9_-]{8,40}):([01])$/;
 
 // The view lives in ui/ (package root, next to dist/). Only these exact names are served: no path
@@ -200,7 +201,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   return notFound(res);
 }
 
-type Action = 'submit' | 'cancel' | 'stop' | 'messages' | 'withdraw' | 'dives' | 'editor' | 'resolve';
+type Action = 'submit' | 'cancel' | 'stop' | 'messages' | 'withdraw' | 'dives' | 'question-suggestions' | 'editor' | 'resolve';
 
 // What the page needs to build "open in editor" links.
 const workspace = () => ({ root: PROJECT_ROOT.replace(/\\/g, '/'), editor: currentEditor().id });
@@ -256,6 +257,15 @@ async function handleAction(req: IncomingMessage, res: ServerResponse, d: Pendin
     const r = addDiveRequest(d, r0.data.optionId);
     if ('error' in r) return sendJson(res, r.status, { error: r.error });
     return sendJson(res, 200, { ok: true, ...r });
+  }
+
+  // The context picker: the developer pointed at something; the agent suggests questions about it.
+  if (kind === 'question-suggestions') {
+    const q = QuestionSuggestionRequest.safeParse(body.value);
+    if (!q.success) return sendJson(res, 400, { error: 'invalid suggestion request' });
+    const r = addSuggestionRequest(d, q.data.context);
+    if ('error' in r) return sendJson(res, r.status, { error: r.error });
+    return sendJson(res, 200, { ok: true, requestId: r.requestId, agentListening });
   }
 
   if (kind === 'withdraw') {

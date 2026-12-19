@@ -494,6 +494,59 @@ const check = (name, ok, extra = '') => {
   await ok;
 }
 
+// 13. Suggested questions: the developer points at something, the agent writes two questions
+{
+  const { MAX_SUGGESTION_REQUESTS } = await import('../dist/store.js');
+  const s = start();
+  const info = await s.ready;
+  const suggest = (context) => http('POST', `/api/decisions/${info.id}/question-suggestions`, { token: info.token, body: { context } });
+  const line = '[Comparison › row “Derived state ergonomics” › column “Migrate to jotai”] “5”';
+
+  const r1 = await suggest(line);
+  check('suggestion request -> 200 with requestId s1, agent listening', r1.status === 200 && r1.json.requestId === 's1' && r1.json.agentListening === true, JSON.stringify(r1.json));
+  const { outcome: q } = await s.run;
+  check('the waiting agent receives it (no questions, no dives)', q.status === 'question' && q.suggestions[0]?.requestId === 's1' && q.suggestions[0].context === line && q.questions.length === 0);
+  let st = await snap(info);
+  check('snapshot shows it as being written', st.questionSuggestions[0]?.status === 'writing');
+  check('a suggestion request does not use up a question', st.questionsAsked === 0);
+
+  const none = await continueDecision({ decisionId: info.id });
+  check('continue without the suggestions -> error naming the request', !none.ok && none.error.includes('suggested questions for s1'), none.error);
+  const { ContinueDecision } = await import('../dist/schema.js');
+  check('more than 2 questions -> rejected by the schema', !ContinueDecision.safeParse({ decisionId: info.id, suggestedQuestions: [{ requestId: 's1', questions: ['a', 'b', 'c'] }] }).success);
+  check('a question over 160 chars -> rejected by the schema', !ContinueDecision.safeParse({ decisionId: info.id, suggestedQuestions: [{ requestId: 's1', questions: ['x'.repeat(161)] }] }).success);
+  const unknown = await continueDecision({ decisionId: info.id, suggestedQuestions: [{ requestId: 's9', questions: ['a'] }] });
+  check('unknown requestId -> error, nothing applied', !unknown.ok && unknown.error.includes('s9') && (await snap(info)).questionSuggestions[0].status === 'writing');
+
+  const w = continueDecision({ decisionId: info.id, suggestedQuestions: [{ requestId: 's1', questions: ['Why does jotai score 5 on derived state?', 'What would lower that score?'] }] });
+  await tick();
+  st = await snap(info);
+  check('the suggestions reach the page, agent waiting again', st.questionSuggestions[0].status === 'ready' && st.questionSuggestions[0].questions[1] === 'What would lower that score?' && st.agentWaiting === true);
+
+  // a second pick while the agent is answering it: the first one is superseded, its answer dropped
+  await suggest('[Architecture] “cartStore”');
+  const { outcome: q2 } = await w;
+  check('the next pick arrives as s2', q2.status === 'question' && q2.suggestions[0]?.requestId === 's2');
+  await suggest('[Architecture] “uiStore”'); // s3 supersedes s2, which the agent already has
+  st = await snap(info);
+  check('a newer pick supersedes the one the agent is writing', st.questionSuggestions.find((x) => x.requestId === 's2')?.status === 'superseded' && st.questionSuggestions.find((x) => x.requestId === 's3')?.status === 'queued');
+  const late = await continueDecision({ decisionId: info.id, suggestedQuestions: [{ requestId: 's2', questions: ['late'] }] });
+  check('answering the superseded one: no error, dropped, and the newer pick comes back at once', late.ok && late.outcome.status === 'question' && late.outcome.suggestions[0]?.requestId === 's3');
+  st = await snap(info);
+  check('the superseded answer is not shown', st.questionSuggestions.find((x) => x.requestId === 's2').questions.length === 0);
+
+  check('empty context -> 400', (await suggest('   ')).status === 400);
+  check('context over 600 chars -> 400', (await suggest('x'.repeat(601))).status === 400);
+  check('no token -> 404', (await http('POST', `/api/decisions/${info.id}/question-suggestions`, { body: { context: 'x' } })).status === 404);
+  for (let i = 4; i <= MAX_SUGGESTION_REQUESTS; i++) await suggest(`[x] “${i}”`);
+  check(`request #${MAX_SUGGESTION_REQUESTS + 1} -> 429`, (await suggest('[x] “one too many”')).status === 429);
+  st = await snap(info);
+  check('the page keeps only the latest picks', st.questionSuggestions.length <= 8);
+
+  await http('POST', `/api/decisions/${info.id}/cancel`, { token: info.token, body: {} });
+  check('suggestion request after close -> 409', (await suggest(line)).status === 409);
+}
+
 await stopServer();
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');
 process.exit(failed ? 1 : 0);

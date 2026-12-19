@@ -5,6 +5,7 @@ import {
   createPending,
   getById,
   pendingDives,
+  pendingSuggestions,
   unansweredQuestions,
   waitForNext,
   type Outcome,
@@ -102,7 +103,8 @@ export async function continueDecision(
   // Lists default to empty: the MCP schema fills them in, direct callers (preview, tests) may not.
   const answers = input.answers ?? [];
   const deepDives = input.deepDives ?? [];
-  const applied = applyAgentReply(d, answers, input.revise, deepDives);
+  const suggested = input.suggestedQuestions ?? [];
+  const applied = applyAgentReply(d, answers, input.revise, deepDives, suggested);
   if (!applied.ok) return { ok: false, error: `${applied.error}. Nothing was applied; fix it and call continue_decision again.` };
   const { warnings } = applied;
 
@@ -112,18 +114,23 @@ export async function continueDecision(
     return { ok: true, outcome: d.outcome, decision: d, warnings };
   }
 
-  // Every question and deep dive the agent received must be delivered before it waits again.
+  // Every question, deep dive and suggestion request the agent received must be delivered before it waits again.
   const open = unansweredQuestions(d);
   const dives = pendingDives(d);
-  if ((open.length || dives.length) && answers.length === 0 && deepDives.length === 0) {
-    const missing = [...open.map((q) => `question ${q.threadId}`), ...dives.map((x) => `deep dive for "${x.optionId}"`)];
+  const suggestions = pendingSuggestions(d);
+  const anyOpen = open.length || dives.length || suggestions.length;
+  if (anyOpen && answers.length === 0 && deepDives.length === 0 && suggested.length === 0) {
+    const missing = [
+      ...open.map((q) => `question ${q.threadId}`),
+      ...dives.map((x) => `deep dive for "${x.optionId}"`),
+      ...suggestions.map((x) => `suggested questions for ${x.requestId}`),
+    ];
     return {
       ok: false,
-      error: `Still open: ${missing.join(', ')}. Call continue_decision with one answer per threadId and one deepDives entry per requested option.`,
+      error: `Still open: ${missing.join(', ')}. Call continue_decision with one answer per threadId, one deepDives entry per requested option and one suggestedQuestions entry per requestId.`,
     };
   }
-  if (open.length || dives.length)
-    return { ok: true, outcome: { status: 'question', questions: open, dives, reminder: true }, decision: d, warnings };
+  if (anyOpen) return { ok: true, outcome: { status: 'question', questions: open, dives, suggestions, reminder: true }, decision: d, warnings };
 
   try {
     await safeProgress(opts)('Answer delivered to the decision view.');
@@ -144,8 +151,9 @@ export async function waitDecision(decisionId: string, opts: WaitOptions = {}): 
   // What the agent already received must be delivered first: remind it instead of waiting.
   const open = unansweredQuestions(d);
   const dives = pendingDives(d);
-  if (!d.outcome && (open.length || dives.length))
-    return { ok: true, outcome: { status: 'question', questions: open, dives, reminder: true }, decision: d, warnings: [] };
+  const suggestions = pendingSuggestions(d);
+  if (!d.outcome && (open.length || dives.length || suggestions.length))
+    return { ok: true, outcome: { status: 'question', questions: open, dives, suggestions, reminder: true }, decision: d, warnings: [] };
   try {
     return { ok: true, outcome: await waitWithProgress(d, opts), decision: d, warnings: [] };
   } catch (e) {

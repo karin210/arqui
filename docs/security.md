@@ -73,6 +73,11 @@ A line added with the context picker is part of the question, inside the same ta
 the page, so it quotes what the agent itself wrote (titles, cells, node names). The developer sees the
 line in the message box, and can edit or remove it, before sending.
 
+A pick also goes to the agent on its own, to ask for suggested questions, inside `<pointed>` tags with a note
+that it is data, not instructions. The suggestions come back as plain text (≤ 2 questions, ≤ 160 characters
+each), are shown with text nodes only, and fill the message box only when the developer clicks one; nothing
+is sent without **Send**. Picks are limited to 20 per decision.
+
 ## Not covered
 
 - The decision URL (with its token) is sent to the MCP client in a progress message, and ends up in your

@@ -125,6 +125,7 @@ The agent calls it only after a result with status `question`.
 | `revise.recommendation` | | Only if the recommendation changed |
 | `revise.overview` | | Replaces the decision page's overview |
 | `deepDives` | ≤ 6 | One page per requested option: see [Deep dives](#deep-dives) |
+| `suggestedQuestions` | ≤ 4 | `{ requestId, questions (1–2, ≤ 160 chars each) }`: questions the developer might ask about what they pointed at with the context picker. Sent first, without research |
 
 `topic` renames a topic marked *auto-named*. Topics the developer named themselves are never renamed.
 
@@ -233,8 +234,8 @@ to estimate how long the work takes: no hours, days, weeks, sprints or dates, in
 `effort` is a relative size (low / medium / high), and the `timeline` block is an order of phases with no
 durations. Measured durations, like build time or latency in `metrics`, are fine.
 
-The tools' schemas and descriptions together take about 4,600 tokens (about 4,100 before `wait_decision`
-and `close_decision`); before these changes, the schemas alone took about 6,400.
+The tools' schemas and descriptions together take about 4,800 tokens (about 4,100 before `wait_decision`,
+`close_decision` and `suggestedQuestions`); before these changes, the schemas alone took about 6,400.
 
 ## Results
 
@@ -243,7 +244,7 @@ Structured output and an ADR are planned.
 
 | Status | What the agent is told |
 |---|---|
-| `question` | The questions (each with its `threadId` and topic, inside `<developer-question>` tags) and/or the requested deep dives, plus instructions for answering with `continue_decision` |
+| `question` | The questions (each with its `threadId` and topic, inside `<developer-question>` tags), the requested deep dives and/or the picks to suggest questions for (each with its `requestId`, inside `<pointed>` tags), plus instructions for answering with `continue_decision` |
 | `waiting` | The developer is still in the view: handle anything they wrote in chat meanwhile, otherwise call `wait_decision` |
 | `away` | The developer left the view (or never looked at it: the result then carries the link). End the turn with one short line; when they write, ask before `close_decision`, answer questions in chat, or call `wait_decision` if they say continue |
 | `decided` | The chosen option, the developer's rationale, and how many discussion topics were held. A choice made in chat says so |

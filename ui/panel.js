@@ -19,8 +19,8 @@ const STORE_KEY = `arqui:panel:${decisionId}`;
  * @param {(req: object) => {topic: string, msg: string}[]} o.examples - example questions for a new topic
  */
 export function createPanel({ bar, refresh, onClosed, examples }) {
-  const data = { threads: [], revisions: [], req: null, questionsAsked: 0, maxQuestions: 12, maxTopics: 8, agentAway: false };
-  const ui = { open: false, active: null, sending: false, closed: false, seen: {}, drafts: {}, ...load() };
+  const data = { threads: [], revisions: [], req: null, questionsAsked: 0, maxQuestions: 12, maxTopics: 8, agentAway: false, agentWaiting: false, questionSuggestions: [] };
+  const ui = { open: false, active: null, sending: false, closed: false, seen: {}, drafts: {}, suggest: null, ...load() };
   const channel = 'BroadcastChannel' in window ? new BroadcastChannel(`arqui-${decisionId}`) : null;
   mount();
 
@@ -85,6 +85,8 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
           { id: 'composer', class: 'composer', 'aria-label': 'Ask the agent', onsubmit: (e) => (e.preventDefault(), sendMessage()) },
           h('label', { class: 'visually-hidden', for: 'topic' }, 'Topic'),
           h('input', { id: 'topic', class: 'topic-input', maxlength: '80', autocomplete: 'off', placeholder: 'Topic (optional: named for you if empty)', oninput: saveDraft }),
+          // after a pick with the context picker: the agent's suggested questions about it
+          h('section', { id: 'suggest', class: 'suggest', 'aria-label': 'Suggested questions', 'aria-live': 'polite', hidden: true }),
           h('label', { class: 'visually-hidden', for: 'msg' }, 'Message'),
           h('textarea', {
             id: 'msg',
@@ -176,14 +178,77 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
       exclude: [$('panel'), $('disc-btn')],
       onDone: (text) => {
         $('pick-btn').setAttribute('aria-pressed', 'false');
-        if (text) addToMessage(text);
+        if (text) askForSuggestions(text);
         else $('pick-btn').focus();
       },
     });
   }
 
+  // ---------- suggested questions: the agent writes two questions about what was picked ----------
+  // Nothing is shown until its answer arrives (it comes with a snapshot). "Write my own" adds the
+  // picked line itself, as before. A chip fills the message box; nothing is sent until Send.
+  async function askForSuggestions(context) {
+    ui.suggest = { context, requestId: null, error: null };
+    renderSuggest();
+    $('suggest').querySelector('button')?.focus();
+    try {
+      const r = await api('/question-suggestions', { method: 'POST', body: JSON.stringify({ context }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 409) return onClosed(j.status);
+      if (r.status === 404) return onClosed('expired');
+      if (!r.ok) throw new Error(j.error ?? `HTTP ${r.status}`);
+      if (ui.suggest?.context !== context) return; // picked something else meanwhile
+      ui.suggest.requestId = j.requestId;
+      await refresh();
+    } catch (e) {
+      if (ui.suggest?.context === context) ui.suggest.error = `No suggestions: ${e.message ?? e}`;
+    }
+    renderSuggest();
+  }
+
+  function useSuggestion(text) {
+    ui.suggest = null;
+    renderSuggest();
+    addToMessage(text);
+  }
+
+  function renderSuggest() {
+    const box = $('suggest');
+    const sg = ui.closed ? null : ui.suggest;
+    box.hidden = !sg;
+    if (!sg) return void box.replaceChildren();
+    const req = data.questionSuggestions.find((x) => x.requestId === sg.requestId);
+    const ready = req?.status === 'ready' ? req.questions : null;
+    const dots = () => h('span', { class: 'dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
+    const status = sg.error
+      ? h('p', { class: 'suggest-note is-error' }, sg.error)
+      : ready
+        ? null
+        : req?.status === 'superseded'
+          ? h('p', { class: 'suggest-note' }, 'Replaced by a newer pick in another tab.')
+          : data.agentAway
+            ? h('p', { class: 'suggest-note' }, 'The agent is paused: say “continue” in your terminal to get suggestions.')
+            : req?.status === 'queued' && !data.agentWaiting
+              ? h('p', { class: 'suggest-note' }, dots(), 'The agent is busy with something else; suggestions follow.')
+              : h('p', { class: 'suggest-note' }, dots(), 'Asking the agent what you might ask about this…');
+    const head = h(
+      'header',
+      { class: 'suggest-head' },
+      h('p', { class: 'suggest-what', title: sg.context }, sg.context),
+      h('button', { type: 'button', class: 'icon-btn suggest-close', 'aria-label': 'Dismiss suggestions', onclick: () => useSuggestion('') }, svg('M6 6l12 12M18 6 6 18'))
+    );
+    const chips = h(
+      'div',
+      { class: 'suggest-chips' },
+      ...(ready ?? []).map((q) => h('button', { type: 'button', class: 'suggest-chip', onclick: () => useSuggestion(q) }, q)),
+      h('button', { type: 'button', class: 'suggest-chip is-own', title: 'Add the picked line to your message and write the question yourself', onclick: () => useSuggestion(sg.context) }, 'Write my own')
+    );
+    box.replaceChildren(...[head, status, chips].filter(Boolean));
+  }
+
   // On its own line, where the caret is (or at the end), within the message's length limit.
   function addToMessage(text) {
+    if (!text) return void $('msg').focus();
     const msg = $('msg');
     const at = msg.selectionEnd ?? msg.value.length; // a textarea keeps its caret while it is not focused
     const before = msg.value.slice(0, at);
@@ -280,6 +345,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
     body.replaceChildren(active ? threadView(active) : newTopicView());
     body.scrollTop = scrollToEnd || nearEnd ? body.scrollHeight : prevTop;
     renderComposer();
+    renderSuggest();
     enhanceRefs(body);
   }
 
@@ -497,6 +563,8 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
         maxQuestions: snap.maxQuestions ?? 12,
         maxTopics: snap.maxTopics ?? 8,
         agentAway: !!snap.agentAway,
+        agentWaiting: !!snap.agentWaiting,
+        questionSuggestions: snap.questionSuggestions ?? [],
       });
       if (first && ui.open) openPanel(true); // it was open on another page of this decision
       else render();

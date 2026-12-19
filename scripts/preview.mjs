@@ -75,7 +75,10 @@ for (;;) {
   if (outcome.status !== 'question') break;
   for (const q of outcome.questions) console.log(`[question ${q.threadId}] ${q.topic}: ${q.text}`);
   for (const x of outcome.dives) console.log(`[deep dive] ${x.name}`);
-  await new Promise((r) => setTimeout(r, 2500));
+  for (const x of outcome.suggestions ?? []) console.log(`[suggest ${x.requestId}] ${x.context}`);
+  // suggestions alone come back quickly (a real agent writes them without research)
+  const onlySuggestions = !outcome.questions.length && !outcome.dives.length;
+  await new Promise((r) => setTimeout(r, onlySuggestions ? 1200 : 2500));
   const answers = outcome.questions.map((q) => ({
     threadId: q.threadId,
     // a real agent names auto-named topics properly; the simulation just shows the rename happening
@@ -97,7 +100,8 @@ for (;;) {
     };
   }
   const deepDives = outcome.dives.map((x) => simulatedDeepDive(decision, x.optionId));
-  const r = await continueDecision({ decisionId: decision.id, answers, revise, deepDives }, { signal: ac.signal });
+  const suggestedQuestions = (outcome.suggestions ?? []).map((x) => simulatedSuggestions(x));
+  const r = await continueDecision({ decisionId: decision.id, answers, revise, deepDives, suggestedQuestions }, { signal: ac.signal });
   if (!r.ok) {
     console.error('continue failed:', r.error);
     process.exit(1);
@@ -107,6 +111,18 @@ for (;;) {
 console.log('Outcome:', JSON.stringify(outcome, null, 2));
 // Like the MCP server (which serves 30 s more), stay up a moment so open pages can show the outcome.
 setTimeout(() => process.exit(0), 6000);
+
+// Two questions about what was picked. A real agent writes them for the element and this decision.
+function simulatedSuggestions({ requestId, context }) {
+  const where = context.match(/^\[([^\]]+)\]/)?.[1].split(' › ') ?? [];
+  const quoted = context.match(/“([^”]*)”\s*$/)?.[1];
+  const last = (where.at(-1) ?? 'this').replace(/^\w+ “|”$/g, '');
+  const subject = quoted && quoted.length <= 40 ? `“${quoted}”` : `“${last}”`;
+  return {
+    requestId,
+    questions: [`Why does it say ${subject} here? (simulated)`.slice(0, 160), `What would change ${subject} in our code? (simulated)`.slice(0, 160)],
+  };
+}
 
 // Two made-up page layouts (block ids point at the simulated data below). A real agent builds each
 // option's page from the blocks that explain that option best.

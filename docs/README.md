@@ -21,7 +21,7 @@ developer ──asks──▶ agent ──request_decision──▶ arqui ──
 |---|---|
 | **Structured decisions** | The agent sends options, pros/cons, effort/risk/reversibility, weighted criteria and a diagram of what changes, all validated before anything opens. |
 | **Interactive view** | The option cards, then sections the agent composes for the decision (trees, sequences, metrics, data models… per option as tabs), the comparison matrix and a diagram of what each option adds, changes or removes. |
-| **Discussion panel** | Ask the agent questions while you read. It can read your code before answering, and can revise or add options. Point at anything on the page, like the browser inspector's element picker, to quote it in your question. |
+| **Discussion panel** | Ask the agent questions while you read. It can read your code before answering, and can revise or add options. Point at anything on the page, like the browser inspector's element picker, and the agent suggests two questions about it. |
 | **Sections as images** | Copy any section or block (a table, a chart, a diagram…) to the clipboard as a PNG, or download it, to paste into a chat, a PR or a document. |
 | **Deep dive** | Open any option in its own tab. The agent composes the page from 16 block kinds (graphs, trees, sequence diagrams, data models, metrics, code, wireframes, risks…) to fit the decision, from frontend state to CI, infra, data or embedded. |
 | **The developer decides** | The agent's recommendation is shown but never preselected. Only you decide: with a click in the browser, or by answering in the agent's chat, which it confirms with you before closing the view. |

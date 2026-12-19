@@ -39,8 +39,28 @@ browser's element picker works:
 While you point, clicks on the page do nothing else: no option gets selected, no link opens, the diagram
 doesn't pan. Scrolling still works, and the highlight follows what is under the pointer.
 
-What lands in your message, where the cursor is and on its own line, says where the thing is in the page's
-own words, then what it shows:
+### Suggested questions
+
+When you pick something, nothing is typed for you straight away. A box above the message field shows what
+you picked and asks the agent for the two questions you'd most likely ask about it. When its answer
+arrives, usually a few seconds later, they appear as chips:
+
+- **A suggested question** fills the message box (where the cursor is, on its own line). Nothing is sent
+  until you press **Send**, so you can edit it first.
+- **Write my own** adds the picked line itself (below), to write the question around it.
+- **×** dismisses the box.
+
+The questions come from the agent through the same loop as everything else, so they work in any client:
+the pick reaches it like a question (`POST /api/decisions/<id>/question-suggestions`), and it answers with
+`suggestedQuestions` in `continue_decision`, first and without research. They don't count against the
+question limit (there's a separate limit of 20 picks per decision). If the agent is busy answering
+something else, the box says so and the suggestions follow. If it's paused because you left the view, the
+box says to tell it to continue. Only the latest pick matters: a newer one replaces it, and an answer to
+the old one is dropped.
+
+### The picked line
+
+What **Write my own** adds says where the thing is in the page's own words, then what it shows:
 
 ```
 [Comparison › row “Derived state ergonomics” › column “Migrate to jotai”] “5”

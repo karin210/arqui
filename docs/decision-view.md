@@ -134,7 +134,9 @@ options next to the conversation.
 - **Point at what you mean.** The button next to **Send** works like the browser inspector's element
   picker. Hover the page: the element under the pointer is highlighted (margin, border, padding and content,
   with its tag and size), and a bar at the bottom shows its path as breadcrumbs. Click to add it to your
-  message, or drag over text to add just that text. The keys walk the page like the Elements panel:
+  message, or drag over text to add just that text. The agent then suggests two questions about it, as
+  chips above the message box: one click puts a question in the box, unsent, and **Write my own** adds the
+  picked line instead. The keys walk the page like the Elements panel:
   <kbd>←</kbd> parent, <kbd>→</kbd> child (back down the path you came up), <kbd>↑</kbd> <kbd>↓</kbd>
   previous and next, <kbd>Enter</kbd> adds, <kbd>Esc</kbd> cancels; clicking a breadcrumb adds that element.
   What is added is one line that says where it is, in the page's own words, then what it says, for example

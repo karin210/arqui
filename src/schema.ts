@@ -189,6 +189,9 @@ export const DeveloperMessage = z
     message: 'a reply (threadId) cannot set a topic',
   });
 
+// The developer pointed at something with the context picker and wants suggested questions about it.
+export const QuestionSuggestionRequest = z.object({ context: z.string().trim().min(1).max(600) });
+
 // The developer cancels one of their messages that has not been answered yet.
 export const WithdrawMessage = z.object({
   threadId: ThreadId,
@@ -220,6 +223,16 @@ export const ContinueDecision = z.object({
     .optional()
     .describe('Options cannot be removed'),
   deepDives: z.array(DeepDiveInput).max(6).default([]),
+  suggestedQuestions: z
+    .array(
+      z.object({
+        requestId: z.string().regex(/^s\d{1,4}$/, 'a requestId from the question result, e.g. "s1"'),
+        questions: z.array(z.string().trim().min(1).max(160)).min(1).max(2),
+      })
+    )
+    .max(4)
+    .default([])
+    .describe('Questions the developer might ask about what they pointed at, one entry per requestId'),
 });
 
 // What the agent sends to wait_decision.

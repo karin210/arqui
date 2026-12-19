@@ -18,6 +18,7 @@ const IDLE_TTL_MS = 2 * 60 * 60 * 1000; // an open decision nobody touches for 2
 const SETTLED_GRACE_MS = 10 * 60 * 1000; // keep a settled decision so open tabs can show its final state
 export const MAX_QUESTIONS = 12; // guardrail: developer messages per decision
 export const MAX_TOPICS = 8; // guardrail: topics (panel tabs) per decision
+export const MAX_SUGGESTION_REQUESTS = 20; // guardrail: context picks the agent writes questions for
 
 // Where the developer gave the outcome: a click in the view, or an answer in the agent's chat
 // (recorded by close_decision after they confirmed it).
@@ -43,7 +44,12 @@ export interface DiveAsk {
   optionId: string;
   name: string;
 }
-export type QuestionResult = { status: 'question'; questions: Question[]; dives: DiveAsk[]; reminder: boolean };
+// The developer pointed at something with the context picker: the agent suggests questions about it.
+export interface SuggestionAsk {
+  requestId: string;
+  context: string; // the picker's line: [where] “what it says”
+}
+export type QuestionResult = { status: 'question'; questions: Question[]; dives: DiveAsk[]; suggestions: SuggestionAsk[]; reminder: boolean };
 export type WaitResult = Outcome | QuestionResult | Released;
 
 export interface Message {
@@ -68,6 +74,14 @@ export interface Dive {
   readyAt?: number;
   data?: DeepDive;
 }
+export interface SuggestionRequest {
+  id: string; // "s1", "s2"...
+  context: string;
+  at: number;
+  delivered: boolean; // has the agent received it?
+  questions?: string[]; // the agent's suggestions
+  superseded?: boolean; // a newer pick replaced it before the agent answered: its answer is dropped
+}
 export interface Revision {
   at: number;
   round: number;
@@ -89,6 +103,8 @@ export interface PendingDecision {
   threads: Thread[];
   revisions: Revision[];
   dives: Dive[];
+  suggestionRequests: SuggestionRequest[];
+  suggestionSeq: number;
   catalogSent?: boolean; // the block catalog went out with an earlier deep-dive request
   rounds: number; // question deliveries to the agent
   questionsAsked: number;
@@ -119,6 +135,8 @@ export function createPending(request: DecisionRequest, ttlMs = IDLE_TTL_MS): Pe
     threads: [],
     revisions: [],
     dives: [],
+    suggestionRequests: [],
+    suggestionSeq: 0,
     rounds: 0,
     questionsAsked: 0,
     threadSeq: 0,
@@ -295,6 +313,31 @@ export function addDiveRequest(d: PendingDecision, optionId: string): { created:
   return { created: true };
 }
 
+/**
+ * The developer pointed at something and wants suggested questions about it. Only the latest pick
+ * matters: an earlier one the agent hasn't answered yet is superseded (dropped if still queued).
+ */
+export function addSuggestionRequest(d: PendingDecision, context: string): { requestId: string } | { error: string; status: number } {
+  if (d.outcome) return { error: 'decision already closed', status: 409 };
+  if (d.suggestionSeq >= MAX_SUGGESTION_REQUESTS) return { error: `suggestion limit reached (${MAX_SUGGESTION_REQUESTS})`, status: 429 };
+  d.suggestionRequests = d.suggestionRequests.filter((x) => x.delivered); // a queued one is simply replaced
+  for (const x of d.suggestionRequests) if (!x.questions) x.superseded = true;
+  const r: SuggestionRequest = { id: `s${++d.suggestionSeq}`, context, at: Date.now(), delivered: false };
+  d.suggestionRequests.push(r);
+  if (d.suggestionRequests.length > 8) d.suggestionRequests.splice(0, d.suggestionRequests.length - 8);
+  touch(d);
+  if (d.waiter) {
+    const q = deliverQueued(d);
+    if (q) d.waiter(q);
+  }
+  return { requestId: r.id };
+}
+
+/** Suggestion requests the agent received but has not answered yet. */
+export function pendingSuggestions(d: PendingDecision): SuggestionAsk[] {
+  return d.suggestionRequests.filter((x) => x.delivered && !x.questions && !x.superseded).map((x) => ({ requestId: x.id, context: x.context }));
+}
+
 /** Deep dives the agent received but has not delivered yet. */
 export function pendingDives(d: PendingDecision): DiveAsk[] {
   return d.dives.filter((x) => x.delivered && !x.data).map((x) => diveAsk(d, x));
@@ -312,10 +355,13 @@ function deliverQueued(d: PendingDecision): QuestionResult | null {
   const freshDives = d.dives.filter((x) => !x.delivered && !x.data);
   freshDives.forEach((x) => (x.delivered = true));
   const dives = freshDives.map((x) => diveAsk(d, x));
-  if (!questions.length && !dives.length) return null;
+  const freshSuggestions = d.suggestionRequests.filter((x) => !x.delivered);
+  freshSuggestions.forEach((x) => (x.delivered = true));
+  const suggestions = freshSuggestions.map((x) => ({ requestId: x.id, context: x.context }));
+  if (!questions.length && !dives.length && !suggestions.length) return null;
   d.rounds++;
   touch(d);
-  return { status: 'question', questions, dives, reminder: false };
+  return { status: 'question', questions, dives, suggestions, reminder: false };
 }
 
 /** Questions the agent received but has not answered yet (cancelled ones excluded). */
@@ -421,9 +467,17 @@ export function applyAgentReply(
   d: PendingDecision,
   answers: ContinueDecision['answers'],
   revise: ContinueDecision['revise'],
-  deepDives: DeepDiveInput[] = []
+  deepDives: DeepDiveInput[] = [],
+  suggested: ContinueDecision['suggestedQuestions'] = []
 ): { ok: true; warnings: string[] } | { ok: false; error: string } {
   const warnings: string[] = [];
+  const suggestionsIn: { r: SuggestionRequest; questions: string[] }[] = [];
+  for (const sq of suggested) {
+    const r = d.suggestionRequests.find((x) => x.id === sq.requestId);
+    if (!r && Number(sq.requestId.slice(1)) > d.suggestionSeq) return { ok: false, error: `unknown requestId "${sq.requestId}"` };
+    if (!r || r.superseded) continue; // the developer picked something else since: nobody is waiting for these
+    suggestionsIn.push({ r, questions: sq.questions });
+  }
   const accepted: { t: Thread; a: ContinueDecision['answers'][number] }[] = [];
   for (const a of answers) {
     const t = d.threads.find((x) => x.id === a.threadId);
@@ -496,6 +550,7 @@ export function applyAgentReply(
 
   // commit
   const now = Date.now();
+  for (const { r, questions } of suggestionsIn) r.questions = questions;
   for (const dd of dives) {
     const existing = d.dives.find((x) => x.optionId === dd.optionId);
     if (existing) Object.assign(existing, { data: dd, readyAt: now, delivered: true });
@@ -540,6 +595,12 @@ export function snapshot(d: PendingDecision) {
     request: pageRequest(d.request),
     revisions: d.revisions,
     threads: d.threads.map((t) => ({ id: t.id, topic: t.topic, topicAuto: t.topicAuto, state: threadState(t), messages: t.messages })),
+    // the latest picks, so the tab that made one can show the agent's suggestions
+    questionSuggestions: d.suggestionRequests.map((x) => ({
+      requestId: x.id,
+      status: x.questions ? 'ready' : x.superseded ? 'superseded' : x.delivered ? 'writing' : 'queued',
+      questions: x.questions ?? [],
+    })),
     dives: d.dives.map((x) => ({
       optionId: x.optionId,
       status: x.data ? 'ready' : x.delivered ? 'preparing' : 'queued',
