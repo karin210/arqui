@@ -114,7 +114,7 @@ function renderPreparing(dive, data) {
         ? data.agentWaiting
           ? 'Sending the request to the agent…'
           : data.agentAway
-            ? 'Queued: the agent stopped waiting while you were away. Write to it in your terminal (even “continue”) and it starts on this.'
+            ? 'Queued: the agent isn’t waiting on this page right now. Write to it in your terminal (even “continue”) and it starts on this.'
             : 'Queued: the agent starts on it as soon as it finishes its current task.'
         : 'The agent is reading your code to prepare this deep dive. This usually takes a minute or two.';
   box.replaceChildren(

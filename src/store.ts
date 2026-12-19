@@ -384,7 +384,7 @@ export function unansweredQuestions(d: PendingDecision): Question[] {
 export interface WaitTiming {
   signal?: AbortSignal; // the agent's call was cancelled (Esc): the decision stays open
   sliceMs: number; // the longest one call waits: then "still waiting"
-  graceMs: number; // how long the developer may be out of the view before the wait ends
+  graceMs: number; // how long the developer may be out of the view before the wait ends; 0 = never
   openMs: number; // before the developer has been in the view at all: how long to wait for them
 }
 const REWAIT_MS = 15_000; // after "still waiting", the page keeps showing "agent waiting" this long
@@ -407,7 +407,8 @@ export function waitForNext(d: PendingDecision, t: WaitTiming): Promise<WaitResu
       const now = Date.now();
       if (isPresent(d, now)) d.presentAt = now;
       if (d.deadline && now >= d.deadline) return void settle(d, { status: 'timeout' });
-      const gone = d.presentAt === undefined ? now - d.createdAt >= t.openMs : now - d.presentAt >= t.graceMs;
+      // graceMs 0: leaving the view never ends the wait (ARQUI_AWAY_GRACE_MS is off by default)
+      const gone = d.presentAt === undefined ? now - d.createdAt >= t.openMs : t.graceMs > 0 && now - d.presentAt >= t.graceMs;
       if (gone) return end({ status: 'away', reason: d.presentAt === undefined ? 'not-opened' : 'left' });
       if (now - started >= t.sliceMs) end({ status: 'waiting' });
     };
@@ -416,7 +417,7 @@ export function waitForNext(d: PendingDecision, t: WaitTiming): Promise<WaitResu
       d.waiter?.(r);
     };
     const onAbort = () => end({ status: 'away', reason: 'detached' });
-    const timer = setInterval(check, Math.max(20, Math.min(250, t.graceMs / 3, t.sliceMs / 3)));
+    const timer = setInterval(check, Math.max(20, Math.min(250, (t.graceMs || Infinity) / 3, t.sliceMs / 3)));
     d.waiter = (r) => {
       clearInterval(timer);
       t.signal?.removeEventListener('abort', onAbort);

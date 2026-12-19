@@ -675,7 +675,7 @@ function renderStatus() {
   if (state.agentAway) {
     el.className = 'timer away';
     el.textContent = 'Agent paused · write to it in your terminal';
-    el.title = 'You were away from this page for a while, so the agent stopped waiting. Decide here or tell it in its chat; any message there (even “continue”) gets it back to this page.';
+    el.title = 'The agent stopped waiting on this page. Decide here or tell it in its chat; any message there (even “continue”) gets it back to this page.';
   } else if (researching) {
     el.className = 'timer busy';
     el.textContent = 'Agent is answering…';

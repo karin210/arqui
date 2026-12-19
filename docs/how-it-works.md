@@ -52,8 +52,9 @@ sequenceDiagram
     M-->>A: result: status "decided" + rationale
 ```
 
-If the developer leaves the view instead (every page reports whether it has the focus), the wait ends 3
-seconds later with `away` and the agent ends its turn:
+The agent keeps waiting wherever the developer is. To answer in its chat instead, they press Esc: the wait
+stops, the decision stays open, and the agent handles what they write. Their decision is confirmed, then
+recorded; anything else is answered, and the agent waits on the view again:
 
 ```mermaid
 sequenceDiagram
@@ -61,15 +62,19 @@ sequenceDiagram
     participant A as Agent (its chat)
     participant M as arqui (MCP)
     participant B as Browser page
-    B->>M: focus lost (the developer switched to the chat)
-    M-->>A: result: status "away"
-    A->>D: "The decision view is still open: decide there, or tell me here."
-    D->>A: "Let's go with jotai."
+    A->>D: "I'll wait for your answer in the view. Press Esc to talk to me here."
+    A->>M: wait_decision (blocks)
+    D->>A: Esc, then "Let's go with jotai."
+    Note over M: the wait stops, the decision stays open
     A->>D: "Close the decision view and go with jotai?"
     D->>A: "Yes."
     A->>M: close_decision(optionId, developerWords)
     M->>B: "Decided in the terminal: jotai"
 ```
+
+`ARQUI_AWAY_GRACE_MS` (off by default) can also end the wait once the developer has been out of the view
+that long; every page reports whether it has the focus. If the view never gets the developer's focus in its
+first 30 seconds (it may not have opened), the wait ends with `away` and the agent passes on the link.
 
 A decision is **open** until it settles exactly once. The first outcome wins, and later clicks get `409`.
 
@@ -90,8 +95,8 @@ While a decision is open, the agent is in one of three states:
 - **Waiting:** inside a tool call, while you are in the view. A question you ask is delivered immediately.
 - **Working:** the tool returned a question and the agent is researching. New questions are **queued** and
   delivered on its next `continue_decision` call.
-- **Away:** you were out of the view for 45 seconds, or pressed Esc, so the wait ended and the agent's chat
-  is free. Questions and clicks in the view wait for its next `wait_decision`, which it calls once it has
+- **Away:** you pressed Esc (or the view never opened, or you were out of it for `ARQUI_AWAY_GRACE_MS`, if
+  set), so the wait ended and the agent's chat is free. Questions and clicks in the view wait for its next `wait_decision`, which it calls once it has
   handled what you write (unless that's your decision: then it asks before closing the view).
 
 ## Source map
@@ -125,8 +130,8 @@ While a decision is open, the agent is in one of three states:
 
 - **The tool call waits while the developer reads, but never for long.** The agent gets the answer as the
   tool result, so it can keep going in the same turn with no second message. Each call returns within about
-  45 seconds (some clients end longer calls), and the waiting stops after 45 seconds out of the view, so a
-  forgotten tab doesn't hold the agent's chat; Esc frees it at once. Only plain tool calls are used: no background tasks or
+  45 seconds (some clients end longer calls), and the agent calls again by itself. Esc frees its chat at
+  once; leaving the view doesn't, unless `ARQUI_AWAY_GRACE_MS` is set. Only plain tool calls are used: no background tasks or
   subagents, which not every client has.
 - **The page polls every 2 seconds** instead of using WebSockets. It sends the version it already has
   (`?v=`), so an unchanged decision costs a tiny `{ unchanged: true }` answer.

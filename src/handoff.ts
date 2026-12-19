@@ -22,10 +22,10 @@ const DEFAULT_HEARTBEAT_MS = 15_000;
 // One call waits at most this long, then returns "still waiting" and the agent calls wait_decision
 // again: some clients end a tool call after 60 s (Codex's default).
 export const WAIT_SLICE_MS = Number(process.env.ARQUI_WAIT_SLICE_MS) || 45_000;
-// The developer left the view: after this long the wait ends, so the agent's chat is free for them.
-// Long enough for a look at the code or a quick reply elsewhere; to talk to the agent sooner, they
-// press Esc in their client (the agent tells them so before it starts waiting).
-export const AWAY_GRACE_MS = Number(process.env.ARQUI_AWAY_GRACE_MS) || 45_000;
+// Off by default (0): the agent keeps waiting wherever the developer is, and they press Esc in their
+// client to talk to it (the agent tells them so before it starts waiting). Set it to end the wait once
+// the developer has been out of the view this long, freeing the agent's chat for them.
+export const AWAY_GRACE_MS = Number(process.env.ARQUI_AWAY_GRACE_MS) || 0;
 // Before the developer has looked at the view at all (it may not have opened, or opened behind
 // another window), the wait lasts this long instead.
 export const OPEN_GRACE_MS = Number(process.env.ARQUI_OPEN_GRACE_MS) || 30_000;

@@ -35,7 +35,7 @@ Check it with `claude mcp list` (it should say `✔ Connected`). Remove it with
 |---|---|---|
 | `ARQUI_TIMEOUT_MS` | *(unset: no timeout)* | Give up waiting for the developer after this many milliseconds (outcome `timeout`). The clock runs across "still waiting" and "away" results and restarts after each question |
 | `ARQUI_WAIT_SLICE_MS` | `45000` | The longest one call waits before it returns "still waiting" and the agent calls `wait_decision` again. Keep it under your client's tool-call timeout (Codex: 60 s by default) |
-| `ARQUI_AWAY_GRACE_MS` | `45000` | How long the developer can be out of the view before the wait ends (`away`) and the agent's chat is free |
+| `ARQUI_AWAY_GRACE_MS` | *(unset: off)* | End the wait (`away`) once the developer has been out of the view this long, so the agent's chat is free without Esc. Off by default: the agent keeps waiting wherever they are |
 | `ARQUI_OPEN_GRACE_MS` | `30000` | Before the developer has looked at the view at all: how long the first wait lasts before `away`, with the link for the agent to pass on |
 | `ARQUI_NO_OPEN` | *(unset)* | Don't open the browser. The URL still appears in the first progress message. Useful on headless machines and in tests |
 | `ARQUI_IDLE_SHUTDOWN_MS` | `30000` | How long the HTTP server stays up after the last open decision settles |
@@ -55,7 +55,7 @@ claude mcp add --scope user arqui -e ARQUI_TIMEOUT_MS=900000 -- node /absolute/p
 |---|---|
 | Progress heartbeat while the agent waits | every 15 s |
 | One wait, at most | 45 s (configurable) |
-| The developer out of the view before the agent stops waiting | 45 s (configurable) |
+| The developer out of the view before the agent stops waiting | never (configurable) |
 | Page status poll | every 2 s |
 | An open decision with no activity and no waiting agent is dropped | after 2 h |
 | A settled decision stays viewable | 10 min |
@@ -66,9 +66,8 @@ claude mcp add --scope user arqui -e ARQUI_TIMEOUT_MS=900000 -- node /absolute/p
 Discussions can take a while, so a decision stays open as long as the developer needs. That doesn't keep
 the agent stuck:
 
-- Each call waits at most 45 seconds, under any client's tool-call limit, and the agent stops waiting
-  once the developer has been out of the view for 45 seconds. A forgotten tab therefore doesn't hold the
-  agent's chat.
+- Each call waits at most 45 seconds, under any client's tool-call limit, then the agent calls again by
+  itself. Leaving the view doesn't stop it, unless `ARQUI_AWAY_GRACE_MS` is set.
 - **Esc** while the agent waits stops the wait, not the decision: the view keeps working. The agent handles
   what the developer writes, then calls `wait_decision`, which picks up what happened there.
 - A view left open with no activity and no waiting agent is dropped after 2 hours. **Not now**, **Stop task**

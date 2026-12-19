@@ -62,7 +62,7 @@ function createServer(): McpServer {
         'tell the developer in one short line that you will wait for their answer in the view and that they can press Esc to ' +
         'talk to you here first. Waits at most ~45 s per call. The result is their choice, a dismissal, QUESTIONS/deep-dive ' +
         'requests from the view (answer with continue_decision; the view stays open), "still waiting" (call wait_decision), or ' +
-        '"away": they left the view for a while and may answer in chat. Research narrowly first: grep and read only the code the decision touches, ' +
+        '"away": they never opened the view (or left it, if so configured) and may answer in chat. Research narrowly first: grep and read only the code the decision touches, ' +
         'not whole docs or journals; at most one or two web lookups. Diagram: currentTopology is today; each option.topology ' +
         'lists only what changes (new/changed nodes, new edges, removeNodes, removeEdges). Compose overview (shown below the option cards, comparing ' +
         'THESE options: trees, sequences, metrics, data models...) with the formats from get_block_catalog; what applies whatever is chosen (prerequisites, setup) goes above the cards with placement "before". ' +

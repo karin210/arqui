@@ -5,9 +5,9 @@ developer is in the view, and all three return the same kinds of result. `close_
 the developer gave in the agent's chat. `get_block_catalog` returns the block formats right away.
 
 A wait is short. It ends after about 45 seconds with "still waiting" (the agent calls `wait_decision` again,
-which keeps every call under a client's tool-call timeout: Codex's default is 60 seconds), or as soon as the
-developer has been out of the view for 45 seconds. Then the agent ends its turn, so the developer can answer
-in its chat. To talk to it sooner they press Esc, which the agent tells them before it starts waiting. See
+which keeps every call under a client's tool-call timeout: Codex's default is 60 seconds). Leaving the view
+doesn't end it (unless `ARQUI_AWAY_GRACE_MS` is set): to talk to the agent in its chat, the developer presses
+Esc, which the agent tells them before it starts waiting. See
 [Answering in the chat](discussion.md#answering-in-the-chat).
 
 ## `get_block_catalog`
@@ -247,7 +247,7 @@ Structured output and an ADR are planned.
 |---|---|
 | `question` | The questions (each with its `threadId` and topic, inside `<developer-question>` tags), the requested deep dives and/or the picks to suggest questions for (each with its `requestId`, inside `<pointed>` tags), plus instructions for answering with `continue_decision` |
 | `waiting` | The developer is still in the view: handle anything they wrote in chat meanwhile, otherwise call `wait_decision` |
-| `away` | The developer left the view (or never looked at it: the result then carries the link). End the turn with one short line; when they write: their decision → ask before `close_decision`; anything else → answer it, then call `wait_decision` |
+| `away` | The developer never looked at the view (the result then carries the link), or left it with `ARQUI_AWAY_GRACE_MS` set. End the turn with one short line; when they write: their decision → ask before `close_decision`; anything else → answer it, then call `wait_decision` |
 | `decided` | The chosen option, the developer's rationale, and how many discussion topics were held. A choice made in chat says so |
 | `cancelled` | No decision was made: ask the developer in chat, do not assume an option |
 | `stopped` | Stop working on the task, do not make the changes, do not retry, end the turn |

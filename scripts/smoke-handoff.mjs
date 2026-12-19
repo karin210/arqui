@@ -182,6 +182,16 @@ const presence = (info, tab, focused) => http('GET', `/api/decisions/${info.id}?
   await post(info, 'cancel', {});
 }
 {
+  // the default: no away period, so leaving the view never ends the wait; only the slice does
+  const s = start({ sliceMs: 400, graceMs: 0, openMs: 10_000 });
+  const info = await s.ready;
+  await presence(info, 'tabEEEEEEEE', true);
+  await presence(info, 'tabEEEEEEEE', false);
+  const { outcome } = await s.run;
+  check('away period off: leaving the view keeps the wait to the end of the slice', outcome.status === 'waiting', JSON.stringify(outcome));
+  await post(info, 'cancel', {});
+}
+{
   const s = start({ sliceMs: 10_000, graceMs: 100, openMs: 150 });
   await s.ready;
   const { outcome } = await s.run;

@@ -369,7 +369,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
         'p',
         { class: 'queued', role: 'status' },
         data.agentAway
-          ? 'Queued: the agent stopped waiting while you were away. Write to it in your terminal (even “continue”) and it gets this.'
+          ? 'Queued: the agent isn’t waiting on this page right now. Write to it in your terminal (even “continue”) and it gets this.'
           : 'Queued: the agent gets it as soon as it finishes its current answer.'
       );
 

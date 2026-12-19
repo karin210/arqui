@@ -108,7 +108,7 @@ If anything is wrong the SDK returns the zod issues to the agent and **nothing o
 | Read | What happens |
 |---|---|
 | [`src/handoff.ts:58`](../src/handoff.ts#L58) | `waitWithProgress`: a heartbeat every 15 s, then wait. The slice and grace periods are at the top of the file (`WAIT_SLICE_MS`, L24) |
-| [`src/store.ts:397`](../src/store.ts#L397) | `waitForNext`: returns queued questions right away, otherwise stores a `waiter` callback and returns a Promise. **The agent's tool call is that Promise.** A check every 250 ms ends it with `waiting` after the slice, or `away` once the developer has been out of the view for the grace period. Abort (Esc) → `away`, the decision stays open |
+| [`src/store.ts:397`](../src/store.ts#L397) | `waitForNext`: returns queued questions right away, otherwise stores a `waiter` callback and returns a Promise. **The agent's tool call is that Promise.** A check every 250 ms ends it with `waiting` after the slice, or `away` if the view never got the developer's focus (or they left it, with `ARQUI_AWAY_GRACE_MS` set; off by default). Abort (Esc) → `away`, the decision stays open |
 | [`src/store.ts:186`](../src/store.ts#L186), [`:196`](../src/store.ts#L196) | `reportPresence` and `isPresent`: each page reports whether it has the focus; the developer is in the view while one focused page keeps reporting |
 | [`src/store.ts:26`](../src/store.ts#L26), [`:34`](../src/store.ts#L34), [`:53`](../src/store.ts#L53) | What can end the wait: an `Outcome` (decided, cancelled, stopped, timeout), a `QuestionResult`, or `waiting` / `away` (with why: left, not-opened, detached) |
 | [`src/index.ts:227`](../src/index.ts#L227) | `inChat`: what the agent is told after `away`, ending its turn and asking before `close_decision` |
@@ -128,8 +128,8 @@ same `runDecision`, then a simulated agent.
 | [`ui/index.html`](../ui/index.html) | The page skeleton: intro with the recommendation beside it, `#preface` (overview sections with placement "before"), the options, `#overview` (with the matrix and the diagram), the decision bar |
 | [`ui/shared.js:33`](../ui/shared.js#L33) | `api()`: every request carries the token in the `x-arqui-token` header |
 | [`ui/app.js:45`](../ui/app.js#L45) | `boot`: fetch the snapshot, mount the panel, render, start polling |
-| [`src/http.ts:159`](../src/http.ts#L159) → [`src/store.ts:582`](../src/store.ts#L582) | `GET /api/decisions/<id>` returns `snapshot()`. `?v=` returns `{ unchanged: true }` when nothing changed |
-| [`src/store.ts:614`](../src/store.ts#L614) → [`src/schema.ts:279`](../src/schema.ts#L279) | `pageRequest` expands each option's diagram changes into a full graph (`expandTopology`) and applies block defaults |
+| [`src/http.ts:159`](../src/http.ts#L159) → [`src/store.ts:583`](../src/store.ts#L583) | `GET /api/decisions/<id>` returns `snapshot()`. `?v=` returns `{ unchanged: true }` when nothing changed |
+| [`src/store.ts:615`](../src/store.ts#L615) → [`src/schema.ts:279`](../src/schema.ts#L279) | `pageRequest` expands each option's diagram changes into a full graph (`expandTopology`) and applies block defaults |
 | [`ui/app.js:85`](../ui/app.js#L85) | `applySnapshot`: re-renders only what changed |
 | [`ui/app.js:126`](../ui/app.js#L126) | `renderDecision`: recommendation (L153), cards (L174), overview (L363), matrix (L307), diagram tabs (L442) |
 | [`ui/app.js:363`](../ui/app.js#L363), [`:406`](../ui/app.js#L406) | The composed overview: the agent's sections, per-option tabs, and the matrix and diagram moved into place |
@@ -189,7 +189,7 @@ arrive about 2.5 s later.
 | [`src/index.ts:94`](../src/index.ts#L94) | The `continue_decision` handler |
 | [`src/schema.ts:204`](../src/schema.ts#L204) | `ContinueDecision`: `answers`, `revise` (patches, new options, recommendation, overview), `deepDives` |
 | [`src/handoff.ts:97`](../src/handoff.ts#L97) | `continueDecision`: apply, then either remind (something still open) or wait again |
-| [`src/store.ts:466`](../src/store.ts#L466) | `applyAgentReply`: **all or nothing**. Answers to cancelled questions are dropped; option patches are merged and the whole request is re-validated; deep dives are validated block by block |
+| [`src/store.ts:467`](../src/store.ts#L467) | `applyAgentReply`: **all or nothing**. Answers to cancelled questions are dropped; option patches are merged and the whole request is re-validated; deep dives are validated block by block |
 | [`ui/app.js:290`](../ui/app.js#L290), [`ui/panel.js:418`](../ui/panel.js#L418) | The page marks *New* / *Updated* options and shows a note in the thread |
 
 **The loop:** the agent keeps going in the same turn, so it calls `continue_decision` and waits again
@@ -225,7 +225,7 @@ waiting". See [Discussion](discussion.md).
 | Read | What happens |
 |---|---|
 | [`ui/blocks.js:127`](../ui/blocks.js#L127) | `filesBlock`: today's tree vs the tree with this option |
-| [`src/http.ts:183`](../src/http.ts#L183) → [`src/store.ts:630`](../src/store.ts#L630) | `/file`: only files a ready deep dive lists (`diveFilePaths`) |
+| [`src/http.ts:183`](../src/http.ts#L183) → [`src/store.ts:631`](../src/store.ts#L631) | `/file`: only files a ready deep dive lists (`diveFilePaths`) |
 | [`src/files.ts:158`](../src/files.ts#L158) | `readProjectFile`: inside the project root (realpath), no secrets, no binaries, size limit |
 | [`ui/blocks.js:371`](../ui/blocks.js#L371) | `applyHunks`: the agent's changed line ranges spliced into today's file, so unchanged lines are real |
 
@@ -267,7 +267,7 @@ waiting". See [Discussion](discussion.md).
 | **Not now** | [`ui/app.js:625`](../ui/app.js#L625) `send('cancel')` → [`src/http.ts:240`](../src/http.ts#L240) |
 | **Stop task** (two clicks) | [`ui/app.js:735`](../ui/app.js#L735) → [`src/http.ts:240`](../src/http.ts#L240) |
 | The developer leaves the view | [`ui/shared.js:47`](../ui/shared.js#L47) `watchPresence` → [`src/http.ts:164`](../src/http.ts#L164) → `waitForNext` → `away`; the agent ends its turn |
-| An answer in the chat | [`src/handoff.ts:166`](../src/handoff.ts#L166) `closeDecision` → [`src/store.ts:444`](../src/store.ts#L444) `closeFromChat` → `decided`/`cancelled` with `via: 'chat'` |
+| An answer in the chat | [`src/handoff.ts:166`](../src/handoff.ts#L166) `closeDecision` → [`src/store.ts:445`](../src/store.ts#L445) `closeFromChat` → `decided`/`cancelled` with `via: 'chat'` |
 | Esc in the agent | the abort signal in [`src/store.ts:397`](../src/store.ts#L397) → `away`; the decision stays open for the next `wait_decision` ([`src/handoff.ts:149`](../src/handoff.ts#L149)) |
 | `ARQUI_TIMEOUT_MS` | `d.deadline`, checked in `waitForNext` → `timeout` |
 
@@ -279,7 +279,7 @@ waiting". See [Discussion](discussion.md).
 |---|---|
 | [`ui/app.js:776`](../ui/app.js#L776), [`:810`](../ui/app.js#L810) | The page closes: bar hidden, discussion read-only, a banner says what happened |
 | [`src/store.ts:18`](../src/store.ts#L18) | A settled decision stays 10 minutes so open tabs can show the end state; an untouched open one is dropped after 2 hours |
-| [`src/store.ts:651`](../src/store.ts#L651) | `sweep`: expiry checked lazily on access, no timers keeping the process alive |
+| [`src/store.ts:652`](../src/store.ts#L652) | `sweep`: expiry checked lazily on access, no timers keeping the process alive |
 | [`src/http.ts:40`](../src/http.ts#L40) | `maybeIdleShutdown`: the HTTP server stops 30 s after the last open decision settles |
 
 ---

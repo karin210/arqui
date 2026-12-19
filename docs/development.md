@@ -30,8 +30,8 @@ This opens the decision view for a payload, with a **simulated agent**:
   which between them use every block kind, so you can see that options get different pages. Force one for
   every option with `--layout=a` or `--layout=b`. In layout `a`, the first option leaves the wireframes out,
   as an option with no visible change would.
-- Leave the page (another app, another tab) for 45 seconds and the agent stops waiting, as a real one does
-  (`ARQUI_AWAY_GRACE_MS=3000 npm run preview` makes it quicker to try). The terminal then plays its chat: type `continue`, `pick <optionId>` (answering in the chat, which closes the view
+- With `ARQUI_AWAY_GRACE_MS=3000 npm run preview`, leaving the page (another app, another tab) for 3 seconds
+  makes the agent stop waiting, as a real one would with that setting. The terminal then plays its chat: type `continue`, `pick <optionId>` (answering in the chat, which closes the view
   with **Decided in the terminal**) or `decline`.
 - When you click, the outcome is printed in the terminal, and the preview stays up a few seconds so the
   page can show it.
@@ -95,7 +95,7 @@ tell whether the agent actually called arqui.
 | The page loads but shows an error, or no option cards | The running server is older than the page. Reconnect it with `/mcp` |
 | The browser doesn't open | Headless machine, or `ARQUI_NO_OPEN` is set. Open the URL from the first progress message |
 | A tool that exists isn't listed | Claude Code cached the tool list. Reconnect with `/mcp` |
-| The agent stops waiting while you're away from the page | Expected after 45 s out of the view: that frees its chat for your answer. Write to it when you're back (even "continue"), or raise `ARQUI_AWAY_GRACE_MS` |
+| The agent stops waiting while you're away from the page | `ARQUI_AWAY_GRACE_MS` is set: that frees its chat for your answer. Write to it when you're back (even "continue"), or unset it |
 | Your client ends arqui's tool calls with a timeout | Its tool-call limit is below 45 s. Lower `ARQUI_WAIT_SLICE_MS` under it |
 | `npm run preview` fails with a module or import error | Run `npm run build`: the preview runs the compiled code in `dist/` |
 | **Download PNG** saves an `.svg` file instead | The browser refuses to read back a canvas drawn from a `<foreignObject>` (older Safari). The SVG is the same picture: open it in a browser, or use Chrome, Edge or Firefox for PNGs |
