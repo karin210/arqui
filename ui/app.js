@@ -388,7 +388,7 @@ function perOptionBlock(b, key) {
   const names = new Map(state.req.options.map((o) => [o.id, o.name]));
   const keys = ['today', ...state.req.options.map((o) => o.id)].filter((k) => b.perOption[k] !== undefined);
   if (!keys.length) return null;
-  const wrap = h('div', { class: 'ov-tabs' });
+  const wrap = h('div', { class: 'tabbed' });
   const draw = (sel) => {
     state.overviewTabs.set(key, sel);
     const tabs = h(
@@ -397,13 +397,13 @@ function perOptionBlock(b, key) {
       keys.map((k) =>
         h(
           'button',
-          { type: 'button', class: 'tab', role: 'tab', 'aria-selected': String(k === sel), onclick: () => draw(k) },
+          { type: 'button', class: 'tab', role: 'tab', 'aria-selected': String(k === sel), title: k === 'today' ? 'Today' : names.get(k), onclick: () => draw(k) },
           k === state.selected ? h('span', { class: 'tab-sel', 'aria-label': 'your choice' }) : null,
           k === 'today' ? 'Today' : names.get(k)
         )
       )
     );
-    wrap.replaceChildren(tabs, h('div', { class: 'ov-panel', role: 'tabpanel' }, renderBlock(b, b.perOption[sel])));
+    wrap.replaceChildren(tabs, h('div', { class: 'tab-body', role: 'tabpanel' }, renderBlock(b, b.perOption[sel])));
   };
   const remembered = state.overviewTabs.get(key);
   draw(keys.includes(remembered) ? remembered : keys.includes(state.selected) ? state.selected : keys.find((k) => k !== 'today') ?? keys[0]);

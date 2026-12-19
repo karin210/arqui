@@ -479,21 +479,22 @@ function codePane(title, filePath, rows, side, error) {
 
 // Ordered flows (user journeys, runbooks, procedures): one tab per flow, its steps in order.
 function stepsBlock(list) {
-  const wrap = h('div', { class: 'journeys' });
+  const wrap = h('div', { class: 'journeys tabbed' });
   let current = 0;
   const draw = () => {
     const j = list[current] ?? list[0];
     wrap.replaceChildren(
       h(
         'nav',
-        { class: 'chips', role: 'tablist', 'aria-label': 'Flows' },
+        { class: 'tabs', role: 'tablist', 'aria-label': 'Flows' },
         list.map((x, i) =>
           h(
             'button',
             {
               type: 'button',
-              class: 'chip',
+              class: 'tab',
               role: 'tab',
+              title: x.title,
               'aria-selected': String(i === current),
               onclick: () => {
                 current = i;
@@ -506,7 +507,7 @@ function stepsBlock(list) {
       ),
       h(
         'figure',
-        { class: 'journey-fig', role: 'tabpanel' },
+        { class: 'journey-fig tab-body', role: 'tabpanel' },
         j.summary ? h('figcaption', { class: 'topo-diff' }, j.summary) : null,
         h(
           'ol',

@@ -190,15 +190,28 @@ h2 { font-size: 18px; letter-spacing: -0.01em; }
 .note { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); max-width: 30ch; }
 .na { color: var(--faint); }
 
-/* ---------- topology ---------- */
-.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+/* ---------- tabs ----------
+   Folder tabs: one card, a tinted strip of tabs on top, the panel they switch below. The selected tab takes
+   the panel's colour, so it reads as part of the panel. Used by every block with tabs (the diagram, per-option
+   overview blocks, flows). Markup: .tabbed > nav.tabs > button.tab, then .tab-body. */
+.tabbed { border-radius: var(--radius); border: 1px solid var(--line); background: var(--panel); box-shadow: var(--shadow); overflow: hidden; }
+.tabs { display: flex; overflow-x: auto; background: var(--accent-soft); scrollbar-width: thin; }
 .tab {
-  max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); cursor: pointer; font-size: 13px;
+  flex: none; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 11px 20px; border: 0; border-radius: 0; background: transparent; color: var(--muted);
+  font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
 }
-.tab:hover { color: var(--ink); }
-.tab[aria-selected="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.tab:hover { color: var(--ink); background: color-mix(in srgb, var(--panel) 50%, transparent); }
+.tab[aria-selected="true"] { background: var(--panel); color: var(--ink); }
+.tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 .tab .tab-sel { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+/* The panel: its own frame goes, the card is the frame (beats the single-class rules of .topo, .journey-fig). */
+.tabbed > .tab-body { margin: 0; padding: 16px; border: 0; border-radius: 0; box-shadow: none; }
+/* A block inside a per-option tab drops its own card too, so there is one frame, not two. */
+.tab-body > :is(.table-wrap, .chart), .tab-body > div > :is(.topo, .btree-fig) { border-color: transparent; box-shadow: none; }
+.tab-body > .chart, .tab-body > div > :is(.topo, .btree-fig) { padding: 0; }
+
+/* ---------- topology ---------- */
 .topo { margin: 0; overflow: auto; padding: 16px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--panel); box-shadow: var(--shadow); text-align: center; }
 .topo-diff { margin: 0 0 10px; text-align: left; font-size: 13px; color: var(--muted); }
 .topo-empty { color: var(--muted); padding: 24px; }
@@ -552,10 +565,6 @@ body.closed .btn-dive { opacity: 0.8; }
 .code-pane.empty .pane-empty { margin: 0; padding: 40px 16px; text-align: center; color: var(--muted); }
 
 /* customer journeys */
-.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-.chip { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink); font-size: 14px; font-weight: 600; cursor: pointer; }
-.chip:hover { border-color: var(--accent); }
-.chip[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .journey-fig { margin: 0; padding: 16px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--panel); box-shadow: var(--shadow); overflow-x: auto; }
 .journey { list-style: none; margin: 0; padding: 4px 2px 6px; display: flex; gap: 30px; }
 .jstep { position: relative; flex: 0 0 170px; padding: 12px; border-radius: 10px; border: 1.5px solid var(--line-strong); background: var(--bg); display: grid; gap: 5px; align-content: start; }
