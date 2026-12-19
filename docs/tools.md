@@ -26,7 +26,7 @@ Opens a decision in the developer's browser.
 | `criteria` | no | ≤ 8 | Decision drivers to score the options against |
 | `topologyTitle` | no | ≤ 40 chars | What the diagram shows, e.g. "Service topology", "CI pipeline", "Module dependencies". Default: "Architecture" |
 | `currentTopology` | no | | The diagram as it is today |
-| `overview` | no | ≤ 6 sections, ≤ 8 blocks | The decision page's visual sections, shown before the option cards, composed for this decision: see below |
+| `overview` | no | ≤ 6 sections, ≤ 8 blocks | The decision page's visual sections, shown below the option cards, composed for this decision: see below |
 | `recommendation` | no | | `{ optionId, rationale (≤ 400) }`: shown, never preselected |
 
 arqui works for any area of software engineering, not only web apps: the diagram can be services, a CI

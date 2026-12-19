@@ -50,9 +50,8 @@ a card also highlights its column in the matrix and switches the diagram and the
 
 ## Overview
 
-Right after the question and the recommendation, **before the option cards**, the agent composes the
-sections that best compare **these** options, in the order that matters for this decision. Visuals come
-first so you see the comparison before reading the cards. A monorepo question might show the repository tree per option, then the CI
+Below the option cards, the agent composes the sections that best compare **these** options, in the order
+that matters for this decision. A monorepo question might show the repository tree per option, then the CI
 diagram, then how an endpoint change flows; a performance question might lead with metrics. The blocks are
 the same as on the [deep-dive pages](deep-dive.md#what-the-page-shows):
 
@@ -61,7 +60,7 @@ the same as on the [deep-dive pages](deep-dive.md#what-the-page-shows):
   follow the option you select.
 
 The comparison and the diagram below are part of the overview: the agent places them where they belong and
-names their sections. Without an overview they still come before the cards, comparison first.
+names their sections. Without an overview they still come after the cards, comparison first.
 
 ## Comparison
 

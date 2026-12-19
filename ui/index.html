@@ -36,7 +36,18 @@
 
     <aside id="rec" class="rec" aria-labelledby="rec-h" hidden></aside>
 
-    <!-- Visuals first: the agent composes sections here, around the comparison and the diagram (app.js renderOverview). -->
+    <section class="block" aria-labelledby="options-h">
+      <header class="block-head">
+        <h2 id="options-h">Options</h2>
+        <p class="hint">Click a card or press <kbd>1</kbd>–<kbd id="maxkey">3</kbd></p>
+      </header>
+      <fieldset class="options-set">
+        <legend class="visually-hidden">Choose an option</legend>
+        <div id="options" class="options"></div>
+      </fieldset>
+    </section>
+
+    <!-- Below the option cards: the agent composes sections here, around the comparison and the diagram (app.js renderOverview). -->
     <div id="overview" class="overview">
       <section id="matrix-block" class="block" aria-labelledby="matrix-h" hidden>
         <header class="block-head">
@@ -71,17 +82,6 @@
         </ul>
       </section>
     </div>
-
-    <section class="block" aria-labelledby="options-h">
-      <header class="block-head">
-        <h2 id="options-h">Options</h2>
-        <p class="hint">Click a card or press <kbd>1</kbd>–<kbd id="maxkey">3</kbd></p>
-      </header>
-      <fieldset class="options-set">
-        <legend class="visually-hidden">Choose an option</legend>
-        <div id="options" class="options"></div>
-      </fieldset>
-    </section>
   </main>
 
   <!-- The discussion panel is added by ui/panel.js (the same on every page). -->

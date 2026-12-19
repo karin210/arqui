@@ -121,7 +121,7 @@ same `runDecision`, then a simulated agent.
 | [`src/http.ts:112`](../src/http.ts#L112) | `handle`: the Host check (anti DNS-rebinding, L114), then routing |
 | [`src/http.ts:129`](../src/http.ts#L129) | `/d/<id>?t=<token>`: the page, only with the right token, with a strict CSP (L108) |
 | [`src/http.ts:94`](../src/http.ts#L94) | UI files are read **once** at startup (so the page always matches the server's code), and only by exact name (`ASSET_ROUTE`, L107) |
-| [`ui/index.html`](../ui/index.html) | The page skeleton: intro, recommendation, `#overview` (with the matrix and the diagram), the options, the decision bar |
+| [`ui/index.html`](../ui/index.html) | The page skeleton: intro, recommendation, the options, `#overview` (with the matrix and the diagram), the decision bar |
 | [`ui/shared.js:33`](../ui/shared.js#L33) | `api()`: every request carries the token in the `x-arqui-token` header |
 | [`ui/app.js:41`](../ui/app.js#L41) | `boot`: fetch the snapshot, mount the panel, render, start polling |
 | [`src/http.ts:154`](../src/http.ts#L154) → [`src/store.ts:439`](../src/store.ts#L439) | `GET /api/decisions/<id>` returns `snapshot()`. `?v=` returns `{ unchanged: true }` when nothing changed |
