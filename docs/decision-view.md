@@ -140,7 +140,8 @@ options next to the conversation.
   previous and next, <kbd>Enter</kbd> adds, <kbd>Esc</kbd> cancels.
   What is added is one line that says where it is, in the page's own words, then what it says, for example
   `[Comparison › row “Migration cost” › column “Migrate to jotai”] “2”`. While you point, clicks don't
-  select options or follow links. On narrow screens the panel steps aside until you're done.
+  select options or follow links. The panel and the decision bar are left out: over them the pointer looks
+  and works as usual, so the button turns the picker off again. On narrow screens the panel steps aside until you're done.
 - <kbd>Ctrl</kbd>+<kbd>Enter</kbd> sends, and <kbd>Esc</kbd> closes the panel.
 - The footer shows how many questions you have left (12 per decision).
 

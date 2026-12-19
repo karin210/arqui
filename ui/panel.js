@@ -171,11 +171,13 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
   }
 
   // ---------- the context picker: point at something on the page, it lands in the message ----------
+  // Not over the panel or the decision bar: nothing there to ask about, and they keep working as usual
+  // (this button turns the picker off again).
   function togglePicker() {
     if (isPicking()) return stopPicking();
     $('pick-btn').setAttribute('aria-pressed', 'true');
     startPicking({
-      exclude: [$('panel'), $('disc-btn')],
+      exclude: [$('panel'), $('disc-btn'), bar].filter(Boolean),
       onDone: (text) => {
         $('pick-btn').setAttribute('aria-pressed', 'false');
         if (text) askForSuggestions(text);

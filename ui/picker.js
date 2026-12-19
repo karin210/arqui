@@ -2,7 +2,8 @@
 // browser inspector's element picker: hover highlights the element under the pointer (margin,
 // border, padding and content boxes) and the keys walk the tree as in the Elements panel (← parent,
 // → first child, ↑ ↓ previous / next node). A click or Enter adds it; dragging over text adds the
-// selected text instead; Esc cancels. What is added is a line the
+// selected text instead; Esc cancels. The excluded parts (the discussion panel, the decision bar)
+// are left alone: no highlight there, and they work as usual. What is added is a line the
 // agent can place: where on the page (section, block, tab, table row and column, diagram node) and
 // what it says.
 // SECURITY: the page text is LLM-written: it is only read (textContent) and shown with text nodes.
@@ -16,12 +17,14 @@ export const stopPicking = () => active?.stop(null);
 
 /**
  * Start picking. `onDone(text)` gets the context line, or null when cancelled.
- * @param {{ exclude: Element[], onDone: (text: string | null) => void }} o
+ * @param {{ exclude: Element[], onDone: (text: string | null) => void }} o - `exclude`: parts of the
+ *   page that are not picked from; styles.css keeps their usual cursors
  */
 export function startPicking({ exclude, onDone }) {
   if (active) active.stop(null);
   const ui = buildUi();
-  const own = (n) => n instanceof Node && (ui.root.contains(n) || exclude.some((x) => x.contains(n)));
+  const outside = (n) => n instanceof Node && exclude.some((x) => x.contains(n));
+  const own = (n) => n instanceof Node && (ui.root.contains(n) || outside(n));
   let cur = null;
   let trail = null; // the deepest element of the current path: → walks back down it after ←
   let pointer = null; // last pointer position, to re-pick under it after a scroll
@@ -31,9 +34,9 @@ export function startPicking({ exclude, onDone }) {
     n instanceof Element && n !== document.documentElement && document.body.contains(n) && !own(n) && !/^(script|style|title|defs|desc)$/i.test(n.localName) && n.getClientRects().length > 0;
 
   function set(el) {
-    if (!el || el === cur) return void draw();
+    if (el === cur) return void draw();
     cur = el;
-    if (!trail || !el.contains(trail)) trail = el;
+    if (el && (!trail || !el.contains(trail))) trail = el;
     draw();
   }
 
@@ -74,17 +77,21 @@ export function startPicking({ exclude, onDone }) {
   }
 
   // ---------- pointer: hover picks, click adds; the page's own handlers never see these ----------
+  // Over an excluded part, nothing is highlighted: it looks and works as usual.
+  const under = (x, y) => {
+    const el = document.elementFromPoint(x, y);
+    return el && !own(el) ? el : null;
+  };
   function onMove(e) {
-    if (own(e.target)) return;
     pointer = { x: e.clientX, y: e.clientY };
+    if (outside(e.target)) return set(null);
     dragging = (e.buttons & 1) === 1;
-    const el = document.elementFromPoint(e.clientX, e.clientY);
-    if (el && !own(el)) set(el);
-    else draw();
+    set(under(e.clientX, e.clientY) ?? cur);
   }
   function onDown(e) {
-    // Back in the panel (to type, say): picking ends. The panel's own button toggles it itself.
-    if (exclude.some((x) => x.contains(e.target))) return void (e.target.closest?.('[data-pick-toggle]') || stop(null));
+    // A click in the panel or the bar (to type, to decide): picking ends and the click goes on as usual.
+    // The picker's own button toggles it itself.
+    if (outside(e.target)) return void (e.target.closest?.('[data-pick-toggle]') || stop(null));
     if (own(e.target)) return;
     e.stopPropagation(); // no option selection, diagram panning... but text can still be selected
   }
@@ -99,16 +106,15 @@ export function startPicking({ exclude, onDone }) {
       sel.removeAllRanges();
       return finish(anchor instanceof Element ? anchor : anchor.parentElement, text);
     }
-    const el = document.elementFromPoint(e.clientX, e.clientY);
-    finish(el && !own(el) ? el : cur);
+    finish(under(e.clientX, e.clientY) ?? cur);
   }
   const block = (e) => !own(e.target) && (e.preventDefault(), e.stopPropagation());
   const redraw = () => draw();
   // The page moved under a still pointer: what is under it now, as the inspector does.
   const onScroll = () => {
-    const el = pointer && !dragging ? document.elementFromPoint(pointer.x, pointer.y) : null;
-    if (el && !own(el)) set(el);
-    else draw();
+    if (!pointer || dragging) return draw();
+    const at = document.elementFromPoint(pointer.x, pointer.y);
+    set(outside(at) ? null : under(pointer.x, pointer.y) ?? cur);
   };
 
   const listeners = [
@@ -201,7 +207,6 @@ export function describe(el) {
   else if (el.closest('#rec')) add('Agent recommendation');
   else if (el.closest('.intro')) add('Introduction');
   else if (el.closest('.topbar')) add('Top bar');
-  else if (el.closest('.bar')) add('Decision bar');
   else if (el.closest('.toc')) add('Table of contents');
   if (section && !card) add(textOf(section.querySelector('h2')));
 

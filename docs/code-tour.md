@@ -162,11 +162,11 @@ same `runDecision`, then a simulated agent.
 | Read | What happens |
 |---|---|
 | [`ui/panel.js:21`](../ui/panel.js#L21) | `createPanel`: the same panel on every page. It builds its own markup (`mount`, L57) |
-| [`ui/panel.js:174`](../ui/panel.js#L174), [`:190`](../ui/panel.js#L190) | `togglePicker` → `askForSuggestions`: the button next to **Send** points at the page; the pick goes to the agent (`POST /question-suggestions`), and its two questions show as chips (`renderSuggest`, L215) that fill the message box (`addToMessage`, L250) |
+| [`ui/panel.js:176`](../ui/panel.js#L176), [`:192`](../ui/panel.js#L192) | `togglePicker` → `askForSuggestions`: the button next to **Send** points at the page; the pick goes to the agent (`POST /question-suggestions`), and its two questions show as chips (`renderSuggest`, L217) that fill the message box (`addToMessage`, L252) |
 | [`src/store.ts:320`](../src/store.ts#L320) | `addSuggestionRequest`: only the latest pick matters (an older unanswered one is superseded), delivered to the waiting agent like a question. The result asks for the suggestions first, without research ([`src/index.ts:166`](../src/index.ts#L166)); they come back as `suggestedQuestions` in `continue_decision` |
-| [`ui/picker.js:21`](../ui/picker.js#L21) | `startPicking`: the inspector's element picker. Capture-phase listeners keep clicks from the page; the keys walk the tree (`onKey`, L60); the four highlight boxes (`boxes`, L163) |
-| [`ui/picker.js:193`](../ui/picker.js#L193), [`:251`](../ui/picker.js#L251) | `describe` → `context`: where it is in the page's own words (section, block, tab, row and column, node), then its text |
-| [`ui/panel.js:482`](../ui/panel.js#L482) | `sendMessage`: `POST /messages` with `{ text, topic? }` or `{ threadId, text }` |
+| [`ui/picker.js:23`](../ui/picker.js#L23) | `startPicking`: the inspector's element picker. Capture-phase listeners keep clicks from the page, except over the panel and the decision bar (`exclude`); the keys walk the tree (`onKey`, L63); the four highlight boxes (`boxes`, L169) |
+| [`ui/picker.js:199`](../ui/picker.js#L199), [`:256`](../ui/picker.js#L256) | `describe` → `context`: where it is in the page's own words (section, block, tab, row and column, node), then its text |
+| [`ui/panel.js:484`](../ui/panel.js#L484) | `sendMessage`: `POST /messages` with `{ text, topic? }` or `{ threadId, text }` |
 | [`src/http.ts:209`](../src/http.ts#L209) | `handleAction`: Origin check (L210), JSON only, size limit, then the action. `messages` is at L246 |
 | [`src/store.ts:237`](../src/store.ts#L237) | `addDeveloperMessage`: limits (12 questions, 8 topics), a new thread `t1` with an auto-named topic (`autoTopic`, L228) |
 | [`src/store.ts:347`](../src/store.ts#L347) | `deliverQueued`: marks the message delivered and builds the `QuestionResult`. Since the agent is waiting, its `waiter` is called right away |
@@ -190,7 +190,7 @@ arrive about 2.5 s later.
 | [`src/schema.ts:204`](../src/schema.ts#L204) | `ContinueDecision`: `answers`, `revise` (patches, new options, recommendation, overview), `deepDives` |
 | [`src/handoff.ts:96`](../src/handoff.ts#L96) | `continueDecision`: apply, then either remind (something still open) or wait again |
 | [`src/store.ts:466`](../src/store.ts#L466) | `applyAgentReply`: **all or nothing**. Answers to cancelled questions are dropped; option patches are merged and the whole request is re-validated; deep dives are validated block by block |
-| [`ui/app.js:290`](../ui/app.js#L290), [`ui/panel.js:416`](../ui/panel.js#L416) | The page marks *New* / *Updated* options and shows a note in the thread |
+| [`ui/app.js:290`](../ui/app.js#L290), [`ui/panel.js:418`](../ui/panel.js#L418) | The page marks *New* / *Updated* options and shows a note in the thread |
 
 **The loop:** the agent keeps going in the same turn, so it calls `continue_decision` and waits again
 until the next question, a deep-dive request or the choice, calling `wait_decision` after each "still
@@ -202,7 +202,7 @@ waiting". See [Discussion](discussion.md).
 |---|---|
 | [`src/store.ts:347`](../src/store.ts#L347) | A question sent while the agent is busy stays undelivered (*Queued*) and is returned by the next `waitForNext` |
 | [`src/store.ts:368`](../src/store.ts#L368) | `unansweredQuestions`: what triggers the reminder in `continueDecision` |
-| [`ui/panel.js:520`](../ui/panel.js#L520) → [`src/store.ts:269`](../src/store.ts#L269) | Cancel: not delivered yet → removed (and the text given back); delivered → marked withdrawn, the answer dropped |
+| [`ui/panel.js:522`](../ui/panel.js#L522) → [`src/store.ts:269`](../src/store.ts#L269) | Cancel: not delivered yet → removed (and the text given back); delivered → marked withdrawn, the answer dropped |
 
 ---
 

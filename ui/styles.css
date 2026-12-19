@@ -677,9 +677,11 @@ body.closed .card-top h3 label { cursor: default; }
 /* ---------- context picker (ui/picker.js): the browser inspector's element picker ---------- */
 .composer-actions { display: flex; align-items: center; gap: 6px; flex: none; }
 .pick-btn[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
-html.picking, html.picking * { cursor: crosshair !important; }
-html.picking .picker, html.picking .picker * { cursor: default !important; }
-html.picking .picker button { cursor: pointer !important; }
+/* The crosshair everywhere but the parts it doesn't pick from (picker.js `exclude`): the discussion
+   panel, its button and the decision bar look and work as usual. */
+html.picking, html.picking *:not(.panel, .panel *, .disc-btn, .disc-btn *, .bar, .bar *) { cursor: crosshair !important; }
+/* No specificity: their own cursors (buttons, text boxes) win, and nothing inherits the crosshair. */
+:where(html.picking .panel, html.picking .disc-btn, html.picking .bar) { cursor: auto; }
 /* The inspector's colours: margin, border, padding, content. Opaque layers, translucent together. */
 .pick-box { position: fixed; inset: 0; z-index: 60; pointer-events: none; opacity: 0.55; }
 .pick-box > div { position: fixed; }

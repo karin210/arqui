@@ -37,6 +37,10 @@ browser's element picker works:
 While you point, clicks on the page do nothing else: no option gets selected, no link opens, the diagram
 doesn't pan. Scrolling still works, and the highlight follows what is under the pointer.
 
+The discussion panel and the decision bar at the bottom are left out: there is nothing in them to ask
+about. Over them nothing is highlighted, the pointer looks as usual, and they work as usual: a click there
+stops pointing and does what it normally does, so the button turns the picker off again.
+
 ### Suggested questions
 
 When you pick something, nothing is typed for you straight away. A box above the message field shows what
