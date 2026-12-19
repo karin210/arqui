@@ -635,6 +635,7 @@ async function send(kind) {
     if (r.status === 404) return showClosed('expired');
     throw new Error(j.error ?? `HTTP ${r.status}`);
   } catch (e) {
+    if (e instanceof TypeError) return showClosed('gone'); // fetch found no server: arqui has stopped
     setBusy(false);
     $('bar-error').textContent = `Could not send: ${e.message ?? e}. Try again.`;
     $('bar-error').hidden = false;
@@ -713,7 +714,7 @@ function startPolling() {
         await refresh();
         failures = 0;
       } catch {
-        if (++failures >= 3) showClosed('expired'); // the MCP process (and its server) is gone
+        if (++failures >= 3) showClosed('gone'); // the MCP process (and its server) is gone
       }
     }, POLL_MS)
   );
@@ -760,6 +761,7 @@ function wireStop() {
       if (r.status === 404) return showClosed('expired');
       throw new Error(j.error ?? `HTTP ${r.status}`);
     } catch (e) {
+      if (e instanceof TypeError) return showClosed('gone'); // fetch found no server: arqui has stopped
       btn.disabled = false;
       $('stop-label').textContent = 'Stop task';
       showBanner('err', 'Could not stop the task.', String(e.message ?? e));
@@ -768,36 +770,53 @@ function wireStop() {
 }
 
 function showStopped() {
-  close();
+  close('Stopped');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
   showBanner('warn', 'Task stopped.', 'The agent was told to stop working on this task and end its turn. You can close this tab.');
 }
 
 // ---------- end states ----------
-function close() {
+// `eyebrow`: what the label above the title says now ("Decision needed" while open).
+function close(eyebrow = 'Closed') {
   state.closed = true;
   document.body.classList.add('closed');
   state.timers.forEach(clearInterval);
   $('bar').hidden = true;
   $('stop-btn').hidden = true;
   $('timer').textContent = '';
+  document.querySelector('.eyebrow').textContent = eyebrow;
   applySelection(); // disables the radio inputs
   panel?.close(); // the discussion stays readable, but read-only
-  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-// `listening`: the agent was waiting for this click. If not (it stopped waiting when you left the
-// page), it learns of it when you next write in its chat.
+// After the developer sends their decision from this page: the answer appears where they clicked, in
+// place of the decision bar, rather than in a banner at the top they would have to scroll to.
+function receipt(kind, title, detail) {
+  close(kind === 'ok' ? 'Decided' : 'No decision');
+  $('bar').querySelector('.bar-inner').hidden = true;
+  const box = $('bar-done');
+  box.className = `bar-done ${kind}`;
+  box.replaceChildren(
+    h('span', { class: 'bar-done-icon', 'aria-hidden': 'true' }, kind === 'ok' ? '✓' : '–'),
+    h('div', { class: 'bar-done-text' }, h('p', { class: 'bar-done-title' }, title), h('p', { class: 'bar-done-detail' }, detail))
+  );
+  box.hidden = false;
+  $('bar').hidden = false;
+  box.focus({ preventScroll: true });
+}
+
+// `listening`: the agent was waiting for this click. If not (after Esc, say), it learns of it when
+// the developer next writes in its chat.
 const NOT_LISTENING = 'The agent isn’t waiting on this page right now: write to it in your terminal (even “continue”) and it picks this up.';
 
 function showDone(listening = true) {
-  const opt = optionById(state.selected);
-  close();
-  showBanner('ok', `Decision recorded: ${opt?.name ?? state.selected}`, listening ? 'The agent has your choice and will continue. You can close this tab.' : NOT_LISTENING);
+  const name = optionById(state.selected)?.name ?? state.selected;
+  if (listening) receipt('ok', `The agent got your decision: ${name}`, 'It’s carrying on in your terminal. You can close this tab.');
+  else receipt('ok', `Decision saved: ${name}`, NOT_LISTENING);
 }
 
 function showDismissed(listening = true) {
-  close();
-  showBanner('warn', 'No decision recorded.', listening ? 'The agent knows you skipped this and should ask you in chat. You can close this tab.' : NOT_LISTENING);
+  receipt('warn', 'No option chosen.', listening ? 'The agent knows, and will ask you in your terminal how to go on. You can close this tab.' : NOT_LISTENING);
 }
 
 const CLOSED = {
@@ -806,9 +825,11 @@ const CLOSED = {
   stopped: ['This task was stopped.', 'The agent was told to stop working on it.'],
   timeout: ['The agent stopped waiting.', 'It timed out before a choice was made. Ask it again to reopen the decision.'],
   expired: ['This decision is no longer available.', 'It expired, or the agent session that opened it has ended.'],
+  gone: ['arqui has stopped.', 'The agent session that opened this page ended, so nothing more can be sent from here. If you still need to decide, tell the agent in its chat.'],
 };
 function showClosed(status) {
-  close();
+  close(status === 'decided' ? 'Decided' : 'Closed');
+  window.scrollTo({ top: 0, behavior: 'smooth' }); // the banner is at the top
   let [title, detail] = CLOSED[status] ?? CLOSED.expired;
   if (state.closedVia === 'chat' && status === 'decided') {
     const opt = optionById(state.decidedOptionId);

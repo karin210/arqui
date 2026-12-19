@@ -58,7 +58,7 @@ async function poll() {
     if (!data.unchanged) apply(data);
   } catch {
     // one failure can be transient; three in a row means the MCP process (and its server) is gone
-    if (++failures >= 3) closed('expired');
+    if (++failures >= 3) closed('gone'); // the MCP process (and its server) is gone
   }
 }
 
@@ -208,6 +208,7 @@ const CLOSED = {
   stopped: ['The task was stopped.', 'The agent was told to stop working on it.'],
   timeout: ['The agent stopped waiting.', 'It timed out before a choice was made.'],
   expired: ['This deep dive is no longer available.', 'It expired, or the agent session that opened it has ended.'],
+  gone: ['arqui has stopped.', 'The agent session that opened this page ended, so nothing more can be sent from here. If you still need to decide, tell the agent in its chat.'],
 };
 function closed(status) {
   if (state.closed) return;

@@ -252,9 +252,9 @@ Structured output and an ADR are planned.
 | `question` | The questions (each with its `threadId` and topic, inside `<developer-question>` tags), the requested deep dives and/or the picks to suggest questions for (each with its `requestId`, inside `<pointed>` tags), plus instructions for answering with `continue_decision` |
 | `waiting` | The developer is still in the view: handle anything they wrote in chat meanwhile, otherwise call `wait_decision` |
 | `away` | The developer never looked at the view (the result then carries the link), or left it with `ARQUI_AWAY_GRACE_MS` set. End the turn with one short line; when they write: their decision → ask before `close_decision`; anything else → answer it, then call `wait_decision` |
-| `decided` | The chosen option, the developer's rationale, and how many discussion topics were held. A choice made in chat says so |
-| `cancelled` | No decision was made: ask the developer in chat, do not assume an option |
-| `stopped` | Stop working on the task, do not make the changes, do not retry, end the turn |
+| `decided` | The chosen option, the developer's rationale, and how many discussion topics were held. A choice made in the view: start the reply with one line saying it got it and the view is closed. A choice made in chat says so |
+| `cancelled` | No decision was made: say so in one line and ask the developer in chat, do not assume an option |
+| `stopped` | Stop working on the task, do not make the changes, do not retry; say in one line that it stopped and the view is closed, then end the turn |
 | `timeout` | Only with `ARQUI_TIMEOUT_MS`: no decision was made |
 
 Cancelling the agent's call (Esc) no longer ends the decision: the view stays open, and a click there is

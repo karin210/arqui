@@ -156,10 +156,18 @@ decision), **Not now** (no decision; the agent should ask you in chat), and **Co
 
 ## After it closes
 
-When the decision is made, dismissed or stopped, a banner explains what happened and the controls
-disappear. The discussion stays readable. If you click while the agent is paused, the banner says to tell
-it to continue in your terminal. If you answered in the chat instead, the banner says **Decided in the
-terminal: *option*** (or **Dismissed in the terminal**) and the card shows which option it was.
+When you confirm, the decision bar turns into the answer, right where you clicked: **The agent got your
+decision: *option*** and "It's carrying on in your terminal. You can close this tab." **Not now** shows
+**No option chosen** in the same place. The label above the title changes from "Decision needed" to
+"Decided" (or "No decision"), the controls are disabled, and the discussion stays readable. If the agent
+wasn't waiting on the page (after Esc, say), the bar says to write to it in your terminal instead.
 
-If the agent session ends, the page notices within a few seconds and says the decision is no longer
-available.
+The agent also says it in its chat: one line that it got your decision and the view is closed (or that
+nothing was chosen, or that it stopped), before it carries on.
+
+Other endings show a banner at the top: **Task stopped**; **Decided in the terminal: *option*** (or
+**Dismissed in the terminal**) if you answered in the chat, with the card showing which option it was; and
+**arqui has stopped** if the agent session that opened the page ended. The page notices that within a few
+seconds, or as soon as you try to send something, and tells you to give your answer in the agent's chat
+instead. The agent is told the same: if an arqui call fails because the server stopped, it says so in the
+chat and asks for your choice there.

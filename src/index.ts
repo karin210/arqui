@@ -51,7 +51,9 @@ export const INSTRUCTIONS =
   'That covers the developer asking "X or Y?", "how should we...?" or "what are our options for...?", and your ' +
   'own task reaching a fork with real trade-offs. Answer in the chat instead when there is one clear path, ' +
   "the choice is small and easy to change (naming, a local refactor), the codebase's own patterns already " +
-  'settle it, the developer already chose or left it to you, or you already showed that comparison in this task.';
+  'settle it, the developer already chose or left it to you, or you already showed that comparison in this task.\n\n' +
+  'If an arqui tool call fails because the server stopped or disconnected while a decision is open, tell the developer ' +
+  'in the chat that the decision view has stopped and ask for their choice there; never assume one.';
 
 function createServer(): McpServer {
   const server = new McpServer({ name: 'arqui', version: '0.1.0' }, { instructions: INSTRUCTIONS });
@@ -260,7 +262,9 @@ function describeChoice(d: PendingDecision, outcome: Extract<Outcome, { status: 
   const opt = d.request.options.find((o) => o.id === outcome.optionId);
   const name = `"${opt?.name ?? outcome.optionId}" (optionId: ${outcome.optionId})`;
   return [
-    outcome.via === 'chat' ? `Recorded: the developer chose ${name} in chat. The decision view is closed.` : `The developer chose ${name}.`,
+    outcome.via === 'chat'
+      ? `Recorded: the developer chose ${name} in chat. The decision view is closed.`
+      : `The developer chose ${name} in the decision view, which is now closed. Start your reply with one short line saying you got it, e.g. "Got your decision: ${opt?.name ?? outcome.optionId}. The decision view is closed.", then carry on.`,
     outcome.rationale ? `Their rationale: ${outcome.rationale}` : 'They gave no rationale.',
     d.threads.length ? `${d.threads.length} discussion topic(s) were held; they will be part of the ADR.` : '',
     '(ADR generation arrives in the next step.)',
@@ -289,15 +293,15 @@ function describe(d: PendingDecision, outcome: WaitResult): string {
       return describeChoice(d, outcome);
     case 'cancelled':
       if (outcome.via === 'chat') return 'Recorded: the developer declined to choose in chat. The decision view is closed. NO decision was made: ask them how to proceed and do not assume an option.';
-      return 'The developer closed the decision view without choosing. NO decision was made: ask them in chat how to proceed and do not assume an option.';
+      return 'The developer closed the decision view without choosing ("Not now"); the view is closed. NO decision was made: say so in one short line and ask them in chat how to proceed; do not assume an option.';
     case 'stopped':
       return (
         'The developer pressed "Stop task" in the decision view. STOP working on this task now: do not make any of the ' +
         'proposed changes, do not call request_decision again, and do not continue with follow-up steps. Reply in one ' +
-        'short sentence acknowledging that you stopped, then end your turn.'
+        'short sentence acknowledging that you stopped and that the decision view is closed, then end your turn.'
       );
     case 'timeout':
-      return `No choice was made within ${formatDuration(DEFAULT_TIMEOUT_MS ?? 0)}. NO decision was made: ask the developer in chat instead of assuming an option.`;
+      return `No choice was made within ${formatDuration(DEFAULT_TIMEOUT_MS ?? 0)}, so the decision view closed. NO decision was made: tell the developer so in one short line and ask them in chat instead of assuming an option.`;
   }
 }
 
