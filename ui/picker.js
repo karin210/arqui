@@ -1,10 +1,10 @@
 // arqui context picker: the discussion panel's "point at something" button. It works like the
 // browser inspector's element picker: hover highlights the element under the pointer (margin,
-// border, padding and content boxes, and a tag · size label), a bar at the bottom shows its path
-// as breadcrumbs, and the keys walk the tree as in the Elements panel (← parent, → first child,
-// ↑ ↓ previous / next node). A click, Enter or a breadcrumb adds it; dragging over text adds the
-// selected text instead. What is added is a line the agent can place: where on the page (section,
-// block, tab, table row and column, diagram node) and what it says.
+// border, padding and content boxes) and the keys walk the tree as in the Elements panel (← parent,
+// → first child, ↑ ↓ previous / next node). A click or Enter adds it; dragging over text adds the
+// selected text instead; Esc cancels. What is added is a line the
+// agent can place: where on the page (section, block, tab, table row and column, diagram node) and
+// what it says.
 // SECURITY: the page text is LLM-written: it is only read (textContent) and shown with text nodes.
 import { h } from './shared.js';
 
@@ -23,10 +23,9 @@ export function startPicking({ exclude, onDone }) {
   const ui = buildUi();
   const own = (n) => n instanceof Node && (ui.root.contains(n) || exclude.some((x) => x.contains(n)));
   let cur = null;
-  let trail = null; // the deepest element of the current path: walking up keeps it in the breadcrumbs
+  let trail = null; // the deepest element of the current path: → walks back down it after ←
   let pointer = null; // last pointer position, to re-pick under it after a scroll
   let dragging = false;
-  let hoverCrumb = null; // a breadcrumb under the pointer previews its element
 
   const pickable = (n) =>
     n instanceof Element && n !== document.documentElement && document.body.contains(n) && !own(n) && !/^(script|style|title|defs|desc)$/i.test(n.localName) && n.getClientRects().length > 0;
@@ -36,44 +35,16 @@ export function startPicking({ exclude, onDone }) {
     cur = el;
     if (!trail || !el.contains(trail)) trail = el;
     draw();
-    crumbs();
   }
 
   function draw() {
-    const el = hoverCrumb ?? cur;
-    ui.box.hidden = ui.tip.hidden = !el || dragging;
-    if (!el || dragging) return;
-    boxes(el, ui);
-    tip(el, ui);
-  }
-
-  // ---------- breadcrumbs: the path from <body> to the element, as in the Elements panel ----------
-  function crumbs() {
-    const path = [];
-    for (let n = trail; n && n !== document.documentElement; n = n.parentElement) path.unshift(n);
-    const deeper = (n) => n !== cur && cur?.contains(n);
-    ui.path.replaceChildren(
-      ...path.map((n) =>
-        h(
-          'button',
-          {
-            type: 'button',
-            class: `pick-crumb${n === cur ? ' is-current' : ''}${deeper(n) ? ' is-deeper' : ''}`,
-            title: 'Add this element',
-            onpointerenter: () => ((hoverCrumb = n), draw()),
-            onpointerleave: () => ((hoverCrumb = null), draw()),
-            onclick: () => finish(n),
-          },
-          tagLabel(n)
-        )
-      )
-    );
-    ui.path.querySelector('.is-current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    ui.what.textContent = cur ? describe(cur).where || 'Page' : 'Hover the page, or press ↓';
+    ui.box.hidden = !cur || dragging;
+    if (!cur || dragging) return;
+    boxes(cur, ui);
   }
 
   // ---------- keys: the Elements panel's tree navigation ----------
-  // → goes back down the breadcrumbs first, as the Elements panel re-expands the path you came up.
+  // → goes back down the path you came up first, as the Elements panel re-expands it.
   const firstChild = (n) => [...n.children].find((c) => pickable(c) && c.contains(trail)) ?? [...n.children].find(pickable);
   const prevNode = (n) => {
     for (let s = n.previousElementSibling; s; s = s.previousElementSibling) if (pickable(s)) return s;
@@ -97,7 +68,6 @@ export function startPicking({ exclude, onDone }) {
     if (!cur) return set(document.querySelector('main') ?? document.body);
     const next = go(cur);
     if (next) {
-      hoverCrumb = null;
       set(next);
       next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
@@ -136,7 +106,7 @@ export function startPicking({ exclude, onDone }) {
   const redraw = () => draw();
   // The page moved under a still pointer: what is under it now, as the inspector does.
   const onScroll = () => {
-    const el = pointer && !hoverCrumb && !dragging ? document.elementFromPoint(pointer.x, pointer.y) : null;
+    const el = pointer && !dragging ? document.elementFromPoint(pointer.x, pointer.y) : null;
     if (el && !own(el)) set(el);
     else draw();
   };
@@ -156,7 +126,6 @@ export function startPicking({ exclude, onDone }) {
   ];
   for (const [t, f] of listeners) window.addEventListener(t, f, { capture: true });
   document.documentElement.classList.add('picking');
-  ui.cancel.addEventListener('click', () => stop(null));
 
   function finish(el, selected) {
     if (!el) return;
@@ -175,7 +144,6 @@ export function startPicking({ exclude, onDone }) {
   const api = { stop };
   active = api;
   document.body.append(ui.root);
-  crumbs();
   draw();
   return api;
 }
@@ -188,24 +156,7 @@ function buildUi() {
   const padding = layer('padding');
   const content = layer('content');
   const box = h('div', { class: 'pick-box', 'aria-hidden': 'true', hidden: true }, margin, border, padding, content);
-  const tip = h('div', { class: 'pick-tip', 'aria-hidden': 'true', hidden: true });
-  const path = h('nav', { class: 'pick-path', 'aria-label': 'Element path' });
-  const what = h('p', { class: 'pick-what', 'aria-live': 'polite' });
-  const cancel = h('button', { type: 'button', class: 'btn btn-ghost pick-cancel' }, 'Cancel');
-  const bar = h(
-    'div',
-    { class: 'pick-bar', role: 'dialog', 'aria-label': 'Pick an element to add to your message' },
-    h('div', { class: 'pick-row' }, h('p', { class: 'pick-title' }, 'Point at what you mean'), what, cancel),
-    path,
-    h(
-      'p',
-      { class: 'pick-keys' },
-      'Click to add it, or drag over text to add just that · ',
-      h('kbd', {}, '←'), ' parent ', h('kbd', {}, '→'), ' child ', h('kbd', {}, '↑'), h('kbd', {}, '↓'), ' previous / next · ',
-      h('kbd', {}, 'Enter'), ' add · ', h('kbd', {}, 'Esc'), ' cancel'
-    )
-  );
-  return { root: h('div', { class: 'picker' }, box, tip, bar), box, margin, border, padding, content, tip, path, what, cancel };
+  return { root: h('div', { class: 'picker' }, box), box, margin, border, padding, content };
 }
 
 // The four boxes of the inspector's highlight. Sizes go through the CSSOM (the CSP).
@@ -228,35 +179,6 @@ function boxes(el, ui) {
   place(ui.border, r.left, r.top, r.width, r.height);
   place(ui.padding, r.left + bd.l, r.top + bd.t, r.width - bd.l - bd.r, r.height - bd.t - bd.b);
   place(ui.content, r.left + bd.l + pd.l, r.top + bd.t + pd.t, r.width - bd.l - bd.r - pd.l - pd.r, r.height - bd.t - bd.b - pd.t - pd.b);
-}
-
-// The label above (or below) the element: tag#id.class, its size, and where it is on the page.
-function tip(el, ui) {
-  const r = el.getBoundingClientRect();
-  const { where } = describe(el);
-  ui.tip.replaceChildren(
-    h('span', { class: 'pick-tip-tag' }, tagLabel(el, true)),
-    h('span', { class: 'pick-tip-size' }, `${round(r.width)} × ${round(r.height)}`),
-    where ? h('span', { class: 'pick-tip-where' }, where) : null
-  );
-  const tw = ui.tip.offsetWidth;
-  const th = ui.tip.offsetHeight;
-  const below = r.top - th - 8 < 0;
-  ui.tip.style.left = `${Math.min(Math.max(4, r.left), innerWidth - tw - 4)}px`;
-  ui.tip.style.top = `${below ? Math.min(r.bottom + 8, innerHeight - th - 4) : r.top - th - 8}px`;
-}
-
-const round = (n) => Math.round(n * 100) / 100;
-
-function tagLabel(el, long = false) {
-  const cls = [...el.classList].filter((c) => !c.startsWith('pick-'));
-  return h(
-    'span',
-    { class: 'pick-tag' },
-    h('span', { class: 'pick-t-name' }, el.localName),
-    el.id ? h('span', { class: 'pick-t-id' }, `#${el.id}`) : null,
-    cls.length ? h('span', { class: 'pick-t-cls' }, `.${cls.slice(0, long ? 4 : 2).join('.')}${cls.length > (long ? 4 : 2) ? '…' : ''}`) : null
-  );
 }
 
 // ---------- what gets added to the message ----------

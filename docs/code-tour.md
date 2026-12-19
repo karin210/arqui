@@ -164,8 +164,8 @@ same `runDecision`, then a simulated agent.
 | [`ui/panel.js:21`](../ui/panel.js#L21) | `createPanel`: the same panel on every page. It builds its own markup (`mount`, L57) |
 | [`ui/panel.js:174`](../ui/panel.js#L174), [`:190`](../ui/panel.js#L190) | `togglePicker` → `askForSuggestions`: the button next to **Send** points at the page; the pick goes to the agent (`POST /question-suggestions`), and its two questions show as chips (`renderSuggest`, L215) that fill the message box (`addToMessage`, L250) |
 | [`src/store.ts:320`](../src/store.ts#L320) | `addSuggestionRequest`: only the latest pick matters (an older unanswered one is superseded), delivered to the waiting agent like a question. The result asks for the suggestions first, without research ([`src/index.ts:166`](../src/index.ts#L166)); they come back as `suggestedQuestions` in `continue_decision` |
-| [`ui/picker.js:21`](../ui/picker.js#L21) | `startPicking`: the inspector's element picker. Capture-phase listeners keep clicks from the page; the keys walk the tree (`onKey`, L89); the four highlight boxes (`boxes`, L212) |
-| [`ui/picker.js:271`](../ui/picker.js#L271), [`:329`](../ui/picker.js#L329) | `describe` → `context`: where it is in the page's own words (section, block, tab, row and column, node), then its text |
+| [`ui/picker.js:21`](../ui/picker.js#L21) | `startPicking`: the inspector's element picker. Capture-phase listeners keep clicks from the page; the keys walk the tree (`onKey`, L60); the four highlight boxes (`boxes`, L163) |
+| [`ui/picker.js:193`](../ui/picker.js#L193), [`:251`](../ui/picker.js#L251) | `describe` → `context`: where it is in the page's own words (section, block, tab, row and column, node), then its text |
 | [`ui/panel.js:482`](../ui/panel.js#L482) | `sendMessage`: `POST /messages` with `{ text, topic? }` or `{ threadId, text }` |
 | [`src/http.ts:209`](../src/http.ts#L209) | `handleAction`: Origin check (L210), JSON only, size limit, then the action. `messages` is at L246 |
 | [`src/store.ts:237`](../src/store.ts#L237) | `addDeveloperMessage`: limits (12 questions, 8 topics), a new thread `t1` with an auto-named topic (`autoTopic`, L228) |

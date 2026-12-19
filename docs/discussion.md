@@ -28,13 +28,11 @@ use the button next to **Send** (the inspector's "select an element" icon) and p
 browser's element picker works:
 
 - hover the page: the element under the pointer is highlighted with its margin, border, padding and content
-  boxes, and a label gives its tag, size and place on the page;
-- a bar at the bottom shows its path as breadcrumbs, like the Elements panel; walking up keeps the deeper
-  crumbs visible, dimmed;
+  boxes;
 - the keys walk the page like the Elements tree: <kbd>←</kbd> parent, <kbd>→</kbd> child (back down the path
   you came up), <kbd>↑</kbd> <kbd>↓</kbd> previous and next element;
-- a click, <kbd>Enter</kbd> or a breadcrumb adds the element; dragging over text adds just that text;
-  <kbd>Esc</kbd>, **Cancel**, the button again or a click back in the panel stops without adding anything.
+- a click or <kbd>Enter</kbd> adds the element; dragging over text adds just that text;
+  <kbd>Esc</kbd>, the button again or a click back in the panel stops without adding anything.
 
 While you point, clicks on the page do nothing else: no option gets selected, no link opens, the diagram
 doesn't pan. Scrolling still works, and the highlight follows what is under the pointer.
