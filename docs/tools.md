@@ -71,6 +71,8 @@ graph per option keeps the payload small: in a real session, the diagrams were 4
 
 ```json
 [
+  { "title": "Before you start", "placement": "before", "blocks": [
+    { "kind": "text", "data": { "tone": "warning", "markdown": "Whatever you choose: ..." } } ] },
   { "title": "How the code is organised", "blocks": [
     { "kind": "tree", "perOption": { "today": { "items": [] }, "monorepo": { "items": [] } } } ] },
   { "title": "Repositories and CI", "blocks": [{ "kind": "diagram" }] },
@@ -87,6 +89,9 @@ graph per option keeps the payload small: in a real session, the diagrams were 4
 - Two **built-ins** can be placed, each alone in its section: `{ "kind": "comparison" }` (the criteria
   matrix) and `{ "kind": "diagram" }` (the topology). The section title becomes their heading. Built-ins
   that aren't placed come after the agent's sections, so nothing the agent sent is lost.
+- Sections go **below the option cards**. A section with `"placement": "before"` goes **above** them: it
+  is for what applies whatever the developer picks (prerequisites, setup, warnings), so its blocks use
+  `data` only (no `perOption`) and it can't hold a built-in. Comparisons always come after the cards.
 - Without `overview`, the page shows the comparison and the diagram, as before.
 
 ### Validation

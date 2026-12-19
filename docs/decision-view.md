@@ -63,6 +63,12 @@ the same as on the [deep-dive pages](deep-dive.md#what-the-page-shows):
 The comparison and the diagram below are part of the overview: the agent places them where they belong and
 names their sections. Without an overview they still come after the cards, comparison first.
 
+### Before you start
+
+What applies **whatever you pick** (prerequisites, setup, warnings) goes **above** the option cards, right
+after the recommendation, so you read it before comparing. The agent marks those sections with
+`placement: "before"`. They show one thing for everyone: no per-option tabs, no comparison or diagram.
+
 ## Comparison
 
 A matrix of criteria × options:

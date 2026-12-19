@@ -237,6 +237,19 @@
   },
   "overview": [
     {
+      "title": "Before you start",
+      "placement": "before",
+      "blocks": [
+        {
+          "kind": "text",
+          "data": {
+            "tone": "warning",
+            "markdown": "Whatever you choose:\n- **Stop hand-editing** `shop-web/types/api.ts`: it gets replaced either way.\n- Turn on **branch protection** for `main` in both repos, so CI must pass before a merge.\n- Agree on the Go structs as the single source of the API types: both options generate from them."
+          }
+        }
+      ]
+    },
+    {
       "title": "Where the friction is",
       "blocks": [
         {

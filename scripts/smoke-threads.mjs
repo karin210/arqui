@@ -447,7 +447,8 @@ const check = (name, ok, extra = '') => {
   const run = runDecision(mono, { onReady: ready });
   const info = await readyP;
   let st = await snap(info);
-  const ov = st.request.overview;
+  check('a "before" section keeps its placement (the page shows it above the cards)', st.request.overview[0].title === 'Before you start' && st.request.overview[0].placement === 'before');
+  const ov = st.request.overview.slice(1);
   check('snapshot carries the overview in the agent\'s order', ov.map((x) => x.title).join('|') === 'Where the friction is|How the code is organised|Repositories and CI|A change to an endpoint|How they score');
   check('per-option blocks keep their keys, "today" included', Object.keys(ov[1].blocks[0].perOption).join() === 'today,split-codegen,monorepo');
   check('built-ins are placed as their own sections', ov[2].blocks[0].kind === 'diagram' && ov[4].blocks[0].kind === 'comparison');
@@ -484,6 +485,10 @@ const check = (name, ok, extra = '') => {
   check('files blocks are for deep dives only', !files.success);
   const neither = DecisionRequest.safeParse({ ...mono, overview: [{ title: 'a', blocks: [{ kind: 'text' }] }] });
   check('a block without data or perOption -> rejected', !neither.success && neither.error.issues.some((i) => i.message.includes('either data')));
+  const beforeTabs = DecisionRequest.safeParse({ ...mono, overview: [{ title: 'a', placement: 'before', blocks: [{ kind: 'text', perOption: { monorepo: { markdown: 'x' } } }] }] });
+  check('a "before" section with per-option tabs -> rejected', !beforeTabs.success && beforeTabs.error.issues.some((i) => i.message.includes('use data, not perOption')));
+  const beforeBuiltin = DecisionRequest.safeParse({ ...mono, overview: [{ title: 'a', placement: 'before', blocks: [{ kind: 'comparison' }] }] });
+  check('a built-in in a "before" section -> rejected', !beforeBuiltin.success && beforeBuiltin.error.issues.some((i) => i.message.includes('goes below the cards')));
   await http('POST', `/api/decisions/${info.id}/cancel`, { token: info.token, body: {} });
   await ok;
 }

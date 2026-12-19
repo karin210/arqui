@@ -63,7 +63,7 @@ function createServer(): McpServer {
         'continue_decision (the view stays open). Research narrowly first: grep and read only the code the decision touches, ' +
         'not whole docs or journals; at most one or two web lookups. Diagram: currentTopology is today; each option.topology ' +
         'lists only what changes (new/changed nodes, new edges, removeNodes, removeEdges). Compose overview (shown below the option cards, comparing ' +
-        'THESE options: trees, sequences, metrics, data models...) with the formats from get_block_catalog. ' +
+        'THESE options: trees, sequences, metrics, data models...) with the formats from get_block_catalog; what applies whatever is chosen (prerequisites, setup) goes above the cards with placement "before". ' +
         NO_TIME_ESTIMATES,
       inputSchema: DecisionRequest,
     },

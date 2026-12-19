@@ -99,7 +99,7 @@ function applySnapshot(data) {
   if (requestChanged) renderDecision();
   panel.update(data);
   // project references -> editor links (only real files / defined symbols are linked)
-  for (const id of ['context', 'rec', 'options', 'overview']) enhanceRefs($(id));
+  for (const id of ['context', 'rec', 'preface', 'options', 'overview']) enhanceRefs($(id));
   renderDiveStatus();
   renderStatus();
   if (data.status !== 'pending' && !state.closed) showClosed(data.status);
@@ -350,37 +350,47 @@ function renderMatrix() {
 // Below the option cards, the agent composes sections that compare THESE options, from the same
 // blocks as the deep dives. A block shows one thing for all options, or one per option as tabs.
 // The criteria matrix and the diagram are built-ins it can place; the ones it doesn't come last.
+// Sections with placement "before" (what applies whatever is chosen) go above the cards, in #preface.
 function renderOverview() {
   const builtin = { comparison: $('matrix-block'), diagram: $('topo-block') };
   const placed = [];
+  const before = [];
   state.overviewDraws = [];
   state.diagramTitle = null;
   $('matrix-h').textContent = 'Comparison';
   const nodes = (state.req.overview ?? []).map((sec, i) => {
-    const only = sec.blocks.length === 1 ? sec.blocks[0] : null;
-    if (only && builtin[only.kind]) {
-      placed.push(only.kind);
-      if (only.kind === 'comparison') $('matrix-h').textContent = sec.title;
-      else state.diagramTitle = sec.title;
-      return builtin[only.kind];
-    }
-    const items = sec.blocks
-      .map((b, j) => {
-        const body = b.perOption ? perOptionBlock(b, `${i}.${j}`) : renderBlock(b, b.data);
-        return body ? h('div', { class: `dblock k-${b.kind}` }, b.title ? h('h3', { class: 'dblock-h' }, b.title) : null, body) : null;
-      })
-      .filter(Boolean);
-    if (!items.length) return null;
-    const id = `ov${i + 1}`;
-    return h(
-      'section',
-      { class: 'block dsec', id, 'aria-labelledby': `${id}-h` },
-      h('header', { class: 'block-head' }, h('h2', { id: `${id}-h` }, sec.title)),
-      h('div', { class: `dgrid n${items.length}` }, items)
-    );
+    const node = overviewSection(sec, i, builtin, placed);
+    if (node && sec.placement === 'before') return void before.push(node);
+    return node;
   });
   const rest = Object.keys(builtin).filter((k) => !placed.includes(k)).map((k) => builtin[k]);
+  $('preface').replaceChildren(...before);
   $('overview').replaceChildren(...nodes.filter(Boolean), ...rest);
+}
+
+// One overview section: a built-in moved into place (it is alone in its section), or the agent's blocks.
+function overviewSection(sec, i, builtin, placed) {
+  const only = sec.blocks.length === 1 ? sec.blocks[0] : null;
+  if (only && builtin[only.kind]) {
+    placed.push(only.kind);
+    if (only.kind === 'comparison') $('matrix-h').textContent = sec.title;
+    else state.diagramTitle = sec.title;
+    return builtin[only.kind];
+  }
+  const items = sec.blocks
+    .map((b, j) => {
+      const body = b.perOption ? perOptionBlock(b, `${i}.${j}`) : renderBlock(b, b.data);
+      return body ? h('div', { class: `dblock k-${b.kind}` }, b.title ? h('h3', { class: 'dblock-h' }, b.title) : null, body) : null;
+    })
+    .filter(Boolean);
+  if (!items.length) return null;
+  const id = `ov${i + 1}`;
+  return h(
+    'section',
+    { class: 'block dsec', id, 'aria-labelledby': `${id}-h` },
+    h('header', { class: 'block-head' }, h('h2', { id: `${id}-h` }, sec.title)),
+    h('div', { class: `dgrid n${items.length}` }, items)
+  );
 }
 
 // One block per option (and maybe "today"), as tabs. Follows the selected option.

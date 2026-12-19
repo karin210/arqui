@@ -5,7 +5,7 @@ the server, the agent calls it, the page opens, the first question, answers, dee
 the clean-up. Each stop lists **what to read** (file and line), **what happens**, and a **check** you can
 run to see it for yourself.
 
-Line numbers are for commit `d946ea2`; they drift as the code changes, so search for the function name if
+Line numbers match the code as of this tour's last update; they drift as the code changes, so search for the function name if
 a line doesn't match. For the big picture first, read [How it works](how-it-works.md).
 
 ## The map
@@ -64,9 +64,9 @@ code and decides to hand the decision over.
 |---|---|
 | [`src/index.ts:56`](../src/index.ts#L56) | The `request_decision` description: when to use it, research narrowly, diagrams as changes, no time estimates |
 | [`src/index.ts:42`](../src/index.ts#L42) | `get_block_catalog`: the agent calls it first when it wants to compose the page. It records the time (`catalogFetchedAt`, L37) |
-| [`src/blocks.ts:426`](../src/blocks.ts#L426) | `fullCatalogText()`: what the catalog returns, the overview rules, the deep-dive format, hints and every block format |
+| [`src/blocks.ts:432`](../src/blocks.ts#L432) | `fullCatalogText()`: what the catalog returns, the overview rules, the deep-dive format, hints and every block format |
 | [`src/blocks.ts:86`](../src/blocks.ts#L86) | `BLOCKS`: the 16 block kinds. Each has a zod `schema` (to validate) and a `spec` (what the agent is told) |
-| [`src/blocks.ts:403`](../src/blocks.ts#L403) | `ARCHETYPES`: which blocks suit which kind of decision |
+| [`src/blocks.ts:409`](../src/blocks.ts#L409) | `ARCHETYPES`: which blocks suit which kind of decision |
 | [`src/blocks.ts:270`](../src/blocks.ts#L270) | `NO_TIME_ESTIMATES`: the rule repeated wherever the agent writes content |
 
 **Check:** `echo {} > empty.json && node scripts/call.mjs empty.json get_block_catalog` prints the catalog.
@@ -85,7 +85,7 @@ browser tab open.
 | [`src/schema.ts:58`](../src/schema.ts#L58) | `OptionFields`: an option. `topology` is a **change** to today's diagram (`TopologyChange`, L36) |
 | [`src/schema.ts:119`](../src/schema.ts#L119) | `DecisionRequest` and its `superRefine`: unique ids, scores pointing at real criteria, the recommendation pointing at a real option |
 | [`src/schema.ts:86`](../src/schema.ts#L86) | `checkTopologies`: every option's changes must make sense against `currentTopology` |
-| [`src/blocks.ts:359`](../src/blocks.ts#L359) | `checkOverview`: overview blocks, per-option keys, the built-ins, and each block's data against its kind (errors carry the expected format) |
+| [`src/blocks.ts:362`](../src/blocks.ts#L362) | `checkOverview`: overview blocks, per-option keys, the built-ins, and each block's data against its kind (errors carry the expected format) |
 | [`src/common.ts`](../src/common.ts) | Shared pieces: `Id`, `Change`, `checkGraph`, `RelPath`, `formatIssues` |
 
 If anything is wrong the SDK returns the zod issues to the agent and **nothing opens**.
@@ -121,18 +121,18 @@ same `runDecision`, then a simulated agent.
 | [`src/http.ts:112`](../src/http.ts#L112) | `handle`: the Host check (anti DNS-rebinding, L114), then routing |
 | [`src/http.ts:129`](../src/http.ts#L129) | `/d/<id>?t=<token>`: the page, only with the right token, with a strict CSP (L108) |
 | [`src/http.ts:94`](../src/http.ts#L94) | UI files are read **once** at startup (so the page always matches the server's code), and only by exact name (`ASSET_ROUTE`, L107) |
-| [`ui/index.html`](../ui/index.html) | The page skeleton: intro with the recommendation beside it, the options, `#overview` (with the matrix and the diagram), the decision bar |
+| [`ui/index.html`](../ui/index.html) | The page skeleton: intro with the recommendation beside it, `#preface` (overview sections with placement "before"), the options, `#overview` (with the matrix and the diagram), the decision bar |
 | [`ui/shared.js:33`](../ui/shared.js#L33) | `api()`: every request carries the token in the `x-arqui-token` header |
 | [`ui/app.js:41`](../ui/app.js#L41) | `boot`: fetch the snapshot, mount the panel, render, start polling |
 | [`src/http.ts:154`](../src/http.ts#L154) → [`src/store.ts:439`](../src/store.ts#L439) | `GET /api/decisions/<id>` returns `snapshot()`. `?v=` returns `{ unchanged: true }` when nothing changed |
 | [`src/store.ts:462`](../src/store.ts#L462) → [`src/schema.ts:244`](../src/schema.ts#L244) | `pageRequest` expands each option's diagram changes into a full graph (`expandTopology`) and applies block defaults |
 | [`ui/app.js:80`](../ui/app.js#L80) | `applySnapshot`: re-renders only what changed |
-| [`ui/app.js:118`](../ui/app.js#L118) | `renderDecision`: recommendation (L144), cards (L165), overview (L353), matrix (L298), diagram tabs (L423) |
-| [`ui/app.js:353`](../ui/app.js#L353), [`:387`](../ui/app.js#L387) | The composed overview: the agent's sections, per-option tabs, and the matrix and diagram moved into place |
+| [`ui/app.js:118`](../ui/app.js#L118) | `renderDecision`: recommendation (L144), cards (L165), overview (L354), matrix (L298), diagram tabs (L433) |
+| [`ui/app.js:354`](../ui/app.js#L354), [`:397`](../ui/app.js#L397) | The composed overview: the agent's sections, per-option tabs, and the matrix and diagram moved into place |
 | [`ui/blocks.js:9`](../ui/blocks.js#L9), [`:30`](../ui/blocks.js#L30) | `RENDER` and `renderBlock`: one renderer per block kind, shared with the deep dives |
 | [`ui/shared.js:156`](../ui/shared.js#L156), [`:288`](../ui/shared.js#L288) | `diagram` and `layout`: the in-house layered graph layout and the edge diff against today |
-| [`ui/app.js:466`](../ui/app.js#L466) | Diagram zoom: buttons, Ctrl+wheel, drag to pan |
-| [`ui/app.js:680`](../ui/app.js#L680) | `startPolling`: every 2 s. Three failures in a row = the server is gone |
+| [`ui/app.js:476`](../ui/app.js#L476) | Diagram zoom: buttons, Ctrl+wheel, drag to pan |
+| [`ui/app.js:690`](../ui/app.js#L690) | `startPolling`: every 2 s. Three failures in a row = the server is gone |
 
 ### Links that open the developer's editor
 
@@ -223,7 +223,7 @@ blocks again until the next question, a deep-dive request or the choice. See [Di
 | Read | What happens |
 |---|---|
 | [`ui/dive.js:182`](../ui/dive.js#L182) | **Select this option** posts on a `BroadcastChannel` |
-| [`ui/app.js:584`](../ui/app.js#L584) | The decision tab receives it and selects the card. Confirming always happens on the decision page |
+| [`ui/app.js:594`](../ui/app.js#L594) | The decision tab receives it and selects the card. Confirming always happens on the decision page |
 
 ---
 
@@ -233,7 +233,7 @@ blocks again until the next question, a deep-dive request or the choice. See [Di
 |---|---|
 | [`ui/panel.js:27`](../ui/panel.js#L27)–[`:55`](../ui/panel.js#L55) | Open state, active topic, read answers and drafts, per decision in `localStorage` |
 | [`ui/panel.js:56`](../ui/panel.js#L56) (`mount`) | The `storage` event keeps tabs in step; `BroadcastChannel` makes them refresh when a message is sent |
-| [`ui/app.js:697`](../ui/app.js#L697), [`ui/dive.js:170`](../ui/dive.js#L170) | Each page's example questions |
+| [`ui/app.js:707`](../ui/app.js#L707), [`ui/dive.js:170`](../ui/dive.js#L170) | Each page's example questions |
 
 ---
 
@@ -244,7 +244,7 @@ blocks again until the next question, a deep-dive request or the choice. See [Di
 | Read | What happens |
 |---|---|
 | [`ui/app.js:253`](../ui/app.js#L253), [`:263`](../ui/app.js#L263) | `select` and `applySelection`: card, matrix column, diagram and overview tabs follow |
-| [`ui/app.js:598`](../ui/app.js#L598), [`:606`](../ui/app.js#L606) | `wireBar` → `send('submit')` |
+| [`ui/app.js:608`](../ui/app.js#L608), [`:616`](../ui/app.js#L616) | `wireBar` → `send('submit')` |
 | [`src/http.ts:258`](../src/http.ts#L258) | Validates the option id, then settles |
 | [`src/store.ts:144`](../src/store.ts#L144) | `settle`: **the first outcome wins**; calls the agent's `waiter` |
 | [`src/index.ts:165`](../src/index.ts#L165) | `describe`: *The developer chose …, their rationale …*. Other outcomes tell the agent to ask in chat (cancelled) or to stop (stopped) |
@@ -253,8 +253,8 @@ blocks again until the next question, a deep-dive request or the choice. See [Di
 
 | Ending | Read |
 |---|---|
-| **Not now** | [`ui/app.js:606`](../ui/app.js#L606) `send('cancel')` → [`src/http.ts:227`](../src/http.ts#L227) |
-| **Stop task** (two clicks) | [`ui/app.js:708`](../ui/app.js#L708) → [`src/http.ts:227`](../src/http.ts#L227) |
+| **Not now** | [`ui/app.js:616`](../ui/app.js#L616) `send('cancel')` → [`src/http.ts:227`](../src/http.ts#L227) |
+| **Stop task** (two clicks) | [`ui/app.js:718`](../ui/app.js#L718) → [`src/http.ts:227`](../src/http.ts#L227) |
 | Esc in the agent | the abort signal in [`src/store.ts:302`](../src/store.ts#L302) → `aborted` |
 | `ARQUI_TIMEOUT_MS` | the optional timer in `waitForNext` → `timeout` |
 
@@ -264,7 +264,7 @@ blocks again until the next question, a deep-dive request or the choice. See [Di
 
 | Read | What happens |
 |---|---|
-| [`ui/app.js:749`](../ui/app.js#L749), [`:780`](../ui/app.js#L780) | The page closes: bar hidden, discussion read-only, a banner says what happened |
+| [`ui/app.js:759`](../ui/app.js#L759), [`:790`](../ui/app.js#L790) | The page closes: bar hidden, discussion read-only, a banner says what happened |
 | [`src/store.ts:13`](../src/store.ts#L13) | A settled decision stays 10 minutes so open tabs can show the end state; an untouched open one is dropped after 2 hours |
 | [`src/store.ts:499`](../src/store.ts#L499) | `sweep`: expiry checked lazily on access, no timers keeping the process alive |
 | [`src/http.ts:38`](../src/http.ts#L38) | `maybeIdleShutdown`: the HTTP server stops 30 s after the last open decision settles |

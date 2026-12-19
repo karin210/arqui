@@ -329,6 +329,8 @@ export function validateDive(dive: DeepDiveInput, prefix: string): { ok: true; d
 // thing for all options (`data`) or one per option as tabs (`perOption`, keys: option ids or "today").
 // Two built-ins can be placed too, each alone in its section: the criteria matrix ("comparison") and
 // the topology diagram ("diagram"). Built-ins it does not place come after its sections.
+// A section with placement "before" goes above the option cards: only for what applies whatever is chosen
+// (prerequisites, setup, warnings), so it shares its data (no tabs) and holds no built-ins.
 
 export const BUILTIN_KINDS = ['comparison', 'diagram'] as const;
 export const OVERVIEW_KINDS = [...BLOCK_KINDS.filter((k) => k !== 'files'), ...BUILTIN_KINDS] as string[] as [string, ...string[]];
@@ -338,6 +340,7 @@ export const Overview = z
   .array(
     z.object({
       title: short(40),
+      placement: z.enum(['before', 'after']).optional().describe('"before": above the option cards, for what applies whatever is chosen. Default "after"'),
       blocks: z
         .array(
           z.object({
@@ -364,6 +367,9 @@ export function checkOverview(overview: Overview, optionIds: Set<string>, ctx: z
     sec.blocks.forEach((b, j) => {
       total++;
       const at = [i, 'blocks', j];
+      // Above the cards only what applies whatever is chosen: comparisons belong below them.
+      if (sec.placement === 'before' && ((BUILTIN_KINDS as readonly string[]).includes(b.kind) || b.perOption))
+        issue(at, `a "before" section holds what applies whatever is chosen: ${b.perOption ? 'use data, not perOption' : `"${b.kind}" compares the options and goes below the cards`}`);
       if ((BUILTIN_KINDS as readonly string[]).includes(b.kind)) {
         if (builtins.has(b.kind)) issue(at, `"${b.kind}" is placed twice`);
         builtins.add(b.kind);
@@ -430,7 +436,8 @@ export function fullCatalogText(): string {
       `most important first, max ${MAX_OVERVIEW_BLOCKS} blocks, 1-3 per section (2-3 shown side by side). ` +
       'A block is {"kind","title"?,"data"} (one for all options) or {"kind","title"?,"perOption":{"<optionId>"|"today":data}} (tabs). ' +
       'Place the built-ins where they belong, each alone in its section: {"kind":"comparison"} (criteria matrix), {"kind":"diagram"} (topology); ' +
-      'built-ins you do not place come after your sections. The files kind is for deep dives only.',
+      'built-ins you do not place come after your sections. The files kind is for deep dives only. ' +
+      'What applies whatever is chosen (prerequisites, setup, warnings) goes ABOVE the cards: give that section "placement":"before" (data only, no perOption, no built-ins).',
     'DEEP DIVES (continue_decision.deepDives): one page per option, built for what that option needs: ' +
       '{"optionId","benefits":["2-6 word chips"],"sections":[{"title","blocks":[{"kind","title"?,"data"}]}]}, ' +
       `most important first, max ${MAX_DIVE_BLOCKS} blocks.`,
