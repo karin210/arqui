@@ -21,6 +21,39 @@ When you send or cancel a message, the decision's other tabs refresh at once ins
 On a deep-dive page, the example questions are about that option. After the decision closes, the
 conversation stays readable on every page, and drafts are dropped.
 
+## Pointing at the page
+
+A question is often about one thing on the page: a score, a diagram node, a risk. Instead of describing it,
+use the button next to **Send** (the inspector's "select an element" icon) and point at it, the way the
+browser's element picker works:
+
+- hover the page: the element under the pointer is highlighted with its margin, border, padding and content
+  boxes, and a label gives its tag, size and place on the page;
+- a bar at the bottom shows its path as breadcrumbs, like the Elements panel; walking up keeps the deeper
+  crumbs visible, dimmed;
+- the keys walk the page like the Elements tree: <kbd>←</kbd> parent, <kbd>→</kbd> child (back down the path
+  you came up), <kbd>↑</kbd> <kbd>↓</kbd> previous and next element;
+- a click, <kbd>Enter</kbd> or a breadcrumb adds the element; dragging over text adds just that text;
+  <kbd>Esc</kbd>, **Cancel**, the button again or a click back in the panel stops without adding anything.
+
+While you point, clicks on the page do nothing else: no option gets selected, no link opens, the diagram
+doesn't pan. Scrolling still works, and the highlight follows what is under the pointer.
+
+What lands in your message, where the cursor is and on its own line, says where the thing is in the page's
+own words, then what it shows:
+
+```
+[Comparison › row “Derived state ergonomics” › column “Migrate to jotai”] “5”
+[State architecture › tab “Stay on zustand, split stores” › node “cartStore (store) [removed]”]
+[Deep dive “Migrate to jotai” › Pipeline › CI per change › row “CI time per change estimate” › column “Today → with this option”] “11 min 14 min”
+```
+
+The place is built from what the agent wrote and can match: the deep dive's option, the section and block
+titles, an option card and its headings (*Pros*, *Cons*), the selected tab, a table's row and column
+headers, a diagram node's name. The text is cut at 300 characters, and the line is shortened if the message
+would pass its 2,000-character limit. Add several and edit them like any other text. When a question
+contains such a line, the agent is told what it is (in `describeQuestion`, `src/index.ts`).
+
 ## The loop
 
 1. The developer asks a question in the panel.

@@ -6,6 +6,7 @@
 // SECURITY: every string from the server was written by an LLM or typed by the developer.
 // Text nodes only (markdown() builds elements, never HTML).
 import { $, h, api, decisionId, markdown, enhanceRefs } from './shared.js';
+import { startPicking, stopPicking, isPicking } from './picker.js';
 
 const STORE_KEY = `arqui:panel:${decisionId}`;
 
@@ -98,7 +99,31 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
               }
             },
           }),
-          h('footer', { class: 'composer-foot' }, h('p', { id: 'quota', class: 'hint', 'aria-live': 'polite' }), h('button', { id: 'send', class: 'btn btn-primary', type: 'submit' }, 'Send')),
+          h(
+            'footer',
+            { class: 'composer-foot' },
+            h('p', { id: 'quota', class: 'hint', 'aria-live': 'polite' }),
+            h(
+              'div',
+              { class: 'composer-actions' },
+              h(
+                'button',
+                {
+                  id: 'pick-btn',
+                  class: 'icon-btn pick-btn',
+                  type: 'button',
+                  'data-pick-toggle': '',
+                  'aria-pressed': 'false',
+                  title: 'Point at something on the page to add it to your message',
+                  'aria-label': 'Point at something on the page to add it to your message',
+                  onclick: togglePicker,
+                },
+                // the inspector's "select an element" icon: a dashed frame and an arrow
+                h('span', { class: 'icon', 'aria-hidden': 'true' }, svg('M9 3H5a2 2 0 0 0-2 2v4M3 15v4a2 2 0 0 0 2 2h4M15 3h4a2 2 0 0 1 2 2v4M13 13l3 8 1.5-3.5L21 16z'))
+              ),
+              h('button', { id: 'send', class: 'btn btn-primary', type: 'submit' }, 'Send')
+            )
+          ),
           h('p', { id: 'composer-error', class: 'bar-error', role: 'alert', hidden: true })
         )
       )
@@ -143,8 +168,45 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
     return el;
   }
 
+  // ---------- the context picker: point at something on the page, it lands in the message ----------
+  function togglePicker() {
+    if (isPicking()) return stopPicking();
+    $('pick-btn').setAttribute('aria-pressed', 'true');
+    startPicking({
+      exclude: [$('panel'), $('disc-btn')],
+      onDone: (text) => {
+        $('pick-btn').setAttribute('aria-pressed', 'false');
+        if (text) addToMessage(text);
+        else $('pick-btn').focus();
+      },
+    });
+  }
+
+  // On its own line, where the caret is (or at the end), within the message's length limit.
+  function addToMessage(text) {
+    const msg = $('msg');
+    const at = msg.selectionEnd ?? msg.value.length; // a textarea keeps its caret while it is not focused
+    const before = msg.value.slice(0, at);
+    const after = msg.value.slice(at);
+    const lead = before && !before.endsWith('\n') ? '\n' : '';
+    const room = msg.maxLength - msg.value.length - lead.length - 1;
+    if (room < 12) return showComposerError('The message is full: shorten it to add more.');
+    const add = `${lead}${text.length > room ? `${text.slice(0, room - 1)}…` : text}\n`;
+    msg.value = before + add + after;
+    msg.focus();
+    msg.selectionStart = msg.selectionEnd = before.length + add.length;
+    saveDraft();
+  }
+
+  function showComposerError(text) {
+    const err = $('composer-error');
+    err.textContent = text;
+    err.hidden = false;
+  }
+
   // ---------- open, close, switch ----------
   function openPanel(open) {
+    if (!open) stopPicking();
     ui.open = open;
     $('panel').hidden = !open;
     $('disc-btn').hidden = open;
@@ -330,7 +392,8 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
     $('topic').hidden = !isNew;
     $('msg').placeholder = isNew ? 'Your question…' : 'Reply or ask a follow-up…';
     $('send').textContent = ui.sending ? 'Sending…' : isNew ? 'Start topic' : 'Send';
-    for (const el of [$('topic'), $('msg'), $('send')]) el.disabled = blocked || ui.sending;
+    for (const el of [$('topic'), $('msg'), $('send'), $('pick-btn')]) el.disabled = blocked || ui.sending;
+    if (blocked) stopPicking();
     $('quota').textContent = ui.closed
       ? 'This decision is closed.'
       : left <= 0

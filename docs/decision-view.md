@@ -120,6 +120,15 @@ options next to the conversation.
 - **The topic title is optional.** Leave it empty and it's named from your question ("auto-named"). The
   agent may then give it a better title.
 - **Cancel** under a message you sent withdraws it, as long as it hasn't been answered.
+- **Point at what you mean.** The button next to **Send** works like the browser inspector's element
+  picker. Hover the page: the element under the pointer is highlighted (margin, border, padding and content,
+  with its tag and size), and a bar at the bottom shows its path as breadcrumbs. Click to add it to your
+  message, or drag over text to add just that text. The keys walk the page like the Elements panel:
+  <kbd>←</kbd> parent, <kbd>→</kbd> child (back down the path you came up), <kbd>↑</kbd> <kbd>↓</kbd>
+  previous and next, <kbd>Enter</kbd> adds, <kbd>Esc</kbd> cancels; clicking a breadcrumb adds that element.
+  What is added is one line that says where it is, in the page's own words, then what it says, for example
+  `[Comparison › row “Migration cost” › column “Migrate to jotai”] “2”`. While you point, clicks don't
+  select options or follow links. On narrow screens the panel steps aside until you're done.
 - <kbd>Ctrl</kbd>+<kbd>Enter</kbd> sends, and <kbd>Esc</kbd> closes the panel.
 - The footer shows how many questions you have left (12 per decision).
 

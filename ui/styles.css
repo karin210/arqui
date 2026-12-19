@@ -653,6 +653,55 @@ body.closed .card-top h3 label { cursor: default; }
   * { transition: none !important; animation: none !important; }
 }
 
+/* ---------- context picker (ui/picker.js): the browser inspector's element picker ---------- */
+.composer-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.pick-btn[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+html.picking, html.picking * { cursor: crosshair !important; }
+html.picking .picker, html.picking .picker * { cursor: default !important; }
+html.picking .picker button { cursor: pointer !important; }
+/* The inspector's colours: margin, border, padding, content. Opaque layers, translucent together. */
+.pick-box { position: fixed; inset: 0; z-index: 60; pointer-events: none; opacity: 0.55; }
+.pick-box > div { position: fixed; }
+.pick-margin { background: #f6b26b; }
+.pick-border { background: #ffe599; }
+.pick-padding { background: #93c47d; }
+.pick-content { background: #6fa8dc; }
+.pick-tip {
+  position: fixed; z-index: 61; pointer-events: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; max-width: min(520px, calc(100vw - 8px));
+  padding: 5px 9px; border-radius: 6px; background: var(--panel); color: var(--ink); border: 1px solid var(--line-strong);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.18); font: 12px/1.4 var(--mono);
+}
+.pick-tip-size { color: var(--muted); }
+.pick-tip-where { flex-basis: 100%; font-family: system-ui, sans-serif; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-t-name { color: #a626a4; font-weight: 600; }
+.pick-t-id { color: #b76b01; }
+.pick-t-cls { color: #2f6fde; }
+@media (prefers-color-scheme: dark) {
+  .pick-t-name { color: #e27df0; }
+  .pick-t-id { color: #f0a24b; }
+  .pick-t-cls { color: #8ab4ff; }
+}
+/* The breadcrumb bar, as at the bottom of the Elements panel. Not over the discussion panel. */
+.pick-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 62; display: grid; gap: 6px; padding: 10px 16px 12px;
+  background: var(--panel); border-top: 2px solid var(--accent); box-shadow: 0 -8px 30px rgb(0 0 0 / 0.14);
+}
+@media (min-width: 1100px) { body.panel-open .pick-bar { right: var(--panel-w); } }
+/* Narrow screens: the panel would cover the page, so it steps aside while you point. */
+@media (max-width: 1099px) { html.picking .panel { display: none; } }
+.pick-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pick-title { margin: 0; flex: none; font-weight: 700; font-size: 13px; }
+.pick-what { margin: 0; flex: 1; min-width: 0; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-cancel { flex: none; padding: 4px 12px; font-size: 13px; }
+.pick-path { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+.pick-crumb { flex: none; padding: 2px 7px; border: 1px solid transparent; border-radius: 5px; background: none; font: 12px/1.5 var(--mono); white-space: nowrap; }
+.pick-crumb:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); border-color: var(--line); }
+.pick-crumb.is-deeper { opacity: 0.5; }
+.pick-crumb.is-current { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.pick-crumb + .pick-crumb::before { content: "›"; margin: 0 6px 0 -4px; color: var(--faint); font-family: system-ui, sans-serif; }
+.pick-keys { margin: 0; font-size: 12px; color: var(--muted); }
+.pick-keys kbd { margin: 0 1px; }
+
 /* ---------- export as image (ui/export.js) ---------- */
 .xport { display: inline-flex; gap: 2px; margin-right: auto; margin-left: -8px; align-self: center; }
 .xport-btn { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--faint); cursor: pointer; }
