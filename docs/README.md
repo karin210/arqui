@@ -53,7 +53,10 @@ claude mcp add --scope user arqui -- node /absolute/path/to/arqui/dist/index.js
 
 Then, in a new Claude Code session inside one of your projects:
 
-> I'm not sure whether to keep X or move to Y. Use the arqui request_decision tool to present the options.
+> I'm not sure whether to keep X or move to Y. What do you think?
+
+An answer that compares engineering paths opens as a view by itself. OpenCode, Codex and Antigravity work
+the same way: see [Configuration](configuration.md#register-with-other-clients).
 
 Want to try the page without an agent? Run `npm run preview`. A simulated agent answers your questions.
 See [Development](development.md#preview-mode).
@@ -64,5 +67,5 @@ See [Development](development.md#preview-mode).
 |---|---|
 | Decision schema, local server, browser handoff, view, discussion, deep dives | Done |
 | ADR generation and structured tool output | Planned: tool results are plain text for now |
-| Tool descriptions tuned so agents call arqui on their own | Planned: for now, name the tool in your prompt |
+| The agent opens a view by itself when its answer compares engineering paths | Done (server instructions and the tool description; see [Configuration](configuration.md#when-the-agent-opens-a-view-by-itself)) |
 | Packaging for `npx` | Planned |

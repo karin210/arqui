@@ -3,7 +3,7 @@
 ## Requirements
 
 - Node.js 20 or later
-- An MCP client that supports stdio servers, such as Claude Code
+- An MCP client that supports stdio servers, such as Claude Code, OpenCode, Codex or Antigravity
 
 ## Install and build
 
@@ -28,6 +28,67 @@ Check it with `claude mcp list` (it should say `✔ Connected`). Remove it with
 
 > **After every `npm run build`, reconnect the server** (`/mcp` in Claude Code). A running server keeps the
 > code, and the page, that it started with.
+
+## Register with other clients
+
+Always the same command: `node /absolute/path/to/arqui/dist/index.js`.
+
+**OpenCode**, in `opencode.jsonc`:
+
+```jsonc
+{
+  "mcp": {
+    "arqui": { "type": "local", "command": ["node", "/absolute/path/to/arqui/dist/index.js"], "enabled": true }
+  }
+}
+```
+
+**Codex**, in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.arqui]
+command = "node"
+args = ["/absolute/path/to/arqui/dist/index.js"]
+```
+
+Codex ends a tool call after 60 seconds by default (`tool_timeout_sec`). arqui's waits stay under that
+(45 seconds), so there's nothing to change.
+
+**Antigravity**, in `mcp_config.json` (global, or `.agents/mcp_config.json` in a project):
+
+```json
+{
+  "mcpServers": {
+    "arqui": {
+      "command": "node",
+      "args": ["/absolute/path/to/arqui/dist/index.js"],
+      "tools": { "request_decision": { "eager": true } }
+    }
+  }
+}
+```
+
+`"eager": true` matters: by default Antigravity shows the model only the names of a server's tools, and
+reads a tool's description from disk when it thinks of using it. With it, `request_decision`'s description
+(which says when to open a view) is in front of the model all the time, as in the other clients.
+
+## When the agent opens a view by itself
+
+You don't have to ask for arqui. The agent opens a view when its answer would compare two or more
+engineering paths (libraries, architectures, data models, APIs, infra, migrations, designs) at more than a
+few short paragraphs: a question like "X or Y?", "how should we…?" or "what are our options for…?", or a
+fork with real trade-offs in the middle of a task. The rule of thumb it's given: if it would write a table,
+or pros and cons for each option, it shows the view instead. Short answers with one clear path stay in the
+chat.
+
+The rule is given twice, because clients show different things to the model:
+
+| Where | Seen by |
+|---|---|
+| The server's MCP `instructions` (the first 512 characters hold the whole rule, as Codex advises) | Claude Code, OpenCode and Codex put them in the prompt, even when the tools themselves are deferred |
+| The start of `request_decision`'s description | Every client, once it shows the tool (Antigravity: with `"eager": true`, see above) |
+
+To open one on purpose, just ask: "show me the options in arqui".
 
 ## Environment variables
 

@@ -21,7 +21,10 @@ points back to it instead of repeating it.
 
 ## `request_decision`
 
-Opens a decision in the developer's browser.
+Opens a decision in the developer's browser. The agent calls it by itself whenever its answer would compare
+two or more engineering paths at more than a few short paragraphs (if it would write a table, or pros and
+cons for each option); short, single-path answers stay in the chat. The server's MCP `instructions` say the
+same. See [When the agent opens a view by itself](configuration.md#when-the-agent-opens-a-view-by-itself).
 
 ### Input
 
@@ -235,8 +238,9 @@ to estimate how long the work takes: no hours, days, weeks, sprints or dates, in
 `effort` is a relative size (low / medium / high), and the `timeline` block is an order of phases with no
 durations. Measured durations, like build time or latency in `metrics`, are fine.
 
-The tools' schemas and descriptions together take about 4,800 tokens (about 4,100 before `wait_decision`,
-`close_decision` and `suggestedQuestions`); before these changes, the schemas alone took about 6,400.
+The tools' schemas and descriptions together take about 5,000 tokens (about 4,100 before `wait_decision`,
+`close_decision`, `suggestedQuestions` and the "when to use it" rule); before these changes, the schemas
+alone took about 6,400. The server instructions add about 200.
 
 ## Results
 

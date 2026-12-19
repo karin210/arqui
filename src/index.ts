@@ -36,8 +36,25 @@ function waitOptions(ctx: Ctx): WaitOptions {
 const CATALOG_FRESH_MS = 30 * 60 * 1000;
 let catalogFetchedAt = 0;
 
+// When the agent should open a view on its own. Two copies, because clients show different things:
+// - INSTRUCTIONS: the MCP server instructions. Claude Code, OpenCode and Codex put them in the prompt
+//   even when the tools themselves are deferred or searched for. Codex advises keeping the first 512
+//   characters self-contained, so the rule fits there and the details follow.
+// - the start of request_decision's description, for clients that show only the tools (Antigravity
+//   lists tool names and reads a tool's description from disk when it considers using it).
+export const INSTRUCTIONS =
+  "arqui shows engineering comparisons as an interactive view in the developer's browser, easier to read " +
+  'than a long chat answer. Call request_decision yourself, unasked, whenever your answer would contrast 2+ ' +
+  'engineering paths (libraries, architectures, data models, APIs, infra, migrations, designs) beyond a few ' +
+  "short paragraphs. Rule of thumb: if you'd write a table or pros/cons per option, open the view instead. " +
+  'Short or single-path answers stay in the chat.\n\n' +
+  'That covers the developer asking "X or Y?", "how should we...?" or "what are our options for...?", and your ' +
+  'own task reaching a fork with real trade-offs. Answer in the chat instead when there is one clear path, ' +
+  "the choice is small and easy to change (naming, a local refactor), the codebase's own patterns already " +
+  'settle it, the developer already chose or left it to you, or you already showed that comparison in this task.';
+
 function createServer(): McpServer {
-  const server = new McpServer({ name: 'arqui', version: '0.1.0' });
+  const server = new McpServer({ name: 'arqui', version: '0.1.0' }, { instructions: INSTRUCTIONS });
 
   server.registerTool(
     'get_block_catalog',
@@ -57,8 +74,15 @@ function createServer(): McpServer {
     'request_decision',
     {
       description:
-        'Hand a software engineering decision (any area: architecture, libraries, infra, data, CI, mobile, embedded...) to the ' +
-        'developer as an interactive view in their browser: options, pros/cons, scores and a diagram. Just before calling it, ' +
+        'Show an engineering comparison as an interactive view in the developer\'s browser instead of writing it in the chat: ' +
+        'options side by side with pros/cons, scores, risks and a diagram of how each changes the system, plus a panel for ' +
+        'follow-up questions and deep dives. Use it yourself, unasked, whenever your answer would contrast two or more ' +
+        'engineering paths (libraries, architectures, data models, APIs, infra, CI, mobile, migrations, designs...) beyond a ' +
+        'few short paragraphs: the developer asks "X or Y?", "how should we...?" or "what are our options for...?", or your ' +
+        'task reaches a fork with real trade-offs. Rule of thumb: if you would write a table or pros/cons per option, open ' +
+        'the view instead. Answer in the chat when it is short: one clear path, a small choice that is easy to change, ' +
+        'something the codebase\'s patterns already settle, a choice the developer already made or left to you, or one ' +
+        'already shown in this task. Just before calling it, ' +
         'tell the developer in one short line that you will wait for their answer in the view and that they can press Esc to ' +
         'talk to you here first. Waits at most ~45 s per call. The result is their choice, a dismissal, QUESTIONS/deep-dive ' +
         'requests from the view (answer with continue_decision; the view stays open), "still waiting" (call wait_decision), or ' +
