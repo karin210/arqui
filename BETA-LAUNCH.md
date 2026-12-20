@@ -1,0 +1,77 @@
+# Beta launch checklist
+
+What's left before arqui can ship as a public beta. It must work on Linux, macOS and Windows, and for
+projects in any programming language or tooling (arqui is TypeScript, but only Node is needed to run it).
+
+**Minimum for the beta:** steps 1, 2, 6, and a quick pass of step 3 on a Mac and a Linux machine (or in CI).
+Steps 4, 5 and 7 can follow during the beta.
+
+## 1. Installable with one command (the main blocker)
+
+- [ ] **Publish to npm**, so every client starts it with `npx -y arqui`: nobody clones or builds anything.
+- [ ] **Fix `package.json`:**
+  - [ ] add `"files": ["dist", "ui"]` (the page files must ship with the package);
+  - [ ] add `"engines": { "node": ">=20" }`;
+  - [ ] add a `prepublishOnly` script that runs the build;
+  - [ ] add the `repository` and `author` fields;
+  - [ ] remove `"main": "index.js"` (it points to a file that doesn't exist);
+  - [ ] set `"version": "0.1.0-beta.1"`.
+  - The shebang in `src/index.ts` is already there.
+- [ ] **Check the package name** on npm: if `arqui` is taken, use a scope such as `@karin210/arqui`.
+- **Node 20+ is the only requirement for users**, whatever language their project is in: it's just the
+  runtime for the server, and most developers have it. Later, if needed: single-file binaries per OS
+  (Node SEA or `bun build --compile`) on GitHub Releases, for users without Node. Not needed for the beta.
+
+## 2. Install docs per client, using `npx`
+
+- [ ] Snippets for Claude Code, Codex, OpenCode and Antigravity.
+- [ ] Snippets for Cursor, VS Code and Windsurf (the same JSON shape).
+- [ ] A root `README.md`: today there's only `docs/README.md`, and GitHub and npm show the root one.
+
+## 3. Works on macOS and Linux (only tested on Windows so far)
+
+- [ ] **CI:** run `npm test` on GitHub Actions on Ubuntu, macOS and Windows, with Node 20 and 22.
+- [ ] **Manual check on each OS:**
+  - [ ] the browser opens (`open` on macOS, `xdg-open` on Linux);
+  - [ ] editor links (`vscode://file/…` paths);
+  - [ ] `projectRoot` checks (Linux paths are case-sensitive, but the home-folder check compares in
+        lowercase);
+  - [ ] editor detection.
+- [ ] **WSL, SSH and headless machines:** `xdg-open` usually fails there. The link is already shown as a
+      fallback; document it, and consider `wslview` on WSL.
+
+## 4. Language-neutral checks
+
+- [ ] Folders skipped when listing a project: add common build and tool folders from other ecosystems
+      (`bin/` and `obj/` for .NET, `.gradle`, `Pods`, `.dart_tool`, `vendor/bundle`).
+- [ ] Symbol lookup already covers about 20 languages: test it on a Python, a Go and a Java repo.
+- [ ] Add one or two examples outside JavaScript (e.g. a Postgres vs Mongo choice, or a Go service split).
+      The current examples are JS-only; they're only used in the docs and the preview, but they show arqui
+      is language-neutral.
+
+## 5. Test with real agents
+
+- [ ] Run one real decision end to end in Claude Code, Codex, OpenCode and Antigravity.
+- [ ] Check that the agent:
+  - [ ] opens the view by itself when its answer compares engineering paths;
+  - [ ] passes `projectRoot`;
+  - [ ] sends deep dives in parts;
+  - [ ] puts UI on demand on the right page.
+- [ ] Codex: check the 60-second tool timeout. Antigravity: check the `"eager": true` setting.
+
+## 6. Clean up before release
+
+- [ ] Remove the "(ADR generation arrives in the next step.)" line from the tool result
+      (`src/index.ts:300`), or ship a minimal ADR. Update the status table in `docs/README.md`, which lists
+      ADR generation as planned.
+- [ ] Delete the stray `request_decision_args.json` at the root.
+- [ ] Add a `LICENSE` file (the license field says ISC, but there's no file).
+- [ ] Add a `CHANGELOG`.
+- [ ] Add a "known limitations" section: English-only interface, Node 20+ required, beta.
+- [ ] `dev` is 34 commits ahead of `main`: merge, tag `v0.1.0-beta.1`, create a GitHub release, publish
+      to npm.
+
+## 7. Feedback
+
+- [ ] GitHub issue templates: bug report, harness compatibility.
+- [ ] A short "how to report" note in the README.
