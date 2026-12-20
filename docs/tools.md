@@ -83,7 +83,7 @@ graph per option keeps the payload small: in a real session, the diagrams were 4
 ```json
 [
   { "title": "Before you start", "placement": "before", "blocks": [
-    { "kind": "text", "data": { "tone": "warning", "markdown": "Whatever you choose: ..." } } ] },
+    { "kind": "text", "data": { "tone": "warning", "markdown": "- Stop hand-editing ..." } } ] },
   { "title": "How the code is organised", "blocks": [
     { "kind": "tree", "perOption": { "today": { "items": [] }, "monorepo": { "items": [] } } } ] },
   { "title": "Repositories and CI", "blocks": [{ "kind": "diagram" }] },
@@ -102,7 +102,9 @@ graph per option keeps the payload small: in a real session, the diagrams were 4
   that aren't placed come after the agent's sections, so nothing the agent sent is lost.
 - Sections go **below the option cards**. A section with `"placement": "before"` goes **above** them: it
   is for what applies whatever the developer picks (prerequisites, setup, warnings), so its blocks use
-  `data` only (no `perOption`) and it can't hold a built-in. Comparisons always come after the cards.
+  `data` only (no `perOption`) and it can't hold a built-in. Comparisons always come after the cards. The
+  page labels it **Applies to every option** above its title, so the title can say what the section is
+  ("Before you start", "Prerequisites") and the text doesn't need to open with "whatever you choose".
 - Without `overview`, the page shows the comparison and the diagram, as before.
 
 ### Validation

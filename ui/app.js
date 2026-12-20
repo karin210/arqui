@@ -427,6 +427,8 @@ function overviewSection(sec, i, builtin, placed) {
   return h(
     'section',
     { class: 'block dsec', id, 'aria-labelledby': `${id}-h`, 'data-title': sec.title },
+    // above the cards: said by the page, so the agent's title can say what it is ("Before you start")
+    sec.placement === 'before' ? h('p', { class: 'eyebrow' }, 'Applies to every option') : null,
     h('header', { class: 'block-head' }, h('h2', { id: `${id}-h` }, sec.title)),
     h('div', { class: `dgrid n${items.length}` }, items)
   );

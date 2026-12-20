@@ -356,7 +356,7 @@ export const Overview = z
   .array(
     z.object({
       title: short(40),
-      placement: z.enum(['before', 'after']).optional().describe('"before": above the option cards, for what applies whatever is chosen. Default "after"'),
+      placement: z.enum(['before', 'after']).optional().describe('"before": above the option cards, for what applies whatever is chosen (the page labels it "Applies to every option"). Default "after"'),
       blocks: z
         .array(
           z.object({
