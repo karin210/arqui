@@ -17,6 +17,12 @@ What belongs to your browser also follows you from page to page and tab to tab (
 - unsent drafts, per topic. A draft shows up live in the other tabs, and once it's sent it clears everywhere.
   Text you're typing in one tab is never overwritten by another tab.
 
+**Resize the panel** by dragging its left edge (the page and the decision bar make room for it), or focus
+the edge and use <kbd>←</kbd> <kbd>→</kbd> (<kbd>Shift</kbd> for bigger steps, <kbd>Home</kbd> / <kbd>End</kbd> for
+the widest and narrowest). Double-click it to go back to the default width. The width runs from 340 px to
+1000 px, always leaving 360 px of page in view. It's the same for every decision and kept in `localStorage`
+until you change it.
+
 When you send or cancel a message, the decision's other tabs refresh at once instead of at their next poll.
 On a deep-dive page, the example questions are about that option. After the decision closes, the
 conversation stays readable on every page, and drafts are dropped.

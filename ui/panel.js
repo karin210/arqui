@@ -9,6 +9,7 @@ import { $, h, api, decisionId, markdown, enhanceRefs, pageUrl } from './shared.
 import { startPicking, stopPicking, isPicking, locate, highlight, unhighlight } from './picker.js';
 
 const STORE_KEY = `arqui:panel:${decisionId}`;
+const WIDTH_KEY = 'arqui:panel-width'; // the same for every decision
 
 /**
  * Mount the panel on the page.
@@ -176,6 +177,16 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
             icon('M6 6l12 12M18 6 6 18')
           )
         ),
+        // its left edge: drag (or arrow keys) to resize, double-click to reset
+        h('div', {
+          id: 'panel-resize',
+          class: 'panel-resize',
+          role: 'separator',
+          tabindex: '0',
+          'aria-orientation': 'vertical',
+          'aria-label': 'Resize the discussion panel',
+          title: 'Drag to resize · double-click to reset',
+        }),
         h('nav', { id: 'panel-tabs', class: 'panel-tabs', role: 'tablist', 'aria-label': 'Topics' }),
         h('section', { id: 'panel-body', class: 'panel-body', role: 'tabpanel', 'aria-live': 'polite' }),
         // after a pick with the context picker: the agent's suggested questions about it, right above the form
@@ -240,6 +251,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
     const syncBarHeight = () => document.documentElement.style.setProperty('--bar-h', `${bar.hidden ? 0 : bar.offsetHeight}px`);
     new ResizeObserver(syncBarHeight).observe(bar);
     syncBarHeight();
+    wireResize();
 
     // Another tab read an answer, typed a draft or sent it: follow it. The composer here is updated
     // only if it still holds the shared draft (nothing typed here since), so local typing is never lost.
@@ -256,6 +268,70 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
     // Another tab sent or cancelled a message: refresh now instead of at the next poll.
     channel?.addEventListener('message', (e) => {
       if (e.data?.type === 'discussion') refresh().catch(() => {});
+    });
+  }
+
+  // ---------- width: the panel's left edge is a handle ----------
+  // It sets --panel-w, which the page's padding and the decision bar follow too (styles.css). The
+  // width is the same for every decision, kept in this browser; double-click goes back to the default.
+  function wireResize() {
+    const handle = $('panel-resize');
+    const root = document.documentElement;
+    const DEFAULT_W = 440;
+    const MIN_W = 340;
+    const maxW = () => Math.max(MIN_W, Math.min(1000, innerWidth - 360)); // some page stays in view
+    const clamp = (w) => Math.round(Math.min(maxW(), Math.max(MIN_W, w)));
+    let width = DEFAULT_W;
+    const apply = (w, keep = false) => {
+      width = clamp(w);
+      root.style.setProperty('--panel-w', `${width}px`);
+      handle.setAttribute('aria-valuenow', String(width));
+      handle.setAttribute('aria-valuemin', String(MIN_W));
+      handle.setAttribute('aria-valuemax', String(maxW()));
+      if (!keep) return;
+      try {
+        if (width === DEFAULT_W) localStorage.removeItem(WIDTH_KEY);
+        else localStorage.setItem(WIDTH_KEY, String(width));
+      } catch {
+        /* no storage: the width lasts until the page is reloaded */
+      }
+    };
+    let saved = NaN;
+    try {
+      saved = Number(localStorage.getItem(WIDTH_KEY));
+    } catch {
+      /* no storage */
+    }
+    apply(saved || DEFAULT_W);
+    // A smaller window: keep the panel within it (the saved width comes back when there is room).
+    window.addEventListener('resize', () => apply(saved || width));
+
+    handle.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      handle.setPointerCapture(e.pointerId);
+      root.classList.add('resizing-panel');
+    });
+    handle.addEventListener('pointermove', (e) => {
+      if (handle.hasPointerCapture(e.pointerId)) apply(innerWidth - e.clientX);
+    });
+    const end = (e) => {
+      if (!handle.hasPointerCapture(e.pointerId)) return;
+      handle.releasePointerCapture(e.pointerId);
+      root.classList.remove('resizing-panel');
+      apply(width, true);
+      saved = width;
+    };
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+    handle.addEventListener('dblclick', () => (apply(DEFAULT_W, true), (saved = width)));
+    handle.addEventListener('keydown', (e) => {
+      const step = e.shiftKey ? 80 : 20;
+      const to = { ArrowLeft: width + step, ArrowRight: width - step, Home: maxW(), End: MIN_W }[e.key];
+      if (to == null) return;
+      e.preventDefault();
+      apply(to, true);
+      saved = width;
     });
   }
 

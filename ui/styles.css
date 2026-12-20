@@ -378,6 +378,12 @@ a.ref:hover code { box-shadow: inset 0 -2px 0 var(--accent); }
   box-shadow: -12px 0 40px rgb(0 0 0 / 0.14);
 }
 .panel[hidden] { display: none; }
+/* Its left edge resizes it (panel.js `wireResize`): a strip wider than it looks, lit while used. */
+.panel-resize { position: absolute; top: 0; bottom: 0; left: -5px; width: 10px; z-index: 1; cursor: col-resize; touch-action: none; }
+.panel-resize::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px; background: transparent; transition: background 0.15s; }
+.panel-resize:hover::after, .panel-resize:focus-visible::after, html.resizing-panel .panel-resize::after { background: var(--accent); }
+.panel-resize:focus-visible { outline: none; }
+html.resizing-panel, html.resizing-panel * { cursor: col-resize !important; user-select: none; }
 .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 18px 12px; border-bottom: 1px solid var(--line); }
 .panel-head h2 { font-size: 17px; }
 .panel-sub { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
