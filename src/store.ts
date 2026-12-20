@@ -1,6 +1,6 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { BLOCKS, parseBlockData, validateDive, type BlockKind, type DeepDive, type DeepDiveInput } from './blocks.js';
-import { DecisionRequest, expandTopology, type ContinueDecision, type DeveloperMessage, type WithdrawMessage } from './schema.js';
+import { DecisionRequest, expandTopology, type ContinueDecision, type DeveloperMessage, type MessageReference, type WithdrawMessage } from './schema.js';
 
 // In-memory store of open decisions and their discussion threads.
 //
@@ -39,6 +39,7 @@ export interface Question {
   topic: string;
   autoTopic: boolean; // the agent may rename it
   text: string;
+  references: MessageReference[]; // what "Reference: #<key>" lines in the text point at
 }
 export interface DiveAsk {
   optionId: string;
@@ -59,6 +60,7 @@ export interface Message {
   at: number;
   delivered: boolean; // developer messages: has the agent received it yet?
   withdrawn?: boolean; // developer cancelled it after the agent received it
+  references?: MessageReference[]; // developer messages: what its "Reference: #<key>" lines point at
 }
 export interface Thread {
   id: string; // "t1", "t2"...
@@ -224,6 +226,9 @@ export function threadState(t: Thread): ThreadState {
   return open.some((m) => m.delivered) ? 'answering' : 'queued';
 }
 
+// A line the context picker adds to a message: the element itself travels in `references`.
+const REFERENCE_LINE = /^Reference: #\d{1,6}\s*$/gm;
+
 /** A short title from the first sentence of the question, cut at a word boundary. */
 export function autoTopic(text: string): string {
   const first = text.split('\n')[0]!.split(/(?<=[.?!])\s/)[0]!.replace(/\s+/g, ' ').trim();
@@ -247,10 +252,13 @@ export function addDeveloperMessage(
     if (!t) return { error: 'unknown thread', status: 400 };
   } else {
     if (d.threads.length >= MAX_TOPICS) return { error: `topic limit reached (${MAX_TOPICS})`, status: 429 };
-    t = { id: `t${++d.threadSeq}`, topic: m.topic ?? autoTopic(m.text), topicAuto: !m.topic, createdAt: now, messages: [] };
+    // Named from the question, not from its "Reference: #<key>" lines (or, with nothing else, from what it points at).
+    const own = m.text.replace(REFERENCE_LINE, '').trim();
+    t = { id: `t${++d.threadSeq}`, topic: m.topic ?? autoTopic(own || m.references?.[0]?.context || m.text), topicAuto: !m.topic, createdAt: now, messages: [] };
     d.threads.push(t);
   }
   const msg: Message = { id: `m${++d.messageSeq}`, from: 'developer', text: m.text, at: now, delivered: false };
+  if (m.references?.length) msg.references = m.references;
   t.messages.push(msg);
   d.questionsAsked++;
   touch(d);
@@ -269,7 +277,7 @@ export function addDeveloperMessage(
 export function withdrawMessage(
   d: PendingDecision,
   w: WithdrawMessage
-): { removed: boolean; text: string; threadRemoved: boolean } | { error: string; status: number } {
+): { removed: boolean; text: string; references: MessageReference[]; threadRemoved: boolean } | { error: string; status: number } {
   if (d.outcome) return { error: 'decision already closed', status: 409 };
   const t = d.threads.find((x) => x.id === w.threadId);
   if (!t) return { error: 'unknown thread', status: 400 };
@@ -291,7 +299,7 @@ export function withdrawMessage(
     m.withdrawn = true;
   }
   touch(d);
-  return { removed: !m.delivered, text: m.text, threadRemoved };
+  return { removed: !m.delivered, text: m.text, references: m.references ?? [], threadRemoved };
 }
 
 const diveAsk = (d: PendingDecision, x: Dive): DiveAsk => ({
@@ -350,7 +358,7 @@ function deliverQueued(d: PendingDecision): QuestionResult | null {
     const fresh = t.messages.filter((m) => m.from === 'developer' && !m.delivered && !m.withdrawn);
     if (!fresh.length) continue;
     fresh.forEach((m) => (m.delivered = true));
-    questions.push({ threadId: t.id, topic: t.topic, autoTopic: t.topicAuto, text: fresh.map((m) => m.text).join('\n\n') });
+    questions.push({ threadId: t.id, topic: t.topic, autoTopic: t.topicAuto, text: fresh.map((m) => m.text).join('\n\n'), references: fresh.flatMap((m) => m.references ?? []) });
   }
   const freshDives = d.dives.filter((x) => !x.delivered && !x.data);
   freshDives.forEach((x) => (x.delivered = true));
@@ -368,15 +376,16 @@ function deliverQueued(d: PendingDecision): QuestionResult | null {
 export function unansweredQuestions(d: PendingDecision): Question[] {
   return d.threads
     .filter((t) => threadState(t) === 'answering')
-    .map((t) => ({
-      threadId: t.id,
-      topic: t.topic,
-      autoTopic: t.topicAuto,
-      text: openMessages(t)
-        .filter((m) => m.delivered)
-        .map((m) => m.text)
-        .join('\n\n'),
-    }));
+    .map((t) => {
+      const asked = openMessages(t).filter((m) => m.delivered);
+      return {
+        threadId: t.id,
+        topic: t.topic,
+        autoTopic: t.topicAuto,
+        text: asked.map((m) => m.text).join('\n\n'),
+        references: asked.flatMap((m) => m.references ?? []),
+      };
+    });
 }
 
 // ---------- agent side ----------

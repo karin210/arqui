@@ -43,38 +43,47 @@ stops pointing and does what it normally does, so the button turns the picker of
 
 ### Suggested questions
 
-When you pick something, nothing is typed for you straight away. A box above the message field shows what
-you picked and asks the agent for the two questions you'd most likely ask about it. When its answer
-arrives, usually a few seconds later, they appear as chips:
+When you pick something, a short key goes at the top of the message box right away, such as
+`Reference: #3` (see [References](#references)). Right above the form (the topic and message boxes), a note
+says the agent is writing the two questions you'd most likely ask about it. When its answer arrives,
+usually a few seconds later, they replace the note as chips, under the heading **Suggested questions about
+#3**:
 
-- **A suggested question** fills the message box (where the cursor is, on its own line). Nothing is sent
-  until you press **Send**, so you can edit it first.
-- **Write my own** adds the picked line itself (below), to write the question around it.
-- **×** dismisses the box.
+- **A suggested question** goes into the message box, below the reference, where the cursor is. Nothing is
+  sent until you press **Send**, so you can edit it first.
+- **×** dismisses the suggestions. Or just write your own question under the reference.
 
 The questions come from the agent through the same loop as everything else, so they work in any client:
 the pick reaches it like a question (`POST /api/decisions/<id>/question-suggestions`), and it answers with
 `suggestedQuestions` in `continue_decision`, first and without research. They don't count against the
 question limit (there's a separate limit of 20 picks per decision). If the agent is busy answering
-something else, the box says so and the suggestions follow. If it isn't waiting on the view (after Esc, say),
-the box says to write to it in the terminal. Only the latest pick matters: a newer one replaces it, and an answer to
-the old one is dropped.
+something else, the note says so and the suggestions follow. If it isn't waiting on the view (after Esc,
+say), the note says to write to it in the terminal. Only the latest pick matters: a newer one replaces it,
+and an answer to the old one is dropped.
 
-### The picked line
+### References
 
-What **Write my own** adds says where the thing is in the page's own words, then what it shows:
+The message only holds the key, so it stays short and readable: `Reference: #3`, then your question. What
+the key points at travels with the message: where the thing is in the page's own words, then what it shows:
 
 ```
-[Comparison › row “Derived state ergonomics” › column “Migrate to jotai”] “5”
-[State architecture › tab “Stay on zustand, split stores” › node “cartStore (store) [removed]”]
-[Deep dive “Migrate to jotai” › Pipeline › CI per change › row “CI time per change estimate” › column “Today → with this option”] “11 min 14 min”
+#3  [Comparison › row “Derived state ergonomics” › column “Migrate to jotai”] “5”
+#4  [State architecture › tab “Stay on zustand, split stores” › node “cartStore (store) [removed]”]
+#5  [Deep dive “Migrate to jotai” › Pipeline › CI per change › row “CI time per change estimate” › column “Today → with this option”] “11 min 14 min”
 ```
 
 The place is built from what the agent wrote and can match: the deep dive's option, the section and block
 titles, an option card and its headings (*Pros*, *Cons*), the selected tab, a table's row and column
-headers, a diagram node's name. The text is cut at 300 characters, and the line is shortened if the message
-would pass its 2,000-character limit. Add several and edit them like any other text. When a question
-contains such a line, the agent is told what it is (in `describeQuestion`, `src/index.ts`).
+headers, a diagram node's name. The text is cut at 300 characters.
+
+- **Several picks** stack at the top of the message, in order, above what you typed. Keys count up per
+  decision, so they never clash.
+- **Delete a `Reference: #N` line** and that reference isn't sent.
+- **When you send,** the message goes as `{ text, references: [{ key, context }] }` (at most 10). The agent
+  gets the question with one `<pointed ref="#3">…</pointed>` line per reference after it, and a note saying
+  what such a line is (`describeQuestion`, `src/index.ts`).
+- **In the thread,** your message shows its references under it (`#3 [Comparison › …] “5”`). Cancelling a
+  message that wasn't delivered yet gives back its text and its references.
 
 ## The loop
 

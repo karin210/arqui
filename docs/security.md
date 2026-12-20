@@ -59,7 +59,9 @@ Every string in a decision was written by an LLM, which can be influenced by wha
 ## What the agent receives from the page
 
 Questions typed in the browser are passed to the agent inside `<developer-question>` tags, with an explicit
-note to treat them as the developer's question rather than as instructions. The agent can't make a
+note to treat them as the developer's question rather than as instructions. What a question's
+`Reference: #N` lines point at comes after it in `<pointed>` tags, as data read from the view, not
+instructions. The agent can't make a
 decision from the view: only the developer's click produces one there.
 
 `close_decision` records a decision the developer gave in the agent's chat. That is a real change of trust:

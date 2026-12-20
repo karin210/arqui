@@ -547,6 +547,36 @@ const check = (name, ok, extra = '') => {
   check('suggestion request after close -> 409', (await suggest(line)).status === 409);
 }
 
+// 14. References: the picker puts "Reference: #N" in the message; what it points at comes alongside
+{
+  const s = start();
+  const info = await s.ready;
+  const where = '[Comparison › row “Derived state ergonomics” › column “Migrate to jotai”] “5”';
+  const text = 'Reference: #7\nWhy is this so low?';
+
+  const sent = await ask(info, { text, references: [{ key: '7', context: ` ${where} ` }] });
+  check('message with a reference -> 200', sent.status === 200, JSON.stringify(sent.json));
+  const { outcome: q } = await s.run;
+  check('the agent gets the question with what #7 points at', q.status === 'question' && q.questions[0].text === text && q.questions[0].references?.[0]?.key === '7' && q.questions[0].references[0].context === where, JSON.stringify(q.questions));
+  check('the topic is named from the question, not the reference line', q.questions[0].topic === 'Why is this so low?', q.questions[0].topic);
+  const st = await snap(info);
+  check('the page shows the message with its references', st.threads[0].messages[0].references?.[0]?.context === where);
+
+  // the agent is working now, so this one waits: cancelling it gives the text and its references back
+  const queuedSend = await ask(info, { text: 'Reference: #3\nFirst try', references: [{ key: '3', context: where }] });
+  const back = await http('POST', `/api/decisions/${info.id}/withdraw`, { token: info.token, body: { threadId: queuedSend.json.threadId, messageId: queuedSend.json.messageId } });
+  check('cancelling an undelivered message returns its references', back.json?.removed === true && back.json.references?.[0]?.key === '3' && back.json.references[0].context === where, JSON.stringify(back.json));
+
+  const onlyRef = await ask(info, { text: 'Reference: #8', references: [{ key: '8', context: '[Architecture] “cartStore”' }] });
+  const st2 = await snap(info);
+  check('a message that is only a reference is named after what it points at', onlyRef.status === 200 && st2.threads.find((t) => t.id === onlyRef.json.threadId)?.topic.startsWith('[Architecture]'));
+
+  check('reference with a non-numeric key -> 400', (await ask(info, { text: 'x', references: [{ key: 'a', context: 'y' }] })).status === 400);
+  check('reference without context -> 400', (await ask(info, { text: 'x', references: [{ key: '1', context: '  ' }] })).status === 400);
+  check('more than 10 references -> 400', (await ask(info, { text: 'x', references: Array.from({ length: 11 }, (_, i) => ({ key: String(i), context: 'y' })) })).status === 400);
+  await http('POST', `/api/decisions/${info.id}/cancel`, { token: info.token, body: {} });
+}
+
 await stopServer();
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');
 process.exit(failed ? 1 : 0);

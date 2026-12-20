@@ -22,6 +22,11 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
   const data = { threads: [], revisions: [], req: null, questionsAsked: 0, maxQuestions: 12, maxTopics: 8, agentAway: false, agentWaiting: false, questionSuggestions: [] };
   const ui = { open: false, active: null, sending: false, closed: false, seen: {}, drafts: {}, suggest: null, ...load() };
   const channel = 'BroadcastChannel' in window ? new BroadcastChannel(`arqui-${decisionId}`) : null;
+  // The context picker's references in the message being written (see "references" below). Declared
+  // before mount(), which loads the draft.
+  let refs = {}; // key -> the picked line, for the message being written
+  const REF_LINE = /^Reference: #(\d{1,6})\s*$/gm;
+  const SEQ_KEY = `arqui:refseq:${decisionId}`;
   mount();
 
   // ---------- local state, shared by the decision's tabs ----------
@@ -42,7 +47,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
   }
   function saveDraft() {
     if (!ui.active) return;
-    const d = { topic: $('topic').value, msg: $('msg').value };
+    const d = { topic: $('topic').value, msg: $('msg').value, refs: Object.fromEntries(usedRefs($('msg').value).map((r) => [r.key, r.context])) };
     if (d.topic || d.msg) ui.drafts[ui.active] = d;
     else delete ui.drafts[ui.active];
     save();
@@ -51,6 +56,33 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
     const d = ui.drafts[ui.active] ?? { topic: '', msg: '' };
     $('topic').value = d.topic;
     $('msg').value = d.msg;
+    refs = { ...(d.refs ?? {}) };
+  }
+
+  // ---------- references: what the context picker pointed at ----------
+  // The message holds only a short key ("Reference: #3", at the top); what it points at (the picker's
+  // line: where on the page, then what it says) is kept here and sent with the message, so the
+  // agent can relate the question to the element. Keys count up per decision, across tabs.
+  function usedRefs(text) {
+    const keys = new Set([...text.matchAll(REF_LINE)].map((m) => m[1]));
+    return Object.entries(refs)
+      .filter(([key]) => keys.has(key))
+      .map(([key, context]) => ({ key, context }));
+  }
+  function nextRefKey() {
+    let n = 0;
+    try {
+      n = Number(localStorage.getItem(SEQ_KEY)) || 0;
+    } catch {
+      /* no storage: count from the keys in this message */
+    }
+    n = Math.max(n, ...Object.keys(refs).map(Number), 0) + 1;
+    try {
+      localStorage.setItem(SEQ_KEY, String(n));
+    } catch {
+      /* the key is still unique within this message */
+    }
+    return String(n);
   }
 
   // ---------- markup ----------
@@ -80,13 +112,13 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
         ),
         h('nav', { id: 'panel-tabs', class: 'panel-tabs', role: 'tablist', 'aria-label': 'Topics' }),
         h('section', { id: 'panel-body', class: 'panel-body', role: 'tabpanel', 'aria-live': 'polite' }),
+        // after a pick with the context picker: the agent's suggested questions about it, right above the form
+        h('section', { id: 'suggestions', class: 'suggestions', 'aria-label': 'Suggested questions', 'aria-live': 'polite', hidden: true }),
         h(
           'form',
           { id: 'composer', class: 'composer', 'aria-label': 'Ask the agent', onsubmit: (e) => (e.preventDefault(), sendMessage()) },
           h('label', { class: 'visually-hidden', for: 'topic' }, 'Topic'),
           h('input', { id: 'topic', class: 'topic-input', maxlength: '80', autocomplete: 'off', placeholder: 'Topic (optional: named for you if empty)', oninput: saveDraft }),
-          // after a pick with the context picker: the agent's suggested questions about it
-          h('section', { id: 'suggest', class: 'suggest', 'aria-label': 'Suggested questions', 'aria-live': 'polite', hidden: true }),
           h('label', { class: 'visually-hidden', for: 'msg' }, 'Message'),
           h('textarea', {
             id: 'msg',
@@ -180,19 +212,20 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
       exclude: [$('panel'), $('disc-btn'), bar].filter(Boolean),
       onDone: (text) => {
         $('pick-btn').setAttribute('aria-pressed', 'false');
-        if (text) askForSuggestions(text);
-        else $('pick-btn').focus();
+        if (!text) return void $('pick-btn').focus();
+        const key = addReference(text);
+        if (key) askForSuggestions(text, key);
       },
     });
   }
 
   // ---------- suggested questions: the agent writes two questions about what was picked ----------
-  // Nothing is shown until its answer arrives (it comes with a snapshot). "Write my own" adds the
-  // picked line itself, as before. A chip fills the message box; nothing is sent until Send.
-  async function askForSuggestions(context) {
-    ui.suggest = { context, requestId: null, error: null };
+  // Its key is already at the top of the message ("Reference: #3"). Above the form, a note says the
+  // agent is writing questions about it; its answer arrives with a snapshot, as chips under a heading.
+  // A chip adds its question to the message; nothing is sent until Send.
+  async function askForSuggestions(context, key) {
+    ui.suggest = { context, key, requestId: null, error: null };
     renderSuggest();
-    $('suggest').querySelector('button')?.focus();
     try {
       const r = await api('/question-suggestions', { method: 'POST', body: JSON.stringify({ context }) });
       const j = await r.json().catch(() => ({}));
@@ -215,7 +248,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
   }
 
   function renderSuggest() {
-    const box = $('suggest');
+    const box = $('suggestions');
     const sg = ui.closed ? null : ui.suggest;
     box.hidden = !sg;
     if (!sg) return void box.replaceChildren();
@@ -233,19 +266,35 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
             : req?.status === 'queued' && !data.agentWaiting
               ? h('p', { class: 'suggest-note' }, dots(), 'The agent is busy with something else; suggestions follow.')
               : h('p', { class: 'suggest-note' }, dots(), 'Asking the agent what you might ask about this…');
-    const head = h(
-      'header',
-      { class: 'suggest-head' },
-      h('p', { class: 'suggest-what', title: sg.context }, sg.context),
-      h('button', { type: 'button', class: 'icon-btn suggest-close', 'aria-label': 'Dismiss suggestions', onclick: () => useSuggestion('') }, svg('M6 6l12 12M18 6 6 18'))
-    );
-    const chips = h(
-      'div',
-      { class: 'suggest-chips' },
-      ...(ready ?? []).map((q) => h('button', { type: 'button', class: 'suggest-chip', onclick: () => useSuggestion(q) }, q)),
-      h('button', { type: 'button', class: 'suggest-chip is-own', title: 'Add the picked line to your message and write the question yourself', onclick: () => useSuggestion(sg.context) }, 'Write my own')
-    );
-    box.replaceChildren(...[head, status, chips].filter(Boolean));
+    const close = h('button', { type: 'button', class: 'icon-btn suggest-close', 'aria-label': 'Dismiss suggestions', onclick: () => useSuggestion('') }, svg('M6 6l12 12M18 6 6 18'));
+    const title = ready?.length ? h('h3', { class: 'suggest-title', title: sg.context }, `Suggested questions about #${sg.key}`) : null;
+    const chips = ready?.length
+      ? h('div', { class: 'suggest-chips' }, ...ready.map((q) => h('button', { type: 'button', class: 'suggest-chip', onclick: () => useSuggestion(q) }, q)))
+      : null;
+    box.replaceChildren(h('div', { class: 'suggest-body' }, title, status, chips), close);
+  }
+
+  // The picked element's key goes at the top of the message, as "Reference: #3", after any references
+  // already there; what the developer typed stays below it, and the caret stays in their text.
+  // Returns the key (none if the message is full).
+  function addReference(line) {
+    const msg = $('msg');
+    const lines = msg.value.split('\n');
+    let n = 0;
+    while (n < lines.length && /^Reference: #\d/.test(lines[n])) n++;
+    const head = lines.slice(0, n).map((l) => `${l}\n`).join('');
+    const rest = lines.slice(n).join('\n');
+    if (msg.maxLength - msg.value.length < 20) return void showComposerError('The message is full: shorten it to add more.');
+    const key = nextRefKey();
+    refs[key] = line;
+    const add = `Reference: #${key}\n`;
+    const caret = msg.selectionEnd ?? msg.value.length; // a textarea keeps its caret while it is not focused
+    msg.value = head + add + rest;
+    msg.focus();
+    const at = caret >= head.length ? caret + add.length : head.length + add.length;
+    msg.selectionStart = msg.selectionEnd = Math.min(at, msg.value.length);
+    saveDraft();
+    return key;
   }
 
   // On its own line, where the caret is (or at the end), within the message's length limit.
@@ -395,6 +444,10 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
         { class: `msg dev${m.withdrawn ? ' withdrawn' : ''}` },
         h('header', { class: 'msg-meta' }, 'You · ', time, m.withdrawn ? ' · cancelled' : null),
         h(m.withdrawn ? 'del' : 'p', { class: 'msg-body plain' }, m.text),
+        // what its "Reference: #N" lines pointed at
+        m.references?.length
+          ? h('ul', { class: 'msg-refs' }, ...m.references.map((r) => h('li', {}, h('span', { class: 'msg-ref-key' }, `#${r.key}`), ' ', r.context)))
+          : null,
         cancelIn
           ? h(
               'div',
@@ -496,7 +549,10 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
     ui.sending = true;
     renderComposer();
     try {
-      const r = await api('/messages', { method: 'POST', body: JSON.stringify(isNew ? (topic ? { topic, text } : { text }) : { threadId: ui.active, text }) });
+      const references = usedRefs(text);
+      const payload = isNew ? (topic ? { topic, text } : { text }) : { threadId: ui.active, text };
+      if (references.length) payload.references = references;
+      const r = await api('/messages', { method: 'POST', body: JSON.stringify(payload) });
       const j = await r.json().catch(() => ({}));
       if (r.status === 409) return onClosed(j.status);
       if (r.status === 404) return onClosed('expired');
@@ -504,6 +560,8 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
       delete ui.drafts[ui.active];
       $('topic').value = '';
       $('msg').value = '';
+      refs = {};
+      ui.suggest = null; // sent: the suggestions were about this message
       ui.active = j.threadId;
       save();
       announce();
@@ -536,6 +594,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
         if (ui.active !== target) switchTopic(target);
         if (!$('msg').value.trim()) {
           $('msg').value = j.text;
+          refs = Object.fromEntries((j.references ?? []).map((x) => [x.key, x.context]));
           if (j.threadRemoved && !t.topicAuto) $('topic').value = t.topic;
           saveDraft();
         }

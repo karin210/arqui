@@ -135,9 +135,9 @@ options next to the conversation.
 - **Cancel** under a message you sent withdraws it, as long as it hasn't been answered.
 - **Point at what you mean.** The button next to **Send** works like the browser inspector's element
   picker. Hover the page: the element under the pointer is highlighted (margin, border, padding and
-  content). Click to add it to your message, or drag over text to add just that text. The agent then
-  suggests two questions about it, as chips above the message box: one click puts a question in the box,
-  unsent, and **Write my own** adds the picked line instead. The keys walk the page like the Elements panel:
+  content). Click to add a short key for it to the top of your message (`Reference: #3`; what it points
+  at is sent along with the message), or drag over text to point at just that text. The agent then suggests two questions about it, as chips right above the topic and message
+  boxes: one click puts a question in the message, unsent. The keys walk the page like the Elements panel:
   <kbd>←</kbd> parent, <kbd>→</kbd> child (back down the path you came up), <kbd>↑</kbd> <kbd>↓</kbd>
   previous and next, <kbd>Enter</kbd> adds, <kbd>Esc</kbd> cancels.
   What is added is one line that says where it is, in the page's own words, then what it says, for example

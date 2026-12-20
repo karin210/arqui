@@ -179,11 +179,18 @@ const ThreadId = z.string().regex(/^t\d{1,3}$/, 'a threadId from the question re
 
 // What the browser sends when the developer asks something: a reply (threadId) or a new topic
 // (no threadId; the topic title is optional and auto-generated when missing).
+// What the context picker pointed at: the message holds only "Reference: #<key>"; this says what it is.
+export const MessageReference = z.object({
+  key: z.string().regex(/^\d{1,6}$/),
+  context: z.string().trim().min(1).max(600),
+});
+
 export const DeveloperMessage = z
   .object({
     threadId: ThreadId.optional(),
     topic: z.string().trim().min(1).max(80).optional(),
     text: z.string().trim().min(1).max(2000),
+    references: z.array(MessageReference).max(10).optional(),
   })
   .refine((m) => !(m.threadId !== undefined && m.topic !== undefined), {
     message: 'a reply (threadId) cannot set a topic',
@@ -258,6 +265,7 @@ export const CloseDecision = z
 export type DecisionRequest = z.infer<typeof DecisionRequest>;
 export type DecisionSubmission = z.infer<typeof DecisionSubmission>;
 export type DeveloperMessage = z.infer<typeof DeveloperMessage>;
+export type MessageReference = z.infer<typeof MessageReference>;
 export type WithdrawMessage = z.infer<typeof WithdrawMessage>;
 export type ContinueDecision = z.infer<typeof ContinueDecision>;
 export type Option = z.infer<typeof Option>;

@@ -79,16 +79,21 @@ for (;;) {
   // suggestions alone come back quickly (a real agent writes them without research)
   const onlySuggestions = !outcome.questions.length && !outcome.dives.length;
   await new Promise((r) => setTimeout(r, onlySuggestions ? 1200 : 2500));
-  const answers = outcome.questions.map((q) => ({
-    threadId: q.threadId,
-    // a real agent names auto-named topics properly; the simulation just shows the rename happening
-    topic: q.autoTopic ? `${q.text.split(/\s+/).slice(0, 4).join(' ')} (agent title)`.slice(0, 60) : undefined,
-    answer:
-      `*(simulated agent, preview mode)*\n\nYou asked about **${q.topic}**:\n\n> ${q.text.split('\n')[0]}\n\n` +
-      'A real agent would read the relevant files and answer here, e.g.:\n\n' +
-      '- `src/stores/cart.ts` uses `persist`; in jotai that becomes `atomWithStorage`\n' +
-      '- about **3 files** change\n\n```ts\nconst cartAtom = atomWithStorage("cart", []);\n```',
-  }));
+  const answers = outcome.questions.map((q) => {
+    const asked = q.text.replace(/^Reference: #\d+\s*$/gm, '').trim() || q.text; // without the picker's "Reference: #N" lines
+    const pointed = (q.references ?? []).map((r) => `- #${r.key} points at ${r.context}\n`).join('');
+    return {
+      threadId: q.threadId,
+      // a real agent names auto-named topics properly; the simulation just shows the rename happening
+      topic: q.autoTopic ? `${asked.split(/\s+/).slice(0, 4).join(' ')} (agent title)`.slice(0, 60) : undefined,
+      answer:
+        `*(simulated agent, preview mode)*\n\nYou asked about **${q.topic}**:\n\n> ${asked.split('\n')[0]}\n\n` +
+        (pointed ? `What you pointed at:\n\n${pointed}\n` : '') +
+        'A real agent would read the relevant files and answer here, e.g.:\n\n' +
+        '- `src/stores/cart.ts` uses `persist`; in jotai that becomes `atomWithStorage`\n' +
+        '- about **3 files** change\n\n```ts\nconst cartAtom = atomWithStorage("cart", []);\n```',
+    };
+  });
   // Demo of revisions: asking about an "alternative" makes the simulated agent add an option.
   let revise;
   const wantsAlternative = outcome.questions.some((q) => /alternative/i.test(q.text));
