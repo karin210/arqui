@@ -73,6 +73,40 @@ check('expired decision -> 404', (await get(`/d/${expired.id}?t=${expired.token}
 
 check('bound to 127.0.0.1 only', origin.startsWith('http://127.0.0.1:'));
 
+// A decision about another project than the session's (projectRoot): its files, its editor links
+{
+  const { mkdtempSync, writeFileSync, mkdirSync, rmSync } = await import('node:fs');
+  const { tmpdir, homedir } = await import('node:os');
+  const { join, parse } = await import('node:path');
+  const { resolveProjectRoot, DEFAULT_ROOT } = await import('../dist/files.js');
+  const other = mkdtempSync(join(tmpdir(), 'arqui-other-'));
+  mkdirSync(join(other, 'server'));
+  writeFileSync(join(other, 'server', 'db.ts'), 'export const db = 1;\n');
+  writeFileSync(join(other, '.env'), 'SECRET=1\n');
+
+  check('no projectRoot -> the default root', (await resolveProjectRoot()).ok && (await resolveProjectRoot()).root === DEFAULT_ROOT);
+  check('projectRoot: an existing folder -> ok', (await resolveProjectRoot(other)).ok);
+  check('projectRoot: relative path -> error', !(await resolveProjectRoot('dental-site')).ok);
+  check('projectRoot: missing folder -> error', !(await resolveProjectRoot(join(other, 'nope'))).ok);
+  check('projectRoot: a file -> error', !(await resolveProjectRoot(join(other, 'server', 'db.ts'))).ok);
+  check('projectRoot: drive root -> error', !(await resolveProjectRoot(parse(other).root)).ok);
+  check('projectRoot: home folder -> error', !(await resolveProjectRoot(homedir())).ok);
+
+  const od = createPending(payload, undefined, other);
+  const tok = { 'x-arqui-token': od.token };
+  const json = async (path, headers) => JSON.parse((await get(path, headers)).body);
+  const ws = (await json(`/api/decisions/${od.id}`, tok)).workspace;
+  check('the page gets the decision\'s own project as workspace root', ws?.root === other.replace(/\\/g, '/'), JSON.stringify(ws));
+  const tree = await json(`/api/decisions/${od.id}/tree`, tok);
+  check('the file tree is the other project\'s', tree?.files?.includes('server/db.ts') && !tree.files.includes('package.json'), JSON.stringify(tree));
+  const sd = createPending(payload); // no projectRoot: the session's project
+  const own = await json(`/api/decisions/${sd.id}/tree`, { 'x-arqui-token': sd.token });
+  removePending(sd.id);
+  check('another decision keeps the session\'s project', own?.files?.includes('package.json'));
+  removePending(od.id);
+  rmSync(other, { recursive: true, force: true });
+}
+
 await stopServer();
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');
 process.exit(failed ? 1 : 0);

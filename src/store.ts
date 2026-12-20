@@ -1,5 +1,6 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { BLOCKS, parseBlockData, validateDive, type BlockKind, type DeepDive, type DeepDiveInput } from './blocks.js';
+import { DEFAULT_ROOT } from './files.js';
 import { DecisionRequest, expandTopology, type ContinueDecision, type DeveloperMessage, type MessageReference, type WithdrawMessage } from './schema.js';
 
 // In-memory store of open decisions and their discussion threads.
@@ -98,6 +99,7 @@ export interface PendingDecision {
   token: string; // 192-bit secret, required for every browser access
   request: DecisionRequest; // current version (revisions applied)
   originalRequest: DecisionRequest; // as first sent, kept for the ADR
+  projectRoot: string; // the project the decision is about: deep dives read its files, editor links open them
   createdAt: number;
   expiresAt: number;
   deadline?: number; // only when a timeout is configured
@@ -124,7 +126,7 @@ export interface PendingDecision {
 
 const pending = new Map<string, PendingDecision>();
 
-export function createPending(request: DecisionRequest, ttlMs = IDLE_TTL_MS): PendingDecision {
+export function createPending(request: DecisionRequest, ttlMs = IDLE_TTL_MS, projectRoot = DEFAULT_ROOT): PendingDecision {
   sweep();
   const now = Date.now();
   const d: PendingDecision = {
@@ -132,6 +134,7 @@ export function createPending(request: DecisionRequest, ttlMs = IDLE_TTL_MS): Pe
     token: randomBytes(24).toString('base64url'),
     request,
     originalRequest: request,
+    projectRoot,
     createdAt: now,
     expiresAt: now + ttlMs,
     threads: [],
@@ -636,16 +639,20 @@ function pageRequest(r: DecisionRequest) {
   };
 }
 
+/** The "today" paths of the files one deep dive shows: what it edits, moves or removes. */
+export function todayPaths(dive: Dive): string[] {
+  const out: string[] = [];
+  for (const sec of dive.data?.sections ?? [])
+    for (const b of sec.blocks)
+      if (b.kind === 'files')
+        for (const c of b.data as { path: string; from?: string; status: string }[])
+          if (c.status !== 'new') out.push(c.status === 'moved' || c.status === 'moved-edited' ? c.from! : c.path);
+  return out;
+}
+
 /** The "today" paths of every file a ready deep dive shows (the only files the page may read). */
 export function diveFilePaths(d: PendingDecision): Set<string> {
-  const out = new Set<string>();
-  for (const x of d.dives)
-    for (const sec of x.data?.sections ?? [])
-      for (const b of sec.blocks)
-        if (b.kind === 'files')
-          for (const c of b.data as { path: string; from?: string; status: string }[])
-            if (c.status !== 'new') out.add(c.status === 'moved' || c.status === 'moved-edited' ? c.from! : c.path);
-  return out;
+  return new Set(d.dives.flatMap(todayPaths));
 }
 
 /** Make every page re-fetch (e.g. after the editor for links changed). */

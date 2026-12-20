@@ -17,6 +17,13 @@ Every option card has a **Dive into →** link. It opens that option in its own 
 Deep dives are generated **on demand**: the agent only does the work for options you open. Expect a minute
 or two per option.
 
+**Which project:** the one the agent researched. It always names it (`projectRoot`, required): its own
+working directory, or the folder you named ("…for the site in `C:\projects\dental-site`"). The file tree,
+today's files and the editor links all come from that folder, so they match what the agent read. The top bar
+shows the folder's name (hover for the full path), and each deep-dive request reminds the agent which folder
+it is. If a deep dive changes files that folder doesn't have, the agent is told: it most likely researched
+somewhere else.
+
 ## What the page shows
 
 The page is **composed by the agent for this option**. It picks the blocks that explain the option best and

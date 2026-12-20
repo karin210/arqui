@@ -6,6 +6,7 @@ import {
   getById,
   pendingDives,
   pendingSuggestions,
+  todayPaths,
   unansweredQuestions,
   waitForNext,
   type Outcome,
@@ -13,6 +14,7 @@ import {
   type WaitResult,
 } from './store.js';
 import { getOrigin, maybeIdleShutdown } from './http.js';
+import { listProjectFiles } from './files.js';
 import { tryOpenBrowser } from './open.js';
 
 // No timeout by default: discussions can take a while. Set ARQUI_TIMEOUT_MS to bring one back: the
@@ -80,9 +82,9 @@ async function waitWithProgress(d: PendingDecision, opts: WaitOptions): Promise<
 /** request_decision: register the decision, open the browser, wait for the developer. */
 export async function runDecision(
   request: DecisionRequest,
-  opts: WaitOptions & { onReady?: (info: { id: string; token: string; url: string }) => void } = {}
+  opts: WaitOptions & { onReady?: (info: { id: string; token: string; url: string }) => void; projectRoot?: string } = {}
 ): Promise<{ outcome: WaitResult; decision: PendingDecision }> {
-  const decision = createPending(request);
+  const decision = createPending(request, undefined, opts.projectRoot);
   const url = `${await getOrigin()}/d/${decision.id}?t=${decision.token}`;
   decision.url = url;
   tryOpenBrowser(url);
@@ -91,6 +93,24 @@ export async function runDecision(
   await safeProgress(opts)(`Decision view opened in the browser. If it did not open, visit: ${url} (to talk to the agent before deciding, press Esc)`);
   const outcome = await waitWithProgress(decision, opts);
   return { outcome, decision };
+}
+
+/**
+ * The deep dives just delivered say they change files that are not in the decision's project: the
+ * agent most likely researched another folder than projectRoot. Tell it, so it can tell the developer
+ * (the page shows those files as missing).
+ */
+async function missingFromProject(d: PendingDecision, optionIds: string[]): Promise<string[]> {
+  if (!optionIds.length) return [];
+  const tree = await listProjectFiles(d.projectRoot);
+  if (tree.source === 'none' || tree.truncated) return [];
+  const known = new Set(tree.files);
+  const missing = [...new Set(d.dives.filter((x) => optionIds.includes(x.optionId)).flatMap(todayPaths))].filter((p) => !known.has(p));
+  if (!missing.length) return [];
+  return [
+    `these files from your deep dive are not in the decision's project (${d.projectRoot}): ${missing.slice(0, 6).join(', ')}${missing.length > 6 ? '…' : ''}. ` +
+      'If you researched another folder, projectRoot does not match it: say so to the developer. Otherwise fix the paths (relative to that folder) in your next deep dive.',
+  ];
 }
 
 /** continue_decision: deliver answers (+ optional revisions), then wait again. */
@@ -108,6 +128,7 @@ export async function continueDecision(
   const applied = applyAgentReply(d, answers, input.revise, deepDives, suggested);
   if (!applied.ok) return { ok: false, error: `${applied.error}. Nothing was applied; fix it and call continue_decision again.` };
   const { warnings } = applied;
+  warnings.push(...(await missingFromProject(d, deepDives.map((x) => x.optionId))));
 
   // The developer may have decided while the agent was researching.
   if (d.outcome) {

@@ -12,7 +12,7 @@ const { MAX_QUESTIONS, MAX_TOPICS } = await import('../dist/store.js');
 
 const payload = JSON.parse(readFileSync(new URL('../examples/zustand-to-jotai.json', import.meta.url), 'utf8'));
 const { DecisionRequest } = await import('../dist/schema.js');
-const parsed = DecisionRequest.parse(payload);
+const parsed = DecisionRequest.parse({ ...payload, projectRoot: process.cwd() }); // the examples leave it out
 const { port } = new URL(await getOrigin());
 
 function http(method, path, { token, body } = {}) {
@@ -422,7 +422,9 @@ const check = (name, ok, extra = '') => {
   check('dive page without token -> 404', (await http('GET', `/d/${info.id}/options/jotai`)).status === 404);
 
   await http('POST', `/api/decisions/${info.id}/cancel`, { token: info.token, body: {} });
-  await w;
+  const wr = await w;
+  const mismatch = (wr.warnings ?? []).find((x) => x.includes("not in the decision's project"));
+  check('files the deep dive changes but the project lacks -> the agent is warned (projectRoot)', !!mismatch && mismatch.includes('not-there.txt') && !mismatch.includes('package.json'), JSON.stringify(wr.warnings));
   check('dive request after close -> 409', (await dive('jotai')).status === 409);
 
   // 11. Editor links: workspace info, editor choice, symbol lookup (still work after close)
@@ -442,7 +444,7 @@ const check = (name, ok, extra = '') => {
 
 // 12. The decision page overview: composed sections, per-option tabs, built-ins placed by the agent
 {
-  const mono = DecisionRequest.parse(JSON.parse(readFileSync(new URL('../examples/monorepo-vs-split.json', import.meta.url), 'utf8')));
+  const mono = DecisionRequest.parse({ ...JSON.parse(readFileSync(new URL('../examples/monorepo-vs-split.json', import.meta.url), 'utf8')), projectRoot: process.cwd() });
   let ready;
   const readyP = new Promise((r) => (ready = r));
   const run = runDecision(mono, { onReady: ready });

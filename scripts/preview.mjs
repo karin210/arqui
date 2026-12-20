@@ -20,7 +20,8 @@ const { runDecision, continueDecision, waitDecision, closeDecision } = await imp
 const { createInterface } = await import('node:readline');
 
 // Parse exactly like the MCP SDK does, so defaults (e.g. node.change) are applied.
-const parsed = DecisionRequest.safeParse(JSON.parse(readFileSync(file, 'utf8')));
+// The examples leave projectRoot out (it is machine-specific): this folder stands in for it.
+const parsed = DecisionRequest.safeParse({ projectRoot: process.cwd(), ...JSON.parse(readFileSync(file, 'utf8')) });
 if (!parsed.success) {
   console.error('Invalid payload:\n' + parsed.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n'));
   process.exit(1);
@@ -33,6 +34,7 @@ process.on('SIGINT', () => process.exit(130)); // a cancelled wait leaves the de
 setInterval(() => {}, 1 << 30);
 
 let { outcome, decision } = await runDecision(parsed.data, {
+  projectRoot: parsed.data.projectRoot,
   signal: ac.signal,
   onReady: ({ url }) => console.log(`\nDecision view: ${url}\n(Ctrl+C to quit)\n`),
 });

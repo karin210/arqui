@@ -478,6 +478,13 @@ export const refs = { root: null, editor: 'vscode', files: null, dirs: null, sym
 export function setWorkspace(ws) {
   if (!ws) return;
   refs.root = ws.root;
+  // The project the decision is about (the folder the agent researched), next to the brand.
+  const project = document.getElementById('project');
+  if (project && ws.root) {
+    project.textContent = ws.root.replace(/\/+$/, '').split('/').pop() || ws.root;
+    project.title = `Project: ${ws.root}`;
+    project.hidden = false;
+  }
   if (ws.editor && ws.editor !== refs.editor) {
     refs.editor = ws.editor;
     for (const s of document.querySelectorAll('.editor-select')) s.value = ws.editor;

@@ -4,6 +4,9 @@ The page arqui opens in the browser. It follows your system's light or dark them
 
 ## Top bar
 
+- **Project**: next to the arqui logo, the name of the folder the agent researched for this decision (hover
+  for the full path). Deep dives and editor links use that folder's files. If it isn't the repo you meant,
+  tell the agent.
 - **Status pill**:
   - "Agent waiting for you": the agent is waiting on your decision. To talk to it in its chat first, press
     Esc there; it answers, then goes back to waiting.

@@ -481,6 +481,9 @@ body.closed .btn-dive { opacity: 0.8; }
 
 /* ---------- deep-dive page ---------- */
 .crumb { margin-left: 6px; padding-left: 10px; border-left: 1px solid var(--line-strong); color: var(--muted); font-weight: 500; }
+/* The project the decision is about (the folder the agent researched): the full path is in its tooltip. */
+.crumb.project { font-family: var(--mono); font-size: 13px; color: var(--ink); max-width: 32ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; display: inline-block; }
+.crumb.project[hidden] { display: none; }
 .dive-decision { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
 .lede { margin: 12px 0 14px; max-width: 70ch; font-size: 16px; }
 .lv-fit { color: var(--accent); background: var(--accent-soft); }

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { DecisionSubmission, DeveloperMessage, DiveRequest, QuestionSuggestionRequest, WithdrawMessage } from './schema.js';
-import { PROJECT_ROOT, isSymbolName, listProjectFiles, readProjectFile, resolveSymbols } from './files.js';
+import { isSymbolName, listProjectFiles, readProjectFile, resolveSymbols } from './files.js';
 import { currentEditor, isEditorId, setEditor } from './editor.js';
 import {
   bumpAll,
@@ -167,7 +167,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (url.searchParams.has('ping')) return sendJson(res, 200, { ok: true }); // a closing tab's last report
     // Pages poll every 2 s: if they already have this version, skip the (possibly large) snapshot.
     if (url.searchParams.get('v') === String(d.version)) return sendJson(res, 200, { unchanged: true, version: d.version });
-    return sendJson(res, 200, { ...snapshot(d), workspace: workspace() });
+    return sendJson(res, 200, { ...snapshot(d), workspace: workspace(d) });
   }
 
   // Deep dive "How the code would look": the project tree (names only) ...
@@ -176,7 +176,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (!isGet) return methodNotAllowed('GET');
     const d = getAuthorized(tree[1]!, tokenHeader(req));
     if (!d) return notFound(res);
-    return sendJson(res, 200, await listProjectFiles());
+    return sendJson(res, 200, await listProjectFiles(d.projectRoot));
   }
 
   // ... and the current content of a file, ONLY if a ready deep dive of this decision lists it.
@@ -187,7 +187,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (!d) return notFound(res);
     const rel = url.searchParams.get('path') ?? '';
     if (!diveFilePaths(d).has(rel)) return sendJson(res, 404, { error: 'not part of a deep dive' });
-    const r = await readProjectFile(rel);
+    const r = await readProjectFile(d.projectRoot, rel);
     return r.ok ? sendJson(res, 200, { path: rel, content: r.content }) : sendJson(res, r.status, { error: r.error });
   }
 
@@ -204,8 +204,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
 type Action = 'submit' | 'cancel' | 'stop' | 'messages' | 'withdraw' | 'dives' | 'question-suggestions' | 'editor' | 'resolve';
 
-// What the page needs to build "open in editor" links.
-const workspace = () => ({ root: PROJECT_ROOT.replace(/\\/g, '/'), editor: currentEditor().id });
+// What the page needs to build "open in editor" links: the decision's own project.
+const workspace = (d: PendingDecision) => ({ root: d.projectRoot.replace(/\\/g, '/'), editor: currentEditor().id });
 
 async function handleAction(req: IncomingMessage, res: ServerResponse, d: PendingDecision, kind: Action) {
   // Browsers always send Origin on cross-origin POSTs; reject anything that is not us.
@@ -229,7 +229,7 @@ async function handleAction(req: IncomingMessage, res: ServerResponse, d: Pendin
   if (kind === 'resolve') {
     const names = (body.value as { symbols?: unknown } | null)?.symbols;
     if (!Array.isArray(names) || names.length > 60) return sendJson(res, 400, { error: 'symbols must be an array of up to 60 names' });
-    return sendJson(res, 200, { symbols: await resolveSymbols(names.filter((n): n is string => typeof n === 'string' && isSymbolName(n))) });
+    return sendJson(res, 200, { symbols: await resolveSymbols(d.projectRoot, names.filter((n): n is string => typeof n === 'string' && isSymbolName(n))) });
   }
 
   if (d.outcome) return sendJson(res, 409, { error: 'decision already closed', status: d.outcome.status });

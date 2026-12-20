@@ -136,6 +136,13 @@ export const DecisionRequest = z
       .object({ optionId: Id, rationale: z.string().min(1).max(400) })
       .optional()
       .describe('Your recommendation, if any. Never preselected'),
+    projectRoot: z
+      .string()
+      .min(1)
+      .max(500)
+      .describe(
+        'Absolute path of the project you researched for this decision: your working directory, or the folder the developer named if it is another repo. Deep dives read and link its files: their paths are relative to it'
+      ),
   })
   .superRefine((r, ctx) => {
     const optionIds = new Set<string>();

@@ -101,7 +101,6 @@ To open one on purpose, just ask: "show me the options in arqui".
 | `ARQUI_NO_OPEN` | *(unset)* | Don't open the browser. The URL still appears in the first progress message. Useful on headless machines and in tests |
 | `ARQUI_IDLE_SHUTDOWN_MS` | `30000` | How long the HTTP server stays up after the last open decision settles |
 | `ARQUI_EDITOR` | *(detected, else `vscode`)* | The editor that clickable references open: `zed`, `vscode`, `cursor`, `windsurf`, `vscodium`, `idea`, `webstorm`, `pycharm`, `phpstorm`, `goland`, `rider`. Detection only works when Claude Code runs in an editor's terminal. The page's **Open in** picker overrides it until the MCP server restarts |
-| `ARQUI_PROJECT_ROOT` | *(the directory arqui was started in)* | The project whose tree and current files the deep dive shows. Claude Code starts arqui in your session's folder, so you rarely need this |
 | `ARQUI_UI_LIVE` | *(unset)* | Re-read `ui/` files on every request instead of once at startup. Set automatically by `npm run preview` |
 
 To pass one through Claude Code:

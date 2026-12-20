@@ -32,6 +32,11 @@ read arbitrary code. Both deserve care. These are the measures and the threat ea
 The deep dive shows the project tree and the **current** version of files the agent says it changes, read
 from disk by arqui so that "today" is always real code.
 
+The project is the folder the agent names for the decision (`projectRoot`, required): its working directory,
+or the repo the developer pointed it at. That must be an absolute path to an existing folder; a drive root or
+the home folder itself is refused, since it isn't a project and would expose the names of everything under
+it. Every measure below then applies to that folder.
+
 | Measure | Protects against |
 |---|---|
 | The page can only fetch a file that a ready deep dive of **that decision** lists as edited, moved or removed | The page, or anything holding the token, reading arbitrary files |

@@ -37,5 +37,7 @@ if (arg === '--list') {
   send({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
 } else {
   const args = JSON.parse(readFileSync(arg, 'utf8'));
+  // The examples leave projectRoot out (it is machine-specific): use this folder, as an agent would its own.
+  if (tool === 'request_decision' && !args.projectRoot) args.projectRoot = process.cwd();
   send({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: tool, arguments: args } });
 }

@@ -38,6 +38,7 @@ same. See [When the agent opens a view by itself](configuration.md#when-the-agen
 | `currentTopology` | no | | The diagram as it is today |
 | `overview` | no | ≤ 6 sections, ≤ 8 blocks | The decision page's visual sections, shown below the option cards, composed for this decision: see below |
 | `recommendation` | no | | `{ optionId, rationale (≤ 400) }`: shown, never preselected |
+| `projectRoot` | yes | absolute path, ≤ 500 chars | The project the agent researched: its working directory, or the folder the developer named if that's another repo. Deep dives read its file tree and current files, editor links open its files, and `files` paths are relative to it. It must be an existing folder, and not a drive root or the home folder itself. Required, so arqui and the agent always look at the same project |
 
 arqui works for any area of software engineering, not only web apps: the diagram can be services, a CI
 pipeline, firmware tasks, a data pipeline… and the [deep dives](#deep-dives) are composed from generic blocks.
@@ -211,7 +212,7 @@ The data format of each kind is in [`src/blocks.ts`](../src/blocks.ts). The agen
 result, not in the tool schema (see [Token budget](#token-budget)).
 
 **`files` in detail:** `[{ path, status, from?, hunks?, content?, note? }]`, at most 4. `status` is `new`,
-`edited`, `moved`, `moved-edited` or `removed`. Paths are relative to the project root with forward slashes,
+`edited`, `moved`, `moved-edited` or `removed`. Paths are relative to the decision's project root (`projectRoot`) with forward slashes,
 and `..` is rejected. `from` is required for moved files. **Edited and moved-edited** files take `hunks`:
 `{ startLine, endLine, label?, content }`, 1–3 per file, where lines `startLine..endLine` (1-based, inclusive)
 of the **current** file become `content` (≤ 60 lines; `""` deletes them). `endLine = startLine − 1` inserts

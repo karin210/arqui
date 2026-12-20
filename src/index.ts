@@ -6,6 +6,7 @@ import type { Outcome, PendingDecision, QuestionResult, WaitResult } from './sto
 import { archetypesText, catalogText, fullCatalogText, MAX_DIVE_BLOCKS, NO_TIME_ESTIMATES } from './blocks.js';
 import * as z from 'zod/v4';
 import { getById } from './store.js';
+import { resolveProjectRoot } from './files.js';
 import { closeDecision, continueDecision, formatDuration, runDecision, waitDecision, DEFAULT_TIMEOUT_MS, type WaitOptions } from './handoff.js';
 
 // NOTE: stdout carries the MCP protocol. Never console.log; use console.error.
@@ -88,7 +89,7 @@ function createServer(): McpServer {
         'tell the developer in one short line that you will wait for their answer in the view and that they can press Esc to ' +
         'talk to you here first. Waits at most ~45 s per call. The result is their choice, a dismissal, QUESTIONS/deep-dive ' +
         'requests from the view (answer with continue_decision; the view stays open), "still waiting" (call wait_decision), or ' +
-        '"away": they never opened the view (or left it, if so configured) and may answer in chat. Research narrowly first: grep and read only the code the decision touches, ' +
+        '"away": they never opened the view (or left it, if so configured) and may answer in chat. Research narrowly first, in the project the decision is about (pass its absolute path as projectRoot: your working directory, or the folder the developer named): grep and read only the code the decision touches, ' +
         'not whole docs or journals; at most one or two web lookups. Diagram: currentTopology is today; each option.topology ' +
         'lists only what changes (new/changed nodes, new edges, removeNodes, removeEdges). Compose overview (shown below the option cards, comparing ' +
         'THESE options: trees, sequences, metrics, data models...) with the formats from get_block_catalog; what applies whatever is chosen (prerequisites, setup) goes above the cards with placement "before". ' +
@@ -96,9 +97,14 @@ function createServer(): McpServer {
       inputSchema: DecisionRequest,
     },
     async (req, ctx) => {
+      // The project the agent researched: deep dives read, and editor links open, that folder's files.
+      const project = await resolveProjectRoot(req.projectRoot);
+      if (!project.ok)
+        return { content: [{ type: 'text' as const, text: `projectRoot: ${project.error}. Nothing was opened: pass the absolute path of the project you researched.` }], isError: true };
       const fresh = Date.now() - catalogFetchedAt < CATALOG_FRESH_MS;
       const { outcome, decision } = await runDecision(req, {
         ...waitOptions(ctx as unknown as Ctx),
+        projectRoot: project.root,
         onReady: ({ id }) => {
           const d = getById(id);
           if (d && fresh) d.catalogSent = true;
@@ -233,7 +239,8 @@ function describeQuestion(d: PendingDecision, outcome: QuestionResult): string {
       parts.push(`DEEP DIVES still to deliver: ${which}. Same format as before: one deepDives entry per option, ${entry}.`);
     } else {
       const how =
-        `DEEP DIVES requested for: ${which}. Each is a page showing what that option means for THIS project. Read the relevant code, ` +
+        `DEEP DIVES requested for: ${which}. Each is a page showing what that option means for THIS project, ${d.projectRoot}: ` +
+        'read the relevant code there (file paths in blocks are relative to it), ' +
         `then send one deepDives entry per option with ${call}: ${entry}.\n` +
         `Build each page for what THAT option needs: pick the 3-8 blocks (max ${MAX_DIVE_BLOCKS}) that explain it best, most important first ` +
         `(the first section leads the page); 2-3 blocks in one section are shown side by side. Options may get different pages. ${NO_TIME_ESTIMATES}`;
