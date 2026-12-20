@@ -13,7 +13,8 @@ import { enableExport } from './export.js';
 const optionId = decodeURIComponent(location.pathname.split('/')[4] ?? '');
 const POLL_MS = 2000;
 // `shown`: the section titles drawn so far: a later part of the deep dive only adds the sections after them.
-const state = { snap: null, version: -1, closed: false, requested: false, rendered: null, shown: [], timers: [] };
+// `complete`: the page was whole before (not a part): sections that come later were asked for, and are marked New.
+const state = { snap: null, version: -1, closed: false, requested: false, rendered: null, shown: [], complete: false, timers: [] };
 let panel; // the discussion panel (ui/panel.js): the same topics as the decision page
 let bar; // the decision bar (ui/decision-bar.js): the same as on the decision page
 
@@ -102,6 +103,7 @@ function apply(data) {
     // draw only when the dive changed: a full redraw resets open tabs and file views (a part only adds sections)
     if (state.rendered !== dive.readyAt) renderDive(dive.data);
     state.rendered = dive.readyAt;
+    state.complete = dive.status === 'ready';
     $('dive-more').hidden = dive.status !== 'partial' || data.status !== 'pending';
     const updatedLater = data.revisions?.some((r) => r.updated.includes(optionId) && r.at > dive.readyAt);
     if (updatedLater && !state.closed)
@@ -180,6 +182,8 @@ function renderDive(d) {
     const id = `s${i + 1}`;
     const el = section(id, sec.title, h('div', { class: `dgrid n${items.length}` }, items), i === 0);
     el.dataset.title = sec.title;
+    // added to a page that was already whole: the developer asked for it in the discussion
+    if (continues && state.complete) el.querySelector('h2').append(' ', h('span', { class: 'tag-rev tag-new', title: 'Added by the agent during the discussion' }, 'New'));
     $('content').append(el);
     step = appear([el], step);
     step = appear(items, step);

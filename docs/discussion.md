@@ -79,7 +79,8 @@ headers, a diagram node's name. The text is cut at 300 characters.
 - **Several picks** stack at the top of the message, in order, above what you typed. Keys count up per
   decision, so they never clash.
 - **Delete a `Reference: #N` line** and that reference isn't sent.
-- **When you send,** the message goes as `{ text, references: [{ key, context }] }` (at most 10). The agent
+- **When you send,** the message goes as `{ text, references: [{ key, context }], page }` (at most 10
+  references; `page` is where you wrote it, see [Asking for new UI](#asking-for-new-ui)). The agent
   gets the question with one `<pointed ref="#3">…</pointed>` line per reference after it, and a note saying
   what such a line is (`describeQuestion`, `src/index.ts`).
 - **In the thread,** your message shows its references under it (`#3 [Comparison › …] “5”`). Cancelling a
@@ -148,6 +149,21 @@ arrive together.
 
 Revisions are highlighted on the page: changed cards get a **New** or **Updated** tag, and the thread shows
 a note saying what changed. The original request is kept for the decision record.
+
+## Asking for new UI
+
+Every message carries the page it was written on: the decision page, or the deep dive of one option. Your
+message in the thread says so ("on the deep dive of *Migrate to jotai*"), and the agent sees it next to the
+question. That decides where what you ask for goes:
+
+| You ask for… | On | It goes |
+|---|---|---|
+| A new chart, diagram, table or other block | a deep dive | That deep dive, about that option unless you say otherwise (`deepDives[].add`) |
+| A new chart, diagram, table or other block | the decision page | The decision page overview (`revise.addOverview`) |
+| Another option to assess | any page | The decision page (`revise.addOptions`): options live there. On a deep dive, the thread's note says so, with a link to the decision page |
+
+The agent says in its answer what it added and where. What's added appears with a **New** tag and fades in;
+what was already on the page stays as it was.
 
 ## Topics
 

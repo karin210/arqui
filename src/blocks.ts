@@ -292,6 +292,7 @@ export const DeepDiveInput = z
     optionId: Id,
     benefits: z.array(short(60)).min(1).max(6).optional().describe('Main benefits as chips of 2-6 words. Required in the first part'),
     more: z.boolean().optional().describe('true: more sections follow in a later call (the page shows these now). Leave it out on the last part'),
+    add: z.boolean().optional().describe('true: add these sections at the end of the deep dive already shown, instead of replacing it (benefits optional)'),
     sections: z
       .array(z.object({ title: short(40), blocks: z.array(BlockInput).min(1).max(3).describe('2-3 are shown side by side') }))
       .min(1)
@@ -316,6 +317,7 @@ export interface DeepDive {
   benefits: string[];
   sections: { title: string; blocks: DiveBlock[] }[];
   more?: boolean; // a part: more sections follow
+  add?: boolean; // sections added to the page already shown (the developer asked for them)
 }
 
 /** Validate every block's data against its kind. Returns the parsed dive, or readable errors plus the kinds that failed. */
@@ -335,7 +337,7 @@ export function validateDive(dive: DeepDiveInput, prefix: string): { ok: true; d
   }));
   return errors.length
     ? { ok: false, errors, kinds: [...kinds] }
-    : { ok: true, dive: { optionId: dive.optionId, benefits: dive.benefits ?? [], sections, ...(dive.more ? { more: true } : {}) } };
+    : { ok: true, dive: { optionId: dive.optionId, benefits: dive.benefits ?? [], sections, ...(dive.more ? { more: true } : {}), ...(dive.add ? { add: true } : {}) } };
 }
 
 // ---------- the decision page's overview ----------

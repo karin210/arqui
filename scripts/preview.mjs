@@ -112,6 +112,19 @@ for (;;) {
     if (x.sectionsSent) return { optionId: full.optionId, sections: full.sections.slice(x.sectionsSent) };
     return full.sections.length > 1 ? { ...full, sections: full.sections.slice(0, 1), more: true } : full;
   });
+  // Demo of UI on demand: asking for a chart/graph/table adds one on the page it was asked on.
+  for (const q of outcome.questions.filter((x) => /\b(graph|chart|diagram|table)\b/i.test(x.text))) {
+    const section = { title: `Asked: ${q.text.replace(/^Reference: #\d+\s*$/gm, '').trim().slice(0, 30)}`, blocks: [{ kind: 'metrics', title: 'Simulated', data: [{ label: 'Re-renders per action', unit: 'count', today: 9, after: 3, better: 'lower' }] }] };
+    const onDive = q.page?.kind === 'dive' && decision.dives.some((x) => x.optionId === q.page.optionId && x.data);
+    if (onDive) deepDives.push({ optionId: q.page.optionId, add: true, sections: [section] });
+    else revise = { updateOptions: [], addOptions: [], ...revise, addOverview: [...(revise?.addOverview ?? []), section] };
+    const a = answers.find((x) => x.threadId === q.threadId);
+    if (a) a.answer += `\n\n**I added "${section.title}" ${onDive ? 'to this deep dive' : 'to the decision page'}** (simulated).`;
+  }
+  if (wantsAlternative) {
+    const a = answers.find((x) => outcome.questions.some((q) => q.threadId === x.threadId && /alternative/i.test(q.text)));
+    if (a) a.answer += '\n\n**I added the alternative to the decision page** (simulated).';
+  }
   const suggestedQuestions = (outcome.suggestions ?? []).map((x) => simulatedSuggestions(x));
   const r = await continueDecision({ decisionId: decision.id, answers, revise, deepDives, suggestedQuestions }, { signal: ac.signal });
   if (!r.ok) {

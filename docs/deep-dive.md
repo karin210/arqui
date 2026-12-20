@@ -97,6 +97,13 @@ The **Discussion** panel is on deep-dive pages too, with the same topics as the 
 diagram node, and the line it adds starts with the deep dive's option, then the section and block. See
 [Pointing at the page](discussion.md#pointing-at-the-page).
 
+**Ask for more on this page.** A question sent from a deep dive says so, and the agent treats it as being
+about this option unless you say otherwise. Ask for another chart, diagram or table, and the agent adds a
+section to the end of this deep dive (`deepDives[].add`) without redoing the page: it gets a **New** tag and
+fades in, and open tabs and file views stay as they are. Ask to assess another option, and it goes on the
+decision page, since options live there. The thread's note says so, with a link back to the decision page.
+See [Asking for new UI](discussion.md#asking-for-new-ui).
+
 ## Deciding from a deep dive
 
 The decision bar at the bottom is the same as on the decision page: pick an option, write why, then

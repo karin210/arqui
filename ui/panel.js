@@ -5,7 +5,7 @@
 // tab to tab; a message sent in one tab makes the other tabs refresh at once (BroadcastChannel).
 // SECURITY: every string from the server was written by an LLM or typed by the developer.
 // Text nodes only (markdown() builds elements, never HTML).
-import { $, h, api, decisionId, markdown, enhanceRefs } from './shared.js';
+import { $, h, api, decisionId, markdown, enhanceRefs, pageUrl } from './shared.js';
 import { startPicking, stopPicking, isPicking } from './picker.js';
 
 const STORE_KEY = `arqui:panel:${decisionId}`;
@@ -27,6 +27,11 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
   let refs = {}; // key -> the picked line, for the message being written
   const REF_LINE = /^Reference: #(\d{1,6})\s*$/gm;
   const SEQ_KEY = `arqui:refseq:${decisionId}`;
+  // The page this panel is on, sent with each message: new UI the developer asks for goes on that page.
+  const here = (() => {
+    const optionId = location.pathname.split('/')[4];
+    return optionId ? { kind: 'dive', optionId: decodeURIComponent(optionId) } : { kind: 'decision' };
+  })();
   mount();
 
   // ---------- local state, shared by the decision's tabs ----------
@@ -442,7 +447,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
       return h(
         'li',
         { class: `msg dev${m.withdrawn ? ' withdrawn' : ''}` },
-        h('header', { class: 'msg-meta' }, 'You · ', time, m.withdrawn ? ' · cancelled' : null),
+        h('header', { class: 'msg-meta' }, 'You · ', time, m.page?.kind === 'dive' ? ` · on the deep dive of “${optionName(m.page.optionId)}”` : null, m.withdrawn ? ' · cancelled' : null),
         h(m.withdrawn ? 'del' : 'p', { class: 'msg-body plain' }, m.text),
         // what its "Reference: #N" lines pointed at
         m.references?.length
@@ -474,7 +479,9 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
       ...r.updated.map((id) => `updated “${optionName(id)}”`),
       r.recommendationChanged ? 'changed its recommendation' : null,
     ].filter(Boolean);
-    return h('li', { class: 'sysnote' }, parts.length ? `The agent ${parts.join(', ')}.` : 'The agent updated the decision page.');
+    // On a deep dive, a new option lands on the decision page: say so, with the way there.
+    const there = here.kind === 'dive' && r.added.length ? [' It is on the decision page: ', h('a', { href: pageUrl(), target: `arqui-decision-${decisionId}` }, 'open it'), '.'] : [];
+    return h('li', { class: 'sysnote' }, parts.length ? `The agent ${parts.join(', ')}.` : 'The agent updated the decision page.', ...there);
   }
 
   function newTopicView() {
@@ -552,6 +559,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
       const references = usedRefs(text);
       const payload = isNew ? (topic ? { topic, text } : { text }) : { threadId: ui.active, text };
       if (references.length) payload.references = references;
+      payload.page = here;
       const r = await api('/messages', { method: 'POST', body: JSON.stringify(payload) });
       const j = await r.json().catch(() => ({}));
       if (r.status === 409) return onClosed(j.status);

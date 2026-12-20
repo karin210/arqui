@@ -26,6 +26,9 @@ This opens the decision view for a payload, with a **simulated agent**:
 - Questions get a canned answer after about 2.5 seconds.
 - Auto-named topics get renamed.
 - Asking about an "alternative" adds an option, so you can see revisions.
+- Asking for a "graph", "chart", "diagram" or "table" adds a section on the page you asked from (a deep dive
+  that's already shown, else the decision page overview), so you can see [UI on demand](discussion.md#asking-for-new-ui).
+- Deep dives arrive in parts (the first section, then the rest), as a real agent sends them.
 - **Dive into** gets a complete, made-up deep dive. Options alternate between two page layouts, `a` and `b`,
   which between them use every block kind, so you can see that options get different pages. Force one for
   every option with `--layout=a` or `--layout=b`. In layout `a`, the first option leaves the wireframes out,
@@ -47,7 +50,7 @@ page**. Changes to `src/` need `npm run build` and a restart of the preview.
 |---|---|
 | `scripts/smoke-http.mjs` | Tokens, Host check, CSP, assets, path traversal, expiry, no HTML assignment in the page code |
 | `scripts/smoke-handoff.mjs` | Choose, cancel, timeout, a cancelled call leaving the view open, progress heartbeats, CSRF checks, first-outcome-wins, short waits ("still waiting"), presence (leaving the view, never looking at it), `close_decision` |
-| `scripts/smoke-threads.mjs` | The discussion: queueing, reminders, revisions and their guardrails, limits, auto-named topics, cancelling messages, stop, deep dives (per-option pages, every block kind, files), the decision page overview, patches, and option diagrams built from changes |
+| `scripts/smoke-threads.mjs` | The discussion: queueing, reminders, revisions and their guardrails, limits, auto-named topics, cancelling messages, stop, deep dives (per-option pages, every block kind, files, sent in parts), the decision page overview, patches, option diagrams built from changes, suggested questions, references, and UI on demand (the page a question was asked on, additions to a deep dive or the overview) |
 
 They play both sides: the developer with raw HTTP requests, like the page, and the agent through the same
 functions the MCP tools use.

@@ -129,6 +129,7 @@ The agent calls it only after a result with status `question`.
 | `revise.addOptions` | ≤ 4 | **New** options (the total must stay ≤ 6) |
 | `revise.recommendation` | | Only if the recommendation changed |
 | `revise.overview` | | Replaces the decision page's overview |
+| `revise.addOverview` | | Sections added at the end of the overview; what's there stays. For new UI asked for on the decision page |
 | `deepDives` | ≤ 6 | One page per requested option: see [Deep dives](#deep-dives) |
 | `suggestedQuestions` | ≤ 4 | `{ requestId, questions (1–2, ≤ 160 chars each) }`: questions the developer might ask about what they pointed at with the context picker. Sent first, without research |
 
@@ -180,6 +181,8 @@ different pages, and so can two options of the same decision. Each `deepDives` e
 - `benefits`: 1–6 chips, ≤ 60 chars. Required in the first part (see below).
 - `sections`: 1–8, most important first. The first section leads the page.
 - 1–3 blocks per section; 2–3 are shown side by side. At most 12 blocks in total, and one `files` block.
+- `add`: `true` adds these sections at the end of a deep dive already shown, instead of replacing it
+  (benefits optional): for new UI the developer asks for on that deep dive. The limits count the whole page.
 - `more`: `true` when more sections follow. The agent is asked to send the **first section alone** as soon
   as it's ready (`"more": true`), then the rest in one more call without `more`. Each part adds its sections
   after the earlier ones, and the limits above count the whole page. A call with a part returns at once

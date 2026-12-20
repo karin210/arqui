@@ -1,7 +1,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { BLOCKS, MAX_DIVE_BLOCKS, MAX_DIVE_SECTIONS, parseBlockData, validateDive, type BlockKind, type DeepDive, type DeepDiveInput } from './blocks.js';
 import { DEFAULT_ROOT } from './files.js';
-import { DecisionRequest, expandTopology, type ContinueDecision, type DeveloperMessage, type MessageReference, type WithdrawMessage } from './schema.js';
+import { DecisionRequest, expandTopology, type ContinueDecision, type DeveloperMessage, type MessagePage, type MessageReference, type WithdrawMessage } from './schema.js';
 
 // In-memory store of open decisions and their discussion threads.
 //
@@ -41,6 +41,7 @@ export interface Question {
   autoTopic: boolean; // the agent may rename it
   text: string;
   references: MessageReference[]; // what "Reference: #<key>" lines in the text point at
+  page?: MessagePage; // where the developer was when they wrote (the latest message)
 }
 export interface DiveAsk {
   optionId: string;
@@ -63,6 +64,7 @@ export interface Message {
   delivered: boolean; // developer messages: has the agent received it yet?
   withdrawn?: boolean; // developer cancelled it after the agent received it
   references?: MessageReference[]; // developer messages: what its "Reference: #<key>" lines point at
+  page?: MessagePage; // developer messages: the page they wrote it on
 }
 export interface Thread {
   id: string; // "t1", "t2"...
@@ -264,6 +266,9 @@ export function addDeveloperMessage(
   }
   const msg: Message = { id: `m${++d.messageSeq}`, from: 'developer', text: m.text, at: now, delivered: false };
   if (m.references?.length) msg.references = m.references;
+  // A deep dive of an option that is not (or no longer) in the decision counts as the decision page.
+  const page = m.page;
+  if (page) msg.page = page.kind === 'dive' && !d.request.options.some((o) => o.id === page.optionId) ? { kind: 'decision' } : page;
   t.messages.push(msg);
   d.questionsAsked++;
   touch(d);
@@ -364,7 +369,14 @@ function deliverQueued(d: PendingDecision): QuestionResult | null {
     const fresh = t.messages.filter((m) => m.from === 'developer' && !m.delivered && !m.withdrawn);
     if (!fresh.length) continue;
     fresh.forEach((m) => (m.delivered = true));
-    questions.push({ threadId: t.id, topic: t.topic, autoTopic: t.topicAuto, text: fresh.map((m) => m.text).join('\n\n'), references: fresh.flatMap((m) => m.references ?? []) });
+    questions.push({
+      threadId: t.id,
+      topic: t.topic,
+      autoTopic: t.topicAuto,
+      text: fresh.map((m) => m.text).join('\n\n'),
+      references: fresh.flatMap((m) => m.references ?? []),
+      ...(fresh.at(-1)!.page ? { page: fresh.at(-1)!.page } : {}),
+    });
   }
   const freshDives = d.dives.filter((x) => !x.delivered && !x.data);
   freshDives.forEach((x) => (x.delivered = true));
@@ -390,6 +402,7 @@ export function unansweredQuestions(d: PendingDecision): Question[] {
         autoTopic: t.topicAuto,
         text: asked.map((m) => m.text).join('\n\n'),
         references: asked.flatMap((m) => m.references ?? []),
+        ...(asked.at(-1)?.page ? { page: asked.at(-1)!.page } : {}),
       };
     });
 }
@@ -513,7 +526,7 @@ export function applyAgentReply(
   let updated: string[] = [];
   // direct callers (preview, tests) may leave the lists out: the MCP schema fills them in
   if (revise) revise = { ...revise, updateOptions: revise.updateOptions ?? [], addOptions: revise.addOptions ?? [] };
-  const wantsRevision = !!revise && (revise.updateOptions.length > 0 || revise.addOptions.length > 0 || !!revise.recommendation || !!revise.overview);
+  const wantsRevision = !!revise && (revise.updateOptions.length > 0 || revise.addOptions.length > 0 || !!revise.recommendation || !!revise.overview || !!revise.addOverview?.length);
   if (wantsRevision && d.outcome) {
     warnings.push('The decision is already closed, so the revisions were not applied.');
   } else if (wantsRevision && revise) {
@@ -528,7 +541,8 @@ export function applyAgentReply(
       ...d.request,
       options: [...d.request.options.map((o) => (byId.has(o.id) ? { ...o, ...byId.get(o.id) } : o)), ...revise.addOptions],
       recommendation: revise.recommendation ?? d.request.recommendation,
-      overview: revise.overview ?? d.request.overview,
+      // addOverview appends to the overview (the new one, if this revision also replaces it)
+      overview: revise.addOverview?.length ? [...(revise.overview ?? d.request.overview ?? []), ...revise.addOverview] : (revise.overview ?? d.request.overview),
     };
     const parsed = DecisionRequest.safeParse(merged);
     if (!parsed.success)
@@ -563,9 +577,12 @@ export function applyAgentReply(
         `invalid deep dive: ${diveErrors.slice(0, 12).join('; ')}\n` +
         [...failedKinds].map((k) => `Format of ${k}: ${BLOCKS[k].spec}`).join('\n'),
     };
-  // A part continues the page the agent already started (more: true earlier); the limits hold for the whole page.
+  // A part continues the page the agent already started (more: true earlier), and `add` extends a page
+  // already shown; the limits hold for the whole page.
   for (const dd of dives) {
-    const started = d.dives.find((x) => x.optionId === dd.optionId && x.partial && x.data)?.data;
+    const existing = d.dives.find((x) => x.optionId === dd.optionId && x.data);
+    if (dd.add && !existing) return { ok: false, error: `deepDives "${dd.optionId}": add needs a deep dive already shown for it; send the whole page instead` };
+    const started = existing && (existing.partial || dd.add) ? existing.data : undefined;
     if (!started && !dd.benefits.length) return { ok: false, error: `deepDives "${dd.optionId}": benefits are required in the first part` };
     const sections = [...(started?.sections ?? []), ...dd.sections];
     const blocks = sections.flatMap((s) => s.blocks);
@@ -579,9 +596,9 @@ export function applyAgentReply(
   // commit
   const now = Date.now();
   for (const { r, questions } of suggestionsIn) r.questions = questions;
-  for (const { more, ...dd } of dives) {
+  for (const { more, add, ...dd } of dives) {
     const existing = d.dives.find((x) => x.optionId === dd.optionId);
-    const started = existing?.partial ? existing.data : undefined;
+    const started = existing?.partial || add ? existing?.data : undefined;
     const data: DeepDive = started ? { ...started, benefits: dd.benefits.length ? dd.benefits : started.benefits, sections: [...started.sections, ...dd.sections] } : dd;
     if (existing) Object.assign(existing, { data, readyAt: now, delivered: true, partial: !!more });
     else d.dives.push({ optionId: dd.optionId, requestedAt: now, delivered: true, readyAt: now, data, partial: !!more });

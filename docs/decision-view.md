@@ -72,6 +72,10 @@ the same as on the [deep-dive pages](deep-dive.md#what-the-page-shows):
 The comparison and the diagram below are part of the overview: the agent places them where they belong and
 names their sections. Without an overview they still come after the cards, comparison first.
 
+Ask in the discussion, from this page, for another chart, diagram or table, and the agent adds it to the
+end of the overview. It gets a **New** tag and fades in; the rest of the page stays as it was. See
+[Asking for new UI](discussion.md#asking-for-new-ui).
+
 ### Before you start
 
 What applies **whatever you pick** (prerequisites, setup, warnings) goes **above** the option cards, right
@@ -138,15 +142,18 @@ options next to the conversation.
 - **Cancel** under a message you sent withdraws it, as long as it hasn't been answered.
 - **Point at what you mean.** The button next to **Send** works like the browser inspector's element
   picker. Hover the page: the element under the pointer is highlighted (margin, border, padding and
-  content). Click to add a short key for it to the top of your message (`Reference: #3`; what it points
-  at is sent along with the message), or drag over text to point at just that text. The agent then suggests two questions about it, as chips right above the topic and message
-  boxes: one click puts a question in the message, unsent. The keys walk the page like the Elements panel:
+  content). Click to add a short key for it to the top of your message (`Reference: #3`), or drag over
+  text to point at just that text. What the key points at is sent along with the message, in the page's own
+  words, then what it shows, for example `[Comparison › row “Migration cost” › column “Migrate to jotai”] “2”`.
+  The agent then suggests two questions about it, under a heading right above the topic and message boxes:
+  one click puts a question in the message, unsent. The keys walk the page like the Elements panel:
   <kbd>←</kbd> parent, <kbd>→</kbd> child (back down the path you came up), <kbd>↑</kbd> <kbd>↓</kbd>
-  previous and next, <kbd>Enter</kbd> adds, <kbd>Esc</kbd> cancels.
-  What is added is one line that says where it is, in the page's own words, then what it says, for example
-  `[Comparison › row “Migration cost” › column “Migrate to jotai”] “2”`. While you point, clicks don't
+  previous and next, <kbd>Enter</kbd> adds, <kbd>Esc</kbd> cancels. While you point, clicks don't
   select options or follow links. The panel and the decision bar are left out: over them the pointer looks
   and works as usual, so the button turns the picker off again. On narrow screens the panel steps aside until you're done.
+- **Ask for new UI.** Each message says which page you wrote it on (shown in the thread, e.g. "on the deep
+  dive of *Migrate to jotai*"). A chart, diagram or table you ask for goes on that page; another option to
+  assess goes on the decision page. See [Asking for new UI](discussion.md#asking-for-new-ui).
 - <kbd>Ctrl</kbd>+<kbd>Enter</kbd> sends, and <kbd>Esc</kbd> closes the panel.
 - The footer shows how many questions you have left (12 per decision).
 

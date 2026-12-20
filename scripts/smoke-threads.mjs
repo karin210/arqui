@@ -614,6 +614,44 @@ const check = (name, ok, extra = '') => {
   await w;
 }
 
+// 16. UI on demand: the page each question was asked on, and additions to the page there
+{
+  const s = start();
+  const info = await s.ready;
+  const dive = (optionId) => http('POST', `/api/decisions/${info.id}/dives`, { token: info.token, body: { optionId } });
+  const T = (md) => ({ kind: 'text', data: { markdown: md } });
+  await dive('jotai');
+  const { outcome: q0 } = await s.run;
+  const w0 = continueDecision({ decisionId: info.id, deepDives: [{ optionId: 'jotai', benefits: ['Atoms'], sections: [{ title: 'First', blocks: [T('a')] }] }] });
+  await tick();
+
+  const sent = await ask(info, { text: 'Add a graph of the render cost', page: { kind: 'dive', optionId: 'jotai' } });
+  const { outcome: q } = await w0;
+  check('a question carries the page it was asked on', sent.status === 200 && q.status === 'question' && q.questions[0].page?.kind === 'dive' && q.questions[0].page.optionId === 'jotai', JSON.stringify(q.questions?.[0]));
+  const st0 = await snap(info);
+  check('the page shows where it was asked', st0.threads[0].messages[0].page?.optionId === 'jotai');
+
+  const addNone = await continueDecision({ decisionId: info.id, answers: [{ threadId: q.questions[0].threadId, answer: 'ok' }], deepDives: [{ optionId: 'stay-zustand', add: true, sections: [{ title: 'X', blocks: [T('x')] }] }] });
+  check('add to a deep dive that does not exist yet -> error', !addNone.ok && addNone.error.includes('add needs a deep dive already shown'), addNone.error);
+
+  const w1 = continueDecision({
+    decisionId: info.id,
+    answers: [{ threadId: q.questions[0].threadId, answer: 'I added a render-cost graph to this deep dive.' }],
+    deepDives: [{ optionId: 'jotai', add: true, sections: [{ title: 'Render cost', blocks: [T('graph here')] }] }],
+    revise: { addOverview: [{ title: 'Asked on the decision page', blocks: [T('o')] }] },
+  });
+  await tick();
+  let st = await snap(info);
+  const d1 = st.dives.find((x) => x.optionId === 'jotai');
+  check('add appends to the deep dive already shown, which stays whole', d1.status === 'ready' && d1.data.sections.map((x) => x.title).join() === 'First,Render cost' && d1.data.benefits[0] === 'Atoms');
+  check('addOverview appends to the decision page overview', st.request.overview.at(-1)?.title === 'Asked on the decision page' && st.request.overview.length === (parsed.overview?.length ?? 0) + 1);
+
+  check('a page of an unknown option counts as the decision page', (await ask(info, { text: 'x', page: { kind: 'dive', optionId: 'redux' } })).status === 200 && (await snap(info)).threads.at(-1).messages.at(-1).page?.kind === 'decision');
+  check('a bad page -> 400', (await ask(info, { text: 'x', page: { kind: 'elsewhere' } })).status === 400);
+  await http('POST', `/api/decisions/${info.id}/cancel`, { token: info.token, body: {} });
+  await w1;
+}
+
 await stopServer();
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');
 process.exit(failed ? 1 : 0);

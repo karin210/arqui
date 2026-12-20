@@ -192,12 +192,19 @@ export const MessageReference = z.object({
   context: z.string().trim().min(1).max(600),
 });
 
+// The page the developer was on when they wrote: the decision page, or the deep dive of one option.
+export const MessagePage = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('decision') }),
+  z.object({ kind: z.literal('dive'), optionId: Id }),
+]);
+
 export const DeveloperMessage = z
   .object({
     threadId: ThreadId.optional(),
     topic: z.string().trim().min(1).max(80).optional(),
     text: z.string().trim().min(1).max(2000),
     references: z.array(MessageReference).max(10).optional(),
+    page: MessagePage.optional(),
   })
   .refine((m) => !(m.threadId !== undefined && m.topic !== undefined), {
     message: 'a reply (threadId) cannot set a topic',
@@ -233,6 +240,7 @@ export const ContinueDecision = z.object({
       addOptions: z.array(Option).max(4).default([]),
       recommendation: z.object({ optionId: Id, rationale: z.string().min(1).max(400) }).optional(),
       overview: Overview.optional().describe('Replaces the decision page overview'),
+      addOverview: Overview.optional().describe('Sections added at the end of the decision page overview (what is there stays)'),
     })
     .optional()
     .describe('Options cannot be removed'),
@@ -273,6 +281,7 @@ export type DecisionRequest = z.infer<typeof DecisionRequest>;
 export type DecisionSubmission = z.infer<typeof DecisionSubmission>;
 export type DeveloperMessage = z.infer<typeof DeveloperMessage>;
 export type MessageReference = z.infer<typeof MessageReference>;
+export type MessagePage = z.infer<typeof MessagePage>;
 export type WithdrawMessage = z.infer<typeof WithdrawMessage>;
 export type ContinueDecision = z.infer<typeof ContinueDecision>;
 export type Option = z.infer<typeof Option>;

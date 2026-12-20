@@ -33,6 +33,7 @@ const state = {
   zoom: null, // architecture diagram: null = fit the width, else a scale of its natural size
   overviewTabs: new Map(), // overview block key -> the tab shown (an option id or "today")
   overviewDraws: [], // per-option overview blocks: { keys, draw(key) }, to follow the selection
+  overviewSeen: null, // the overview section titles shown so far: later ones were added during the discussion
   diagramTitle: null, // the overview section title the agent gave the diagram
   closed: false,
   timers: [],
@@ -44,6 +45,7 @@ let bar; // the decision bar (ui/decision-bar.js), the same on the deep-dive pag
 boot();
 
 async function boot() {
+  window.name = `arqui-decision-${decisionId}`; // links from the deep dives ("open it") come back to this tab
   let data;
   try {
     const r = await api();
@@ -386,6 +388,23 @@ function renderOverview() {
   const rest = Object.keys(builtin).filter((k) => !placed.includes(k)).map((k) => builtin[k]);
   $('preface').replaceChildren(...before);
   $('overview').replaceChildren(...nodes.filter(Boolean), ...rest);
+  // Sections the agent added during the discussion (asked for on this page): marked New, and they fade in.
+  const titles = (state.req.overview ?? []).map((sec) => sec.title);
+  if (state.overviewSeen) {
+    let step = 0;
+    for (const el of [...before, ...nodes].filter((n) => n?.dataset?.title && !state.overviewSeen.has(n.dataset.title))) {
+      markNew(el);
+      el.classList.add('appear');
+      el.style.setProperty('--i', String(step++));
+    }
+  }
+  state.overviewSeen = new Set(titles);
+}
+
+// A "New" tag next to a section's title: the agent added it during the discussion.
+function markNew(section) {
+  const h2 = section.querySelector(':scope > .block-head h2');
+  if (h2 && !h2.querySelector('.tag-new')) h2.append(' ', h('span', { class: 'tag-rev tag-new', title: 'Added by the agent during the discussion' }, 'New'));
 }
 
 // One overview section: a built-in moved into place (it is alone in its section), or the agent's blocks.
@@ -407,7 +426,7 @@ function overviewSection(sec, i, builtin, placed) {
   const id = `ov${i + 1}`;
   return h(
     'section',
-    { class: 'block dsec', id, 'aria-labelledby': `${id}-h` },
+    { class: 'block dsec', id, 'aria-labelledby': `${id}-h`, 'data-title': sec.title },
     h('header', { class: 'block-head' }, h('h2', { id: `${id}-h` }, sec.title)),
     h('div', { class: `dgrid n${items.length}` }, items)
   );
