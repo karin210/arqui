@@ -7,15 +7,18 @@ The page arqui opens in the browser. It follows your system's light or dark them
 - **Project**: next to the arqui logo, the name of the folder the agent researched for this decision (hover
   for the full path). Deep dives and editor links use that folder's files. If it isn't the repo you meant,
   tell the agent.
-- **Status pill**:
-  - "Agent waiting for you": the agent is waiting on your decision. To talk to it in its chat first, press
-    Esc there; it answers, then goes back to waiting.
-  - "Agent is answering…": the agent is researching one of your questions.
-  - "Agent paused · write to it in your terminal": the agent isn't waiting on the page (you pressed Esc, or
-    the page didn't get your focus in its first 30 seconds), and you can answer it in its chat instead. A click here is still recorded; questions
-    asked here wait until you write to it (even just "continue"). See
-    [Answering in the chat](discussion.md#answering-in-the-chat).
-  - A countdown, only if a timeout is configured.
+- **Status pill**: the agent's connection to the page, with a coloured dot.
+  - Green, "Agent connected · waiting for you": the agent is waiting on your decision. To talk to it in its
+    chat first, press Esc there.
+  - Blue (pulsing), "Agent connected · answering…" (or "working…"): the agent is busy with something from
+    the page.
+  - Amber, "Agent paused · not watching this page": the agent isn't waiting on the page (you pressed Esc,
+    wrote to it in its chat, or the page didn't get your focus in its first 30 seconds). A strip under the top
+    bar says so. A click here is still recorded, and questions asked here wait, until you say **continue** to
+    it in your terminal. See [Answering in the chat](discussion.md#answering-in-the-chat).
+  - Green with a check, "Decided · you can close this tab" (or "No decision", "Stopped", "Closed"), once the
+    decision is closed.
+  - A countdown after "waiting for you", only if a timeout is configured.
 - **Open in**: the editor that project references open (Zed, VS Code, Cursor, JetBrains IDEs…). The choice applies to every open arqui tab. It only appears when the page has a reference that can be opened, and shows up as soon as one does (for example when a deep dive's files or an answer with a file path arrive).
 - **Stop task**: tells the agent to stop working on the whole task. It needs two clicks: the first turns it
   red ("Click again to stop"), and it resets by itself after 4 seconds.
@@ -170,11 +173,13 @@ rationale are shared by the decision's tabs, so you can pick on one page and con
 
 ## After it closes
 
-When you confirm, the decision bar turns into the answer, right where you clicked: **The agent got your
-decision: *option*** and "It's carrying on in your terminal. You can close this tab." **Not now** shows
-**No option chosen** in the same place. The label above the title changes from "Decision needed" to
-"Decided" (or "No decision"), the controls are disabled, and the discussion stays readable. If the agent
-wasn't waiting on the page (after Esc, say), the bar says to write to it in your terminal instead.
+When you confirm, the decision bar turns into the answer, right where you clicked: **Decision sent:
+*option*** and "The agent has it and is carrying on." **Not now** shows **No option chosen** in the same
+place. If the agent wasn't waiting on the page (after Esc, say), it's **Decision saved: *option*** and a
+line saying to say **continue** to it in your terminal. Either way, the last line is in bold: **You can
+close this tab and continue with the agent in your terminal.** The status pill says it too ("Decided · you
+can close this tab"), the label above the title changes from "Decision needed" to "Decided" (or "No
+decision"), the controls are disabled, and the discussion stays readable.
 
 The agent also says it in its chat: one line that it got your decision and the view is closed (or that
 nothing was chosen, or that it stopped), before it carries on.

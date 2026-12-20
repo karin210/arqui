@@ -162,6 +162,39 @@ export function fit(option, criteria) {
   return max ? Math.round((100 * got) / max) : null;
 }
 
+// ---------- the agent's connection to the view: the pill in the top bar ----------
+// The same on every page of a decision, with a coloured dot: green, the agent is waiting for you here;
+// blue, it is busy on something from here; amber, it is paused (not watching the page), with a note under
+// the top bar saying how to get it back; after the decision closes, that the tab can be closed.
+export const WAITING_TIP = 'The agent is waiting for your answer on this page. To talk to it in its chat first, press Esc there.';
+const PAUSED_TIP = 'You pressed Esc or wrote to the agent in its chat, so it stopped watching this page. Say “continue” to it in your terminal to bring it back.';
+
+/** @param {'waiting' | 'warn' | 'busy' | 'away' | 'done'} kind */
+export function showConnection(kind, label, title = '') {
+  const el = $('timer');
+  el.className = `timer ${kind}`;
+  el.textContent = label;
+  el.title = kind === 'away' ? PAUSED_TIP : title;
+  let note = $('conn-note');
+  if (kind !== 'away') return void (note && (note.hidden = true));
+  if (!note) {
+    note = h(
+      'div',
+      { id: 'conn-note', class: 'conn-note', role: 'status' },
+      h(
+        'p',
+        { class: 'conn-note-inner' },
+        h('strong', {}, 'The agent isn’t watching this page.'),
+        ' You can keep reading, asking and deciding here: it all waits for the agent. To bring it back, say ',
+        h('kbd', {}, 'continue'),
+        ' to it in your terminal.'
+      )
+    );
+    document.querySelector('.topbar').append(note); // in the sticky top bar: in view wherever you scroll
+  }
+  note.hidden = false;
+}
+
 export function showBanner(kind, title, detail) {
   const b = $('banner');
   b.className = `banner ${kind}`;

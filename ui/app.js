@@ -1,5 +1,5 @@
 // arqui decision view.
-import { $, h, s, api, pageUrl, decisionId, markdown, LEVEL, badge, fit, diagram, showBanner, setWorkspace, enhanceRefs, wireEditorPicker, watchPresence } from './shared.js';
+import { $, h, s, api, pageUrl, decisionId, markdown, LEVEL, badge, fit, diagram, showBanner, showConnection, WAITING_TIP, setWorkspace, enhanceRefs, wireEditorPicker, watchPresence } from './shared.js';
 import { renderBlock } from './blocks.js';
 import { createPanel } from './panel.js';
 import { createDecisionBar } from './decision-bar.js';
@@ -646,37 +646,18 @@ function wireKeys() {
 }
 
 // ---------- status pill & polling ----------
-const WAITING_TIP = 'The agent is waiting for your answer on this page. To talk to it in its chat first, press Esc there.';
 function renderStatus() {
-  const el = $('timer');
-  if (state.closed) {
-    el.textContent = '';
-    return;
-  }
+  if (state.closed) return; // close() shows the final state
   const researching = !state.agentWaiting && (state.threads.some((t) => t.state !== 'answered') || state.dives.some((x) => x.status !== 'ready'));
-  el.title = '';
-  if (state.agentAway) {
-    el.className = 'timer away';
-    el.textContent = 'Agent paused · write to it in your terminal';
-    el.title = 'The agent stopped waiting on this page. Decide here or tell it in its chat; any message there (even “continue”) gets it back to this page.';
-  } else if (researching) {
-    el.className = 'timer busy';
-    el.textContent = 'Agent is answering…';
-  } else if (state.agentWaiting && state.deadline) {
+  if (state.agentAway) showConnection('away', 'Agent paused · not watching this page');
+  else if (researching) showConnection('busy', 'Agent connected · answering…');
+  else if (state.agentWaiting && state.deadline) {
     const left = state.deadline - Date.now();
     const m = Math.max(0, Math.floor(left / 60000));
     const sec = Math.max(0, Math.floor((left % 60000) / 1000));
-    el.className = left < 60000 ? 'timer warn' : 'timer';
-    el.textContent = `Agent waiting · ${m}:${String(sec).padStart(2, '0')} left`;
-    el.title = WAITING_TIP;
-  } else if (state.agentWaiting) {
-    el.className = 'timer';
-    el.textContent = 'Agent waiting for you';
-    el.title = WAITING_TIP;
-  } else {
-    el.className = 'timer';
-    el.textContent = 'Agent is working…';
-  }
+    showConnection(left < 60000 ? 'warn' : 'waiting', `Agent connected · waiting for you · ${m}:${String(sec).padStart(2, '0')} left`, WAITING_TIP);
+  } else if (state.agentWaiting) showConnection('waiting', 'Agent connected · waiting for you', WAITING_TIP);
+  else showConnection('busy', 'Agent connected · working…');
 }
 
 async function refresh() {
@@ -765,7 +746,7 @@ function close(eyebrow = 'Closed') {
   document.body.classList.add('closed');
   state.timers.forEach(clearInterval);
   $('stop-btn').hidden = true;
-  $('timer').textContent = '';
+  showConnection('done', `${eyebrow} · you can close this tab`);
   document.querySelector('.eyebrow').textContent = eyebrow;
   applySelection(); // disables the radio inputs
   panel?.close(); // the discussion stays readable, but read-only

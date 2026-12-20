@@ -129,6 +129,7 @@ the agent stuck:
 - Each call waits at most 45 seconds, under any client's tool-call limit, then the agent calls again by
   itself. Leaving the view doesn't stop it, unless `ARQUI_AWAY_GRACE_MS` is set.
 - **Esc** while the agent waits stops the wait, not the decision: the view keeps working. The agent handles
-  what the developer writes, then calls `wait_decision`, which picks up what happened there.
+  what the developer writes, ending each reply with a line saying the view is paused. When they say
+  "continue", it calls `wait_decision`, which picks up what happened there.
 - A view left open with no activity and no waiting agent is dropped after 2 hours. **Not now**, **Stop task**
   or `ARQUI_TIMEOUT_MS` close it sooner.

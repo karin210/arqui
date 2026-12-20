@@ -43,6 +43,12 @@ let catalogFetchedAt = 0;
 //   characters self-contained, so the rule fits there and the details follow.
 // - the start of request_decision's description, for clients that show only the tools (Antigravity
 //   lists tool names and reads a tool's description from disk when it considers using it).
+// While a view is open but the agent isn't waiting on it, every reply ends with this (adapted), so the
+// developer always knows the view is paused and how to go on. In the server instructions too: after
+// Esc the agent gets no result from arqui, only the developer's next message.
+const PAUSED_LINE =
+  'The decision view is paused: I\'m not watching it. Say "continue" to go back to it (what you did there reaches me then), or tell me your choice here.';
+
 export const INSTRUCTIONS =
   "arqui shows engineering comparisons as an interactive view in the developer's browser, easier to read " +
   'than a long chat answer. Call request_decision yourself, unasked, whenever your answer would contrast 2+ ' +
@@ -53,6 +59,9 @@ export const INSTRUCTIONS =
   'own task reaching a fork with real trade-offs. Answer in the chat instead when there is one clear path, ' +
   "the choice is small and easy to change (naming, a local refactor), the codebase's own patterns already " +
   'settle it, the developer already chose or left it to you, or you already showed that comparison in this task.\n\n' +
+  'While a decision view is open and you are not waiting on it (the developer pressed Esc, or wrote to you in chat, or a ' +
+  `result said "away"), end EVERY reply with one line saying so, e.g. "${PAUSED_LINE}" Call wait_decision only when ` +
+  'they say continue or ask you to go back to the view.\n\n' +
   'If an arqui tool call fails because the server stopped or disconnected while a decision is open, tell the developer ' +
   'in the chat that the decision view has stopped and ask for their choice there; never assume one.';
 
@@ -134,9 +143,11 @@ function createServer(): McpServer {
     'wait_decision',
     {
       description:
-        'Keep waiting on an open arqui decision view: after a "still waiting" result, and after you handled what the developer ' +
-        'wrote in chat while it is open (they pressed Esc, or after "away"). If what they wrote is their decision, ask "Close ' +
-        'the decision view and go with <option>?" and call close_decision after a yes instead. Returns the same results as request_decision.',
+        'Keep waiting on an open arqui decision view: after a "still waiting" result, or when the developer says "continue" ' +
+        '(or asks you to go back to the view) after they pressed Esc, wrote to you in chat, or after "away". Anything else ' +
+        'they write in chat: answer it and end your reply with the line saying the view is paused (see the server ' +
+        'instructions), without waiting. If it is their decision, ask "Close the decision view and go with <option>?" and ' +
+        'call close_decision after a yes instead. Returns the same results as request_decision.',
       inputSchema: WaitDecision,
     },
     async (input, ctx) => {
@@ -279,12 +290,13 @@ function describeQuestion(d: PendingDecision, outcome: QuestionResult): string {
   return parts.join('\n\n');
 }
 
-// After "away": the agent's chat is where the developer may answer now.
+// The agent isn't waiting on the view: its chat is where the developer may answer now.
 function inChat(d: PendingDecision): string {
   return [
-    'Do not call wait_decision until they write. When they do:',
+    `Do not call wait_decision until they ask you to. Until then, end EVERY reply with one line like: "${PAUSED_LINE}" When they write:`,
+    `- "continue", or go back to the view: call wait_decision (decisionId "${d.id}"); a click or questions from the view meanwhile come back at once`,
     `- they choose an option or decline: ask "Close the decision view and go with <option>?" and call close_decision (decisionId "${d.id}") only after they say yes; a no is like any other message`,
-    '- anything else (a question, a task, "continue"): answer it or do it, then call wait_decision to wait on the view again',
+    '- anything else (a question, a task): answer it or do it, end with that line, and do not wait',
   ].join('\n');
 }
 
@@ -308,16 +320,20 @@ function describe(d: PendingDecision, outcome: WaitResult): string {
     case 'question':
       return describeQuestion(d, outcome);
     case 'waiting':
-      return `Still waiting (decisionId: ${d.id}): the developer is in the view. If they wrote to you in chat meanwhile, handle that first (their decision: ask before close_decision; anything else: answer it, then call wait_decision); otherwise call wait_decision now.`;
+      return (
+        `Still waiting (decisionId: ${d.id}): the developer is in the view. Call wait_decision now, unless they wrote to you ` +
+        'in chat meanwhile: then the view is paused. Their decision: ask before close_decision. "continue": call wait_decision. ' +
+        `Anything else: answer it, end with one line like "${PAUSED_LINE}", and do not wait.`
+      );
     case 'away':
       if (outcome.reason === 'not-opened')
         return (
           `The developer has not looked at the decision view yet (decisionId: ${d.id}); it may not have opened. End your turn now ` +
-          `with one short line giving them the link, saying they can decide there or tell you here: ${d.url ?? '(the link is in the first progress message)'}\n${inChat(d)}`
+          `with one short line giving them the link, saying they can decide there and say "continue", or tell you here: ${d.url ?? '(the link is in the first progress message)'}\n${inChat(d)}`
         );
       return (
         `The developer left the decision view without deciding (decisionId: ${d.id}), probably to answer here. End your turn now ` +
-        `with one short line, e.g. "The decision view is still open: decide there, or tell me here."\n${inChat(d)}`
+        `with one short line: "${PAUSED_LINE}"\n${inChat(d)}`
       );
     case 'decided':
       return describeChoice(d, outcome);

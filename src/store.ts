@@ -451,7 +451,16 @@ export function waitForNext(d: PendingDecision, t: WaitTiming): Promise<WaitResu
       t.signal?.removeEventListener('abort', onAbort);
       d.waiter = undefined;
       if (r === release && r.status === 'away') d.away = r.reason;
-      if (r === release && r.status === 'waiting') d.rewaitUntil = Date.now() + REWAIT_MS;
+      if (r === release && r.status === 'waiting') {
+        d.rewaitUntil = Date.now() + REWAIT_MS;
+        // The agent didn't call again (it ended its turn): the page says it's paused, not waiting.
+        setTimeout(() => {
+          if (d.waiter || d.outcome || !d.rewaitUntil || Date.now() < d.rewaitUntil) return;
+          d.rewaitUntil = undefined;
+          d.away = 'detached';
+          touch(d);
+        }, REWAIT_MS + 100).unref();
+      }
       touch(d);
       resolve(r);
     };

@@ -123,16 +123,23 @@ Then, in the chat:
 - **A choice** ("let's go with jotai", or "none of them"): the agent asks "Close the decision view and go
   with jotai?" and only after a yes calls `close_decision`. The view shows **Decided in the terminal**, and
   the outcome keeps the developer's own words. A no is treated like any other message.
-- **Anything else** (a question, a task, or just "continue"): the agent answers it or does it, then calls
-  `wait_decision` and waits on the view again. A click or questions from the view meanwhile come back at
-  once.
+- **"continue"** (or "back to the view"): the agent calls `wait_decision` and waits on the view again. A
+  click or questions from the view meanwhile come back at once.
+- **Anything else** (a question, a task): the agent answers it or does it, and **doesn't** go back to the
+  view by itself, so your chat stays yours. Every such reply ends with one line saying the view is paused
+  and how to go on, like: *The decision view is paused: I'm not watching it. Say "continue" to go back to
+  it (what you did there reaches me then), or tell me your choice here.*
 
-While the agent isn't waiting on the view, its status pill says **Agent paused · write to it in your
-terminal**. Questions asked there queue with the same hint, and a click is recorded with a reminder to tell
-the agent.
+The rule for that last line is in the server instructions (`INSTRUCTIONS`, `src/index.ts`), not only in a
+tool result: after Esc the agent gets no result from arqui, only your next message.
 
-The agent also stops waiting (`away`) in two cases, and then ends its turn with one line: the view is still
-open, decide there or tell me here.
+While the agent isn't waiting on the view, its status pill turns amber, **Agent paused · not watching this
+page**, and a strip under the top bar says that what you do there waits for the agent until you say
+**continue** to it in your terminal. Questions asked there queue with the same hint, and a click is recorded
+with that reminder. The pill also turns amber when a wait returned "still waiting" and the agent didn't call
+again within 15 seconds (it ended its turn).
+
+The agent also stops waiting (`away`) in two cases, and then ends its turn with the same paused line.
 
 - **The view never got your focus** in its first 30 seconds (it may not have opened, or opened behind
   another window). The line gives you the link.

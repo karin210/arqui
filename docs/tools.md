@@ -7,7 +7,8 @@ the developer gave in the agent's chat. `get_block_catalog` returns the block fo
 A wait is short. It ends after about 45 seconds with "still waiting" (the agent calls `wait_decision` again,
 which keeps every call under a client's tool-call timeout: Codex's default is 60 seconds). Leaving the view
 doesn't end it (unless `ARQUI_AWAY_GRACE_MS` is set): to talk to the agent in its chat, the developer presses
-Esc, which the agent tells them before it starts waiting. See
+Esc, which the agent tells them before it starts waiting. After that it answers in the chat, ending each
+reply with a line saying the view is paused, until they say "continue". See
 [Answering in the chat](discussion.md#answering-in-the-chat).
 
 ## `get_block_catalog`
@@ -142,8 +143,9 @@ The rules (all-or-nothing, answer every open question, cannot remove options) ar
 ## `wait_decision`
 
 Keeps waiting on an open decision. Input: `{ decisionId }`. The agent calls it after a `waiting` result, and
-after it has handled what the developer wrote in the chat while the decision is open (after Esc or an `away`
-result), unless that was their decision: then it asks and calls `close_decision` instead. A choice made in
+when the developer says "continue" (or asks to go back to the view) after Esc, a message in its chat or an
+`away` result. Anything else they write is answered without waiting, ending with a line saying the view is
+paused; their decision: it asks and calls `close_decision` instead. A choice made in
 the view meanwhile, and questions asked there, come back at once. If a question it already received is still unanswered, it gets a reminder instead of a wait.
 
 ## `close_decision`
@@ -251,7 +253,8 @@ durations. Measured durations, like build time or latency in `metrics`, are fine
 
 The tools' schemas and descriptions together take about 5,000 tokens (about 4,100 before `wait_decision`,
 `close_decision`, `suggestedQuestions` and the "when to use it" rule); before these changes, the schemas
-alone took about 6,400. The server instructions add about 200.
+alone took about 6,400. The server instructions add about 300 (about 200 before the rule that every reply
+ends with a line saying the view is paused, while the agent isn't waiting on it).
 
 ## Results
 
@@ -261,8 +264,8 @@ Structured output and an ADR are planned.
 | Status | What the agent is told |
 |---|---|
 | `question` | The questions (each with its `threadId` and topic, inside `<developer-question>` tags, followed by what its `Reference: #N` lines point at, in `<pointed ref="#N">` tags), the requested deep dives and/or the picks to suggest questions for (each with its `requestId`, inside `<pointed>` tags), plus instructions for answering with `continue_decision` |
-| `waiting` | The developer is still in the view: handle anything they wrote in chat meanwhile, otherwise call `wait_decision` |
-| `away` | The developer never looked at the view (the result then carries the link), or left it with `ARQUI_AWAY_GRACE_MS` set. End the turn with one short line; when they write: their decision → ask before `close_decision`; anything else → answer it, then call `wait_decision` |
+| `waiting` | The developer is still in the view: call `wait_decision`, unless they wrote in chat meanwhile (then the view is paused: see `away`) |
+| `away` | The developer never looked at the view (the result then carries the link), or left it with `ARQUI_AWAY_GRACE_MS` set. End the turn with the paused line; when they write: "continue" → `wait_decision`; their decision → ask before `close_decision`; anything else → answer it, end with the paused line, don't wait |
 | `decided` | The chosen option, the developer's rationale, and how many discussion topics were held. A choice made in the view: start the reply with one line saying it got it and the view is closed. A choice made in chat says so |
 | `cancelled` | No decision was made: say so in one line and ask the developer in chat, do not assume an option |
 | `stopped` | Stop working on the task, do not make the changes, do not retry; say in one line that it stopped and the view is closed, then end the turn |

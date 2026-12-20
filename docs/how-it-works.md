@@ -54,7 +54,8 @@ sequenceDiagram
 
 The agent keeps waiting wherever the developer is. To answer in its chat instead, they press Esc: the wait
 stops, the decision stays open, and the agent handles what they write. Their decision is confirmed, then
-recorded; anything else is answered, and the agent waits on the view again:
+recorded. Anything else is answered with a last line saying the view is paused, and the agent waits on the
+view again only when they say "continue":
 
 ```mermaid
 sequenceDiagram
@@ -96,8 +97,10 @@ While a decision is open, the agent is in one of three states:
 - **Working:** the tool returned a question and the agent is researching. New questions are **queued** and
   delivered on its next `continue_decision` call.
 - **Away:** you pressed Esc (or the view never opened, or you were out of it for `ARQUI_AWAY_GRACE_MS`, if
-  set), so the wait ended and the agent's chat is free. Questions and clicks in the view wait for its next `wait_decision`, which it calls once it has
-  handled what you write (unless that's your decision: then it asks before closing the view).
+  set), so the wait ended and the agent's chat is free. Questions and clicks in the view wait for its next
+  `wait_decision`, which it calls when you say "continue". Until then each of its replies ends with a line
+  saying the view is paused. Your decision in the chat: it asks before closing the view. The page shows
+  the agent away too when a wait returned "still waiting" and it didn't call again within 15 seconds.
 
 ## Source map
 

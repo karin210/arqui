@@ -7,9 +7,8 @@ import { h, api, decisionId } from './shared.js';
 
 const STORE_KEY = `arqui:choice:${decisionId}`;
 
-// The agent wasn't waiting for this click (after Esc, say): it learns of it when the developer next
-// writes in its chat.
-const NOT_LISTENING = 'The agent isn’t waiting on this page right now: write to it in your terminal (even “continue”) and it picks this up.';
+// Whatever happened, the last line says the same: this tab is done, the agent is in the terminal.
+const NEXT = 'You can close this tab and continue with the agent in your terminal.';
 
 /**
  * Mount the bar (hidden until the options arrive).
@@ -119,19 +118,27 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onClosed }) {
     closed = true;
     forget();
     onSent(kind === 'submit' ? 'decided' : 'dismissed');
-    if (kind === 'submit')
-      receipt('ok', listening ? `The agent got your decision: ${name}` : `Decision saved: ${name}`, listening ? 'It’s carrying on in your terminal. You can close this tab.' : NOT_LISTENING);
-    else receipt('warn', 'No option chosen.', listening ? 'The agent knows, and will ask you in your terminal how to go on. You can close this tab.' : NOT_LISTENING);
+    // The agent wasn't waiting for this click (after Esc, say): it learns of it when the developer
+    // next writes in its chat.
+    const paused = ['The agent is paused: say ', h('kbd', {}, 'continue'), ' to it in your terminal and it picks this up.'];
+    if (kind === 'submit') receipt('ok', listening ? `Decision sent: ${name}` : `Decision saved: ${name}`, listening ? 'The agent has it and is carrying on.' : paused);
+    else receipt('warn', 'No option chosen.', listening ? 'The agent knows, and will ask you how to go on.' : paused);
   }
 
   // The answer appears where the developer clicked, in place of the controls, rather than in a banner
-  // at the top they would have to scroll to.
+  // at the top they would have to scroll to. Its last line always says what to do now.
   function receipt(kind, title, detail) {
     inner.hidden = true;
     done.className = `bar-done ${kind}`;
     done.replaceChildren(
       h('span', { class: 'bar-done-icon', 'aria-hidden': 'true' }, kind === 'ok' ? '✓' : '–'),
-      h('div', { class: 'bar-done-text' }, h('p', { class: 'bar-done-title' }, title), h('p', { class: 'bar-done-detail' }, detail))
+      h(
+        'div',
+        { class: 'bar-done-text' },
+        h('p', { class: 'bar-done-title' }, title),
+        h('p', { class: 'bar-done-detail' }, detail),
+        h('p', { class: 'bar-done-next' }, NEXT)
+      )
     );
     done.hidden = false;
     el.hidden = false;
