@@ -16,7 +16,7 @@ export const isPicking = () => !!active;
 export const stopPicking = () => active?.stop(null);
 
 /**
- * Start picking. `onDone(text)` gets the context line, or null when cancelled.
+ * Start picking. `onDone(text, el)` gets the context line and the element, or null when cancelled.
  * @param {{ exclude: Element[], onDone: (text: string | null) => void }} o - `exclude`: parts of the
  *   page that are not picked from; styles.css keeps their usual cursors
  */
@@ -135,16 +135,16 @@ export function startPicking({ exclude, onDone }) {
 
   function finish(el, selected) {
     if (!el) return;
-    stop(context(el, selected));
+    stop(context(el, selected), el);
   }
 
-  function stop(result) {
+  function stop(result, el = null) {
     if (active !== api) return;
     active = null;
     for (const [t, f] of listeners) window.removeEventListener(t, f, { capture: true });
     document.documentElement.classList.remove('picking');
     ui.root.remove();
-    onDone(result);
+    onDone(result, el);
   }
 
   const api = { stop };
@@ -185,6 +185,64 @@ function boxes(el, ui) {
   place(ui.border, r.left, r.top, r.width, r.height);
   place(ui.padding, r.left + bd.l, r.top + bd.t, r.width - bd.l - bd.r, r.height - bd.t - bd.b);
   place(ui.content, r.left + bd.l + pd.l, r.top + bd.t + pd.t, r.width - bd.l - bd.r - pd.l - pd.r, r.height - bd.t - bd.b - pd.t - pd.b);
+}
+
+// ---------- finding a picked element again: hovering its reference highlights it ----------
+// The page is rebuilt from each snapshot, so the element itself doesn't last: a path does. Child
+// positions from the closest ancestor with an id, plus the start of its text to check it is still the
+// same thing there. Kept in the browser only; never sent.
+
+/** @returns {{ page: string, root: string, path: number[], text: string }} */
+export function locate(el) {
+  const path = [];
+  let n = el;
+  for (; n && n !== document.body && !n.id; n = n.parentElement) path.unshift([...n.parentElement.children].indexOf(n));
+  return { page: location.pathname, root: n && n !== document.body ? n.id : '', path, text: clip(textOf(el), 80) };
+}
+
+/** The element a `locate()` result points at, if it is on this page and still shows the same text. */
+export function relocate(loc) {
+  if (!loc || loc.page !== location.pathname) return null;
+  let n = loc.root ? document.getElementById(loc.root) : document.body;
+  for (const i of loc.path ?? []) n = n?.children[i];
+  return n && n.getClientRects().length > 0 && clip(textOf(n), 80) === loc.text ? n : null;
+}
+
+let lit = null; // { loc, ui, timer } while a reference is hovered
+// Found again at each draw: a snapshot may rebuild the page, a deep dive's parts move it as they arrive.
+function redrawLit() {
+  const el = lit && relocate(lit.loc);
+  if (!lit) return;
+  lit.ui.box.hidden = !el;
+  if (el) boxes(el, lit.ui);
+}
+
+/**
+ * Highlight what a `locate()` result points at, as the picker did, scrolling it into view if it is
+ * off screen. Returns false when it isn't on this page (any more).
+ */
+export function highlight(loc) {
+  unhighlight();
+  const el = relocate(loc);
+  if (!el || active) return !!el;
+  const ui = buildUi();
+  document.body.append(ui.root);
+  lit = { loc, ui, timer: setInterval(redrawLit, 500) };
+  const r = el.getBoundingClientRect();
+  if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) el.scrollIntoView({ block: 'center', inline: 'nearest' }); // not under the sticky top bar
+  redrawLit();
+  window.addEventListener('scroll', redrawLit, { capture: true, passive: true });
+  window.addEventListener('resize', redrawLit);
+  return true;
+}
+
+export function unhighlight() {
+  if (!lit) return;
+  clearInterval(lit.timer);
+  lit.ui.root.remove();
+  lit = null;
+  window.removeEventListener('scroll', redrawLit, { capture: true });
+  window.removeEventListener('resize', redrawLit);
 }
 
 // ---------- what gets added to the message ----------

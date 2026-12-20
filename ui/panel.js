@@ -6,7 +6,7 @@
 // SECURITY: every string from the server was written by an LLM or typed by the developer.
 // Text nodes only (markdown() builds elements, never HTML).
 import { $, h, api, decisionId, markdown, enhanceRefs, pageUrl } from './shared.js';
-import { startPicking, stopPicking, isPicking } from './picker.js';
+import { startPicking, stopPicking, isPicking, locate, highlight, unhighlight } from './picker.js';
 
 const STORE_KEY = `arqui:panel:${decisionId}`;
 
@@ -27,6 +27,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
   let refs = {}; // key -> the picked line, for the message being written
   const REF_LINE = /^Reference: #(\d{1,6})\s*$/gm;
   const SEQ_KEY = `arqui:refseq:${decisionId}`;
+  const LOC_KEY = `arqui:reflocs:${decisionId}`; // key -> where the picked element is (picker.js `locate`)
   // The page this panel is on, sent with each message: new UI the developer asks for goes on that page.
   const here = (() => {
     const optionId = location.pathname.split('/')[4];
@@ -90,6 +91,66 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
     return String(n);
   }
 
+  // Hovering a reference highlights what it points at, if it is on this page and unchanged. Where
+  // each key points is kept in this browser only, so other tabs and later visits find it too.
+  function saveLocation(key, el) {
+    try {
+      const all = JSON.parse(localStorage.getItem(LOC_KEY) ?? '{}');
+      all[key] = locate(el);
+      localStorage.setItem(LOC_KEY, JSON.stringify(all));
+    } catch {
+      /* no storage: hovering just shows nothing */
+    }
+  }
+  /** Highlight what reference `key` points at; returns false when it isn't on this page (any more). */
+  function showReference(key) {
+    let loc = null;
+    try {
+      loc = JSON.parse(localStorage.getItem(LOC_KEY) ?? '{}')[key];
+    } catch {
+      /* no storage */
+    }
+    return highlight(loc);
+  }
+  // A reference in a sent message: hover or focus it to see what it points at.
+  function refHover(key) {
+    const on = (e) => {
+      e.currentTarget.title = showReference(key) ? '' : 'Not on this page, or the page has changed since';
+    };
+    return { tabindex: '0', onmouseenter: on, onfocus: on, onmouseleave: unhighlight, onblur: unhighlight };
+  }
+
+  // The message box is a textarea, so its lines can't be elements: the "Reference: #N" line under the
+  // pointer is worked out from the line height. They are the first lines and short, so none wraps.
+  let measure = null;
+  function refUnderPointer(e) {
+    const msg = $('msg');
+    const cs = getComputedStyle(msg);
+    const px = (p) => parseFloat(cs.getPropertyValue(p)) || 0;
+    const lh = parseFloat(cs.lineHeight) || px('font-size') * 1.2;
+    const r = msg.getBoundingClientRect();
+    const y = e.clientY - r.top - px('border-top-width') - px('padding-top') + msg.scrollTop;
+    const x = e.clientX - r.left - px('border-left-width') - px('padding-left') + msg.scrollLeft;
+    const line = Math.floor(y / lh);
+    const lines = msg.value.split('\n');
+    if (y < 0 || x < 0 || line >= lines.length) return null;
+    for (let i = 0; i <= line; i++) if (!/^Reference: #\d{1,6}\s*$/.test(lines[i])) return null;
+    measure ??= document.createElement('canvas').getContext('2d');
+    measure.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    if (x > measure.measureText(lines[line].trimEnd()).width) return null;
+    return lines[line].match(/#(\d+)/)[1];
+  }
+  let hoveredRef = null;
+  function onMsgHover(e) {
+    const key = e.type === 'mousemove' && !isPicking() ? refUnderPointer(e) : null;
+    if (key === hoveredRef) return;
+    hoveredRef = key;
+    const msg = $('msg');
+    msg.classList.toggle('on-ref', !!key);
+    msg.title = key && !showReference(key) ? 'Not on this page, or the page has changed since' : '';
+    if (!key) unhighlight();
+  }
+
   // ---------- markup ----------
   function mount() {
     const icon = (d, extra = {}) =>
@@ -130,7 +191,9 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
             rows: '3',
             maxlength: '2000',
             placeholder: 'Your question…',
-            oninput: saveDraft,
+            oninput: () => (saveDraft(), onMsgHover({ type: 'input' })), // the lines moved: hover again to see one
+            onmousemove: onMsgHover,
+            onmouseleave: onMsgHover,
             onkeydown: (e) => {
               if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                 e.preventDefault();
@@ -215,11 +278,13 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
     $('pick-btn').setAttribute('aria-pressed', 'true');
     startPicking({
       exclude: [$('panel'), $('disc-btn'), bar].filter(Boolean),
-      onDone: (text) => {
+      onDone: (text, el) => {
         $('pick-btn').setAttribute('aria-pressed', 'false');
         if (!text) return void $('pick-btn').focus();
         const key = addReference(text);
-        if (key) askForSuggestions(text, key);
+        if (!key) return;
+        saveLocation(key, el);
+        askForSuggestions(text, key);
       },
     });
   }
@@ -440,6 +505,16 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
     );
   }
 
+  // A sent message's text, its "Reference: #N" lines as spans that highlight what they point at.
+  function withRefs(m) {
+    const keys = new Set((m.references ?? []).map((r) => r.key));
+    if (!keys.size) return m.text;
+    return m.text.split('\n').flatMap((line, i) => {
+      const key = line.match(/^Reference: #(\d{1,6})\s*$/)?.[1];
+      return [i ? '\n' : '', key && keys.has(key) ? h('span', { class: 'ref-hover', ...refHover(key) }, line) : line];
+    });
+  }
+
   // `cancelIn`: the thread, when this message can still be cancelled.
   function messageEl(m, cancelIn = null) {
     const time = h('time', { datetime: new Date(m.at).toISOString() }, new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
@@ -448,10 +523,10 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
         'li',
         { class: `msg dev${m.withdrawn ? ' withdrawn' : ''}` },
         h('header', { class: 'msg-meta' }, 'You · ', time, m.page?.kind === 'dive' ? ` · on the deep dive of “${optionName(m.page.optionId)}”` : null, m.withdrawn ? ' · cancelled' : null),
-        h(m.withdrawn ? 'del' : 'p', { class: 'msg-body plain' }, m.text),
-        // what its "Reference: #N" lines pointed at
+        h(m.withdrawn ? 'del' : 'p', { class: 'msg-body plain' }, withRefs(m)),
+        // what its "Reference: #N" lines pointed at; hovering one (or its line above) highlights it
         m.references?.length
-          ? h('ul', { class: 'msg-refs' }, ...m.references.map((r) => h('li', {}, h('span', { class: 'msg-ref-key' }, `#${r.key}`), ' ', r.context)))
+          ? h('ul', { class: 'msg-refs' }, ...m.references.map((r) => h('li', { class: 'ref-hover', ...refHover(r.key) }, h('span', { class: 'msg-ref-key' }, `#${r.key}`), ' ', r.context)))
           : null,
         cancelIn
           ? h(

@@ -451,6 +451,11 @@ del.msg-body { display: block; }
 /* Under a sent message: what its "Reference: #N" lines pointed at. */
 .msg-refs { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 3px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .msg-ref-key { font-weight: 700; color: var(--accent); }
+/* A reference (in a sent message, or a "Reference: #N" line in the message box): hovering it highlights
+   what it points at on the page (panel.js `showReference`). */
+.ref-hover { cursor: default; border-radius: 3px; }
+.ref-hover:hover, .ref-hover:focus-visible { text-decoration: underline dotted; text-underline-offset: 3px; outline: none; }
+#msg.on-ref { cursor: default; }
 .suggest-note { margin: 0; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 .suggest-note.is-error { color: var(--bad); }
 .suggest-chips { display: flex; flex-wrap: wrap; gap: 6px; }

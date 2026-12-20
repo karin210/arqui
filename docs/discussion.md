@@ -85,6 +85,12 @@ headers, a diagram node's name. The text is cut at 300 characters.
   what such a line is (`describeQuestion`, `src/index.ts`).
 - **In the thread,** your message shows its references under it (`#3 [Comparison › …] “5”`). Cancelling a
   message that wasn't delivered yet gives back its text and its references.
+- **Hover a reference** (a `Reference: #N` line in the message box, the same line in a sent message, or
+  its entry under the message) and what it points at is highlighted on the page in the picker's
+  colours, scrolled into view if needed. Keyboard: Tab to a sent one. It works on the page it was picked on
+  while that part still shows the same text; otherwise its tooltip says it isn't there. Where each key points
+  (child positions from the nearest element with an id, and the start of its text: `locate` in
+  `ui/picker.js`) is kept in this browser's `localStorage` only. It isn't sent to the server or the agent.
 
 ## The loop
 
