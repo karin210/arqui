@@ -271,7 +271,13 @@ h2 { font-size: 18px; letter-spacing: -0.01em; }
 .ln-removed { border-top: 2px dashed var(--bad); }
 
 /* ---------- decision bar ---------- */
-.bar { position: fixed; inset: auto 0 0 0; z-index: 10; background: var(--panel); border-top: 1px solid var(--line); box-shadow: 0 -8px 30px rgb(0 0 0 / 0.08); }
+/* Tinted with the accent, unlike the discussion panel's composer (plain --panel) beside it: the two
+   bottom areas both hold a text box and a primary button, and must not be mistaken for each other. */
+.bar {
+  position: fixed; inset: auto 0 0 0; z-index: 10; background: var(--accent-soft);
+  border-top: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); box-shadow: 0 -8px 30px rgb(0 0 0 / 0.08);
+}
+.bar .bar-label { color: var(--accent); }
 .bar-inner { max-width: 1180px; margin: 0 auto; padding: 14px 24px; display: grid; grid-template-columns: minmax(180px, 260px) 1fr auto; gap: 16px; align-items: center; }
 .bar-choice { margin: 0; display: grid; min-width: 0; }
 .bar-label { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); }
@@ -296,8 +302,8 @@ h2 { font-size: 18px; letter-spacing: -0.01em; }
 .bar-done-text { min-width: 0; }
 .bar-done-title { margin: 0; font-weight: 700; }
 .bar-done-detail { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
-.bar:has(.bar-done.ok:not([hidden])) { border-top: 2px solid var(--good); }
-.bar:has(.bar-done.warn:not([hidden])) { border-top: 2px solid var(--mid); }
+.bar:has(.bar-done.ok:not([hidden])) { border-top-color: var(--good); background: var(--good-soft); }
+.bar:has(.bar-done.warn:not([hidden])) { border-top-color: var(--mid); background: var(--mid-soft); }
 .btn { padding: 10px 16px; border-radius: 10px; border: 1px solid transparent; cursor: pointer; font-weight: 600; white-space: nowrap; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn-primary { background: var(--accent); color: var(--accent-ink); }

@@ -151,7 +151,8 @@ How answers, queueing and revisions work: [Discussion](discussion.md).
 
 ## Decision bar
 
-Pinned at the bottom of every page of the decision, the deep dives included: your choice (a card click
+Pinned at the bottom of every page of the decision, the deep dives included, and tinted with the accent
+colour so it isn't mistaken for the discussion panel's message box beside it: your choice (a card click
 sets it, or pick from the list), an optional **rationale** (it goes into the record of the decision),
 **Not now** (no decision; the agent should ask you in chat), and **Confirm decision**. The choice and the
 rationale are shared by the decision's tabs, so you can pick on one page and confirm on another. See
