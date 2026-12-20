@@ -116,7 +116,8 @@ While a decision is open, the agent is in one of three states:
 | `ui/index.html` | Decision page skeleton |
 | `ui/dive.html` | Deep-dive page skeleton |
 | `ui/shared.js` | Shared by both pages: DOM helpers, API client, Markdown, the graph renderer and layout |
-| `ui/app.js` | The decision page: cards, overview, matrix, diagram, decision bar |
+| `ui/app.js` | The decision page: cards, overview, matrix, diagram |
+| `ui/decision-bar.js` | The decision bar, the same on every page: choice, rationale, **Not now**, **Confirm decision**; the choice follows you between tabs |
 | `ui/panel.js` | The discussion panel, the same on every page; keeps your place across pages and tabs |
 | `ui/picker.js` | The panel's context picker: point at the page like the browser inspector, and a line saying where and what lands in the message |
 | `ui/export.js` | Copy or download any section (or block) as a PNG image |
@@ -136,7 +137,8 @@ While a decision is open, the agent is in one of three states:
 - **The page polls every 2 seconds** instead of using WebSockets. It sends the version it already has
   (`?v=`), so an unchanged decision costs a tiny `{ unchanged: true }` answer.
 - **Deep dives are separate routes**, one browser tab per option, so options can be compared side by side.
-  Tabs talk to each other with `BroadcastChannel` ("Select this option").
+  The decision can be sent from any of them: the decision bar is the same on every page, and the choice
+  follows you between tabs through `localStorage`.
 - **The UI is loaded once, at startup.** A running server always serves the page that matches its own code.
   After a rebuild, reconnect the MCP server (`/mcp` in Claude Code) to get the new page.
 - **Option diagrams are changes, not copies.** The agent lists what an option adds, changes and removes;

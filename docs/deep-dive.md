@@ -86,11 +86,15 @@ The **Discussion** panel is on deep-dive pages too, with the same topics as the 
 diagram node, and the line it adds starts with the deep dive's option, then the section and block. See
 [Pointing at the page](discussion.md#pointing-at-the-page).
 
-## Selecting from a deep dive
+## Deciding from a deep dive
 
-Decisions are confirmed in one place, the decision page. **Select this option** on a deep dive selects it
-there: the card is checked and briefly highlighted. Switch back to that tab to confirm. Browsers usually
-don't allow a page to switch tabs for you, so the page tells you to.
+The decision bar at the bottom is the same as on the decision page: pick an option, write why, then
+**Confirm decision** or **Not now**, without going back to the decision page. **Choose this option**, under
+the badges, picks the option this deep dive is about.
+
+The choice and the rationale follow you between tabs: pick on a deep dive and the decision page checks that
+card (briefly highlighted), and the other way round. Once you confirm, the bar shows the answer where you
+clicked, and the other tabs of the decision show **Decided: *option***.
 
 ## Lifecycle
 

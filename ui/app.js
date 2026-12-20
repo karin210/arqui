@@ -2,6 +2,7 @@
 import { $, h, s, api, pageUrl, decisionId, markdown, LEVEL, badge, fit, diagram, showBanner, setWorkspace, enhanceRefs, wireEditorPicker, watchPresence } from './shared.js';
 import { renderBlock } from './blocks.js';
 import { createPanel } from './panel.js';
+import { createDecisionBar } from './decision-bar.js';
 import { enableExport } from './export.js';
 // SECURITY: every string in the request was written by an LLM that read arbitrary code.
 // It is rendered with text nodes / textContent ONLY. Never innerHTML, never style attributes
@@ -35,9 +36,9 @@ const state = {
   diagramTitle: null, // the overview section title the agent gave the diagram
   closed: false,
   timers: [],
-  sending: false,
 };
 let panel; // the discussion panel (ui/panel.js), shared with the deep-dive pages
+let bar; // the decision bar (ui/decision-bar.js), the same on the deep-dive pages
 
 // ---------- boot ----------
 boot();
@@ -57,8 +58,12 @@ async function boot() {
     renderTopologyTabs();
   });
   wireZoom();
-  panel = createPanel({ bar: $('bar'), refresh, onClosed: showClosed, examples: homeExamples });
-  listenToDiveTabs();
+  bar = createDecisionBar({
+    onSelect: (id, { remote }) => select(id, { fromBar: true, remote }),
+    onSent: (kind) => close(kind === 'decided' ? 'Decided' : 'No decision'),
+    onClosed: showClosed,
+  });
+  panel = createPanel({ bar: bar.el, refresh, onClosed: showClosed, examples: homeExamples });
   setWorkspace(data.workspace);
   wireEditorPicker($('editor-select'));
   try {
@@ -73,7 +78,6 @@ async function boot() {
     );
   }
   if (state.closed) return;
-  wireBar();
   wireStop();
   wireKeys();
   state.timers.push(setInterval(renderStatus, 1000));
@@ -119,7 +123,6 @@ function renderIntro() {
   $('title').textContent = req.title;
   $('context').replaceChildren(...markdown(req.context));
   collapseContext();
-  $('bar').hidden = false;
 }
 
 // Everything the agent can revise during the discussion.
@@ -129,6 +132,8 @@ function renderDecision() {
   renderOverview();
   renderMatrix();
   renderTopologyTabs();
+  bar.setOptions(state.req.options); // the first time, it brings back a choice made earlier (or in another tab)
+  if (bar.selected !== state.selected) select(bar.selected, { fromBar: true });
   applySelection();
   enableExport($('main'));
 }
@@ -259,13 +264,23 @@ function renderDiveStatus() {
 }
 
 
-function select(id) {
-  if (state.closed || !optionById(id)) return;
-  state.selected = id;
+// `fromBar`: the choice came from the decision bar (its list, or another tab: `remote`).
+function select(id, { fromBar = false, remote = false } = {}) {
+  if (state.closed || (id && !optionById(id))) return;
+  state.selected = id ?? null;
+  if (!fromBar) bar.select(state.selected);
   applySelection();
+  if (!id) return renderTopologyTabs();
   if (optionById(id).topology) showView(id);
   else renderTopologyTabs(); // refresh the "selected" dot on tabs
   for (const x of state.overviewDraws) if (x.keys.includes(id)) x.draw(id); // per-option blocks follow the choice
+  if (remote) flashCard(id); // chosen on another page: show where it is here
+}
+
+function flashCard(id) {
+  const card = document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
+  card?.classList.add('flash');
+  setTimeout(() => card?.classList.remove('flash'), 1600);
 }
 
 // Re-apply the selection to freshly rendered cards/matrix (after a revision, too).
@@ -280,10 +295,6 @@ function applySelection() {
     input.disabled = state.closed;
   }
   for (const cell of document.querySelectorAll('[data-col]')) cell.classList.toggle('col-sel', cell.dataset.col === id);
-  const opt = optionById(id);
-  $('choice').textContent = opt ? opt.name : 'Select an option above';
-  $('choice').classList.toggle('choice-none', !opt);
-  if (!state.sending) $('confirm').disabled = !opt || state.closed;
 }
 
 // "New" / "Updated" when the agent changed an option during the discussion.
@@ -598,56 +609,6 @@ function wireZoom() {
   new ResizeObserver(() => applyZoom()).observe(fig);
 }
 
-// ---------- deep-dive tabs ----------
-// Dive pages are separate tabs on the same origin: "Select this option" there arrives here.
-function listenToDiveTabs() {
-  if (!('BroadcastChannel' in window)) return;
-  const channel = new BroadcastChannel(`arqui-${decisionId}`);
-  channel.addEventListener('message', (e) => {
-    if (e.data?.type !== 'select' || state.closed) return;
-    select(e.data.optionId);
-    const card = document.querySelector(`.card[data-id="${CSS.escape(e.data.optionId)}"]`);
-    card?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    card?.classList.add('flash');
-    setTimeout(() => card?.classList.remove('flash'), 1600);
-  });
-}
-
-// ---------- decision bar ----------
-function wireBar() {
-  $('bar').addEventListener('submit', (e) => {
-    e.preventDefault();
-    if (state.selected) send('submit');
-  });
-  $('later').addEventListener('click', () => send('cancel'));
-}
-
-async function send(kind) {
-  if (state.closed) return;
-  setBusy(true);
-  $('bar-error').hidden = true;
-  const body = kind === 'submit' ? { optionId: state.selected, rationale: $('why').value } : {};
-  try {
-    const r = await api(`/${kind}`, { method: 'POST', body: JSON.stringify(body) });
-    const j = await r.json().catch(() => ({}));
-    if (r.ok) return kind === 'submit' ? showDone(j.agentListening !== false) : showDismissed(j.agentListening !== false);
-    if (r.status === 409) return showClosed(j.status);
-    if (r.status === 404) return showClosed('expired');
-    throw new Error(j.error ?? `HTTP ${r.status}`);
-  } catch (e) {
-    if (e instanceof TypeError) return showClosed('gone'); // fetch found no server: arqui has stopped
-    setBusy(false);
-    $('bar-error').textContent = `Could not send: ${e.message ?? e}. Try again.`;
-    $('bar-error').hidden = false;
-  }
-}
-
-function setBusy(busy) {
-  $('confirm').disabled = busy || !state.selected;
-  $('later').disabled = busy;
-  $('confirm').textContent = busy ? 'Sending…' : 'Confirm decision';
-}
-
 // ---------- keyboard ----------
 function wireKeys() {
   document.addEventListener('keydown', (e) => {
@@ -771,6 +732,7 @@ function wireStop() {
 
 function showStopped() {
   close('Stopped');
+  bar.close();
   window.scrollTo({ top: 0, behavior: 'smooth' });
   showBanner('warn', 'Task stopped.', 'The agent was told to stop working on this task and end its turn. You can close this tab.');
 }
@@ -781,42 +743,11 @@ function close(eyebrow = 'Closed') {
   state.closed = true;
   document.body.classList.add('closed');
   state.timers.forEach(clearInterval);
-  $('bar').hidden = true;
   $('stop-btn').hidden = true;
   $('timer').textContent = '';
   document.querySelector('.eyebrow').textContent = eyebrow;
   applySelection(); // disables the radio inputs
   panel?.close(); // the discussion stays readable, but read-only
-}
-
-// After the developer sends their decision from this page: the answer appears where they clicked, in
-// place of the decision bar, rather than in a banner at the top they would have to scroll to.
-function receipt(kind, title, detail) {
-  close(kind === 'ok' ? 'Decided' : 'No decision');
-  $('bar').querySelector('.bar-inner').hidden = true;
-  const box = $('bar-done');
-  box.className = `bar-done ${kind}`;
-  box.replaceChildren(
-    h('span', { class: 'bar-done-icon', 'aria-hidden': 'true' }, kind === 'ok' ? '✓' : '–'),
-    h('div', { class: 'bar-done-text' }, h('p', { class: 'bar-done-title' }, title), h('p', { class: 'bar-done-detail' }, detail))
-  );
-  box.hidden = false;
-  $('bar').hidden = false;
-  box.focus({ preventScroll: true });
-}
-
-// `listening`: the agent was waiting for this click. If not (after Esc, say), it learns of it when
-// the developer next writes in its chat.
-const NOT_LISTENING = 'The agent isn’t waiting on this page right now: write to it in your terminal (even “continue”) and it picks this up.';
-
-function showDone(listening = true) {
-  const name = optionById(state.selected)?.name ?? state.selected;
-  if (listening) receipt('ok', `The agent got your decision: ${name}`, 'It’s carrying on in your terminal. You can close this tab.');
-  else receipt('ok', `Decision saved: ${name}`, NOT_LISTENING);
-}
-
-function showDismissed(listening = true) {
-  receipt('warn', 'No option chosen.', listening ? 'The agent knows, and will ask you in your terminal how to go on. You can close this tab.' : NOT_LISTENING);
 }
 
 const CLOSED = {
@@ -829,14 +760,18 @@ const CLOSED = {
 };
 function showClosed(status) {
   close(status === 'decided' ? 'Decided' : 'Closed');
+  bar?.close();
   window.scrollTo({ top: 0, behavior: 'smooth' }); // the banner is at the top
   let [title, detail] = CLOSED[status] ?? CLOSED.expired;
-  if (state.closedVia === 'chat' && status === 'decided') {
+  if (status === 'decided' && state.decidedOptionId) {
     const opt = optionById(state.decidedOptionId);
     state.selected = opt ? opt.id : null;
     applySelection(); // show which option it was
-    [title, detail] = [`Decided in the terminal: ${opt?.name ?? state.decidedOptionId}`, 'You answered the agent in its chat, and it closed this view. You can close this tab.'];
-  } else if (state.closedVia === 'chat' && status === 'cancelled') {
+    const name = opt?.name ?? state.decidedOptionId;
+    if (state.closedVia === 'chat') [title, detail] = [`Decided in the terminal: ${name}`, 'You answered the agent in its chat, and it closed this view. You can close this tab.'];
+    else [title, detail] = [`Decided: ${name}`, 'You confirmed it on another page of this decision. The agent has it. You can close this tab.'];
+  }
+  if (state.closedVia === 'chat' && status === 'cancelled') {
     [title, detail] = ['Dismissed in the terminal.', 'You told the agent in its chat not to choose any option. You can close this tab.'];
   }
   showBanner(status === 'decided' ? 'ok' : 'warn', title, detail);

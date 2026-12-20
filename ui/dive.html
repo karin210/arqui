@@ -29,6 +29,7 @@
       <p id="decision-title" class="dive-decision"></p>
       <p id="summary" class="lede"></p>
       <dl id="badges" class="badges"></dl>
+      <p class="dive-choose"><button id="choose-btn" class="btn btn-ghost" type="button">Choose this option</button></p>
       <section id="benefits-block" class="benefits-block" aria-labelledby="benefits-h" hidden>
         <h2 id="benefits-h" class="mini-h">Main benefits</h2>
         <ul id="benefits" class="benefits"></ul>
@@ -41,17 +42,6 @@
     <div id="content" class="dive-content"></div>
   </main>
 
-  <footer id="dive-bar" class="bar" hidden>
-    <div class="bar-inner dive-bar-inner">
-      <p class="bar-choice">
-        <span class="bar-label" id="dive-option-label">Deep dive of</span>
-        <output id="dive-option" aria-labelledby="dive-option-label"></output>
-      </p>
-      <p id="dive-hint" class="hint" aria-live="polite">You confirm the decision on the decision page.</p>
-      <div class="bar-actions">
-        <button id="select-btn" class="btn btn-primary" type="button">Select this option</button>
-      </div>
-    </div>
-  </footer>
+  <!-- The decision bar is added by ui/decision-bar.js, the same as on the decision page. -->
 </body>
 </html>

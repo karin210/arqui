@@ -92,26 +92,7 @@
     </div>
   </main>
 
-  <!-- The discussion panel is added by ui/panel.js (the same on every page). -->
-
-  <form id="bar" class="bar" aria-label="Your decision" hidden>
-    <div class="bar-inner">
-      <p class="bar-choice">
-        <span class="bar-label" id="choice-label">Your choice</span>
-        <output id="choice" class="choice-none" aria-labelledby="choice-label">Select an option above</output>
-      </p>
-      <label class="bar-why">
-        <span class="visually-hidden">Why this option?</span>
-        <textarea id="why" rows="2" maxlength="2000" placeholder="Why this option? Optional, recorded in the ADR."></textarea>
-      </label>
-      <div class="bar-actions">
-        <button type="button" id="later" class="btn btn-ghost">Not now</button>
-        <button type="submit" id="confirm" class="btn btn-primary" disabled>Confirm decision</button>
-      </div>
-      <p id="bar-error" class="bar-error" role="alert" hidden></p>
-    </div>
-    <!-- After the decision is sent: what happened, where the developer clicked (ui/app.js receipt). -->
-    <div id="bar-done" class="bar-done" role="status" tabindex="-1" hidden></div>
-  </form>
+  <!-- The discussion panel is added by ui/panel.js, and the decision bar by ui/decision-bar.js (both the same
+       on every page). -->
 </body>
 </html>

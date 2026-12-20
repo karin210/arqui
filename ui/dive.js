@@ -1,17 +1,20 @@
 // arqui deep-dive page: /d/<decisionId>/options/<optionId>
 // One tab per option. The page asks the agent for the deep dive on load, waits while it is
-// prepared, then renders it graphically. Confirming stays on the decision page: "Select this
-// option" selects it there (BroadcastChannel between same-origin tabs).
+// prepared, then renders it graphically. The decision bar at the bottom is the decision page's own
+// (ui/decision-bar.js): the developer can choose and confirm from here, and the choice follows them
+// between tabs. "Choose this option" picks the one this page is about.
 // SECURITY: all data was written by an LLM: text nodes only, never HTML, never style attributes.
-import { $, h, api, decisionId, LEVEL, badge, fit, showBanner, setWorkspace, enhanceRefs, wireEditorPicker, watchPresence } from './shared.js';
+import { $, h, api, LEVEL, badge, fit, showBanner, setWorkspace, enhanceRefs, wireEditorPicker, watchPresence } from './shared.js';
 import { renderBlock } from './blocks.js';
 import { createPanel } from './panel.js';
+import { createDecisionBar } from './decision-bar.js';
 import { enableExport } from './export.js';
 
 const optionId = decodeURIComponent(location.pathname.split('/')[4] ?? '');
 const POLL_MS = 2000;
 const state = { snap: null, version: -1, closed: false, requested: false, rendered: null, timers: [] };
 let panel; // the discussion panel (ui/panel.js): the same topics as the decision page
+let bar; // the decision bar (ui/decision-bar.js): the same as on the decision page
 
 boot();
 
@@ -25,10 +28,14 @@ async function boot() {
   } catch (e) {
     return showBanner('err', 'Could not load this deep dive.', String(e.message ?? e));
   }
-  $('select-btn').addEventListener('click', selectHere);
   setWorkspace(data.workspace);
   wireEditorPicker($('editor-select'));
-  panel = createPanel({ bar: $('dive-bar'), refresh: poll, onClosed: closed, examples: diveExamples });
+  bar = createDecisionBar({ onSelect: renderChoose, onSent: () => stop(), onClosed: closed });
+  $('choose-btn').addEventListener('click', () => {
+    bar.select(optionId);
+    renderChoose();
+  });
+  panel = createPanel({ bar: bar.el, refresh: poll, onClosed: closed, examples: diveExamples });
   apply(data);
   if (state.closed) return;
   await requestDive();
@@ -77,7 +84,6 @@ function apply(data) {
   $('title').textContent = opt.name;
   $('decision-title').textContent = req.title;
   $('summary').textContent = opt.summary;
-  $('dive-option').textContent = opt.name;
   const fitPct = fit(opt, req.criteria);
   $('badges').replaceChildren(
     badge('Effort', opt.effort, LEVEL.effort),
@@ -85,7 +91,8 @@ function apply(data) {
     badge('Reversibility', opt.reversibility, LEVEL.reversibility),
     fitPct == null ? null : h('div', { class: 'badge lv-fit' }, h('dt', {}, 'Weighted fit'), h('dd', {}, `${fitPct}%`))
   );
-  $('dive-bar').hidden = false;
+  bar.setOptions(req.options);
+  renderChoose();
   panel?.update(data);
 
   const dive = (data.dives ?? []).find((x) => x.optionId === optionId);
@@ -188,17 +195,14 @@ function diveExamples(req) {
   ].filter(Boolean);
 }
 
-// ---------- select in the decision tab ----------
-function selectHere() {
-  if (state.closed) return;
-  if ('BroadcastChannel' in window) new BroadcastChannel(`arqui-${decisionId}`).postMessage({ type: 'select', optionId });
-  $('select-btn').textContent = 'Selected ✓';
-  $('dive-hint').textContent = 'Selected on the decision page. Switch to that tab to confirm.';
-  try {
-    window.opener?.focus();
-  } catch {
-    /* browsers may refuse to switch tabs: the hint explains */
-  }
+// ---------- choosing this option ----------
+// The bar's choice is shared by every page of the decision; this button picks the option of this page.
+function renderChoose() {
+  const btn = $('choose-btn');
+  const chosen = bar?.selected === optionId;
+  btn.textContent = chosen ? 'Your choice ✓' : 'Choose this option';
+  btn.classList.toggle('is-chosen', chosen);
+  btn.disabled = state.closed;
 }
 
 // ---------- end states ----------
@@ -210,17 +214,24 @@ const CLOSED = {
   expired: ['This deep dive is no longer available.', 'It expired, or the agent session that opened it has ended.'],
   gone: ['arqui has stopped.', 'The agent session that opened this page ended, so nothing more can be sent from here. If you still need to decide, tell the agent in its chat.'],
 };
-function closed(status) {
-  if (state.closed) return;
+// The page stops: no more polling, the discussion read-only, nothing left to choose.
+function stop() {
   state.closed = true;
   state.timers.forEach(clearInterval);
   panel?.close(); // the discussion stays readable, but read-only
-  $('select-btn').disabled = true;
   $('timer').textContent = '';
+  renderChoose();
+}
+
+function closed(status) {
+  if (state.closed) return;
+  stop();
+  bar?.close();
   let [title, detail] = CLOSED[status] ?? CLOSED.expired;
-  if (state.snap?.closedVia === 'chat' && status === 'decided') {
+  if (status === 'decided' && state.snap?.decidedOptionId) {
     const name = state.snap.request.options.find((o) => o.id === state.snap.decidedOptionId)?.name ?? state.snap.decidedOptionId;
-    [title, detail] = [`Decided in the terminal: ${name}`, 'You answered the agent in its chat. This deep dive stays readable.'];
+    if (state.snap.closedVia === 'chat') [title, detail] = [`Decided in the terminal: ${name}`, 'You answered the agent in its chat. This deep dive stays readable.'];
+    else [title, detail] = [`Decided: ${name}`, 'You confirmed it on another page of this decision. This deep dive stays readable.'];
   } else if (state.snap?.closedVia === 'chat' && status === 'cancelled') {
     [title, detail] = ['Dismissed in the terminal.', 'No option was recorded.'];
   }
