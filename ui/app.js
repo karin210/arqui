@@ -255,7 +255,7 @@ function renderOptions() {
 
 // "Preparing…" / "Ready" next to each card's Dive into link.
 function renderDiveStatus() {
-  const LABEL = { queued: 'Deep dive queued', preparing: 'Preparing deep dive…', ready: 'Deep dive ready' };
+  const LABEL = { queued: 'Deep dive queued', preparing: 'Preparing deep dive…', partial: 'Deep dive: first parts ready', ready: 'Deep dive ready' };
   for (const el of document.querySelectorAll('[data-dive-status]')) {
     const dive = state.dives.find((x) => x.optionId === el.dataset.diveStatus);
     el.textContent = dive ? LABEL[dive.status] : '';

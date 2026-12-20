@@ -12,7 +12,11 @@ Every option card has a **Dive into →** link. It opens that option in its own 
    discussion: immediately if it's waiting, or queued if it's busy.
 3. While the agent reads the code, the page shows "The agent is preparing this deep dive". The card on the
    decision page shows *Preparing deep dive…*, then *Deep dive ready*.
-4. The agent sends a structured `deepDives` entry through `continue_decision`, and the page draws it.
+4. The agent sends a structured `deepDives` entry through `continue_decision`, **in parts**: the first
+   section alone as soon as it's ready, then the rest. The page draws each part as it arrives, with a note
+   that the agent is writing the rest, and each new section and block fades in. Sections already shown
+   stay as they are (open tabs and file views aren't reset). The card on the decision page shows *Deep
+   dive: first parts ready* in between.
 
 Deep dives are generated **on demand**: the agent only does the work for options you open. Expect a minute
 or two per option.

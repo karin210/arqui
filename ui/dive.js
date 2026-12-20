@@ -12,7 +12,8 @@ import { enableExport } from './export.js';
 
 const optionId = decodeURIComponent(location.pathname.split('/')[4] ?? '');
 const POLL_MS = 2000;
-const state = { snap: null, version: -1, closed: false, requested: false, rendered: null, timers: [] };
+// `shown`: the section titles drawn so far: a later part of the deep dive only adds the sections after them.
+const state = { snap: null, version: -1, closed: false, requested: false, rendered: null, shown: [], timers: [] };
 let panel; // the discussion panel (ui/panel.js): the same topics as the decision page
 let bar; // the decision bar (ui/decision-bar.js): the same as on the decision page
 
@@ -96,15 +97,17 @@ function apply(data) {
   panel?.update(data);
 
   const dive = (data.dives ?? []).find((x) => x.optionId === optionId);
-  if (dive?.status === 'ready') {
+  if (dive?.status === 'ready' || dive?.status === 'partial') {
     $('preparing').hidden = true;
-    // re-render only when the dive changed: a re-render resets open tabs and file views
+    // draw only when the dive changed: a full redraw resets open tabs and file views (a part only adds sections)
     if (state.rendered !== dive.readyAt) renderDive(dive.data);
     state.rendered = dive.readyAt;
+    $('dive-more').hidden = dive.status !== 'partial' || data.status !== 'pending';
     const updatedLater = data.revisions?.some((r) => r.updated.includes(optionId) && r.at > dive.readyAt);
     if (updatedLater && !state.closed)
       showBanner('warn', 'This option changed after the deep dive was prepared.', 'The agent updated it during the discussion; some details below may be out of date.');
   } else {
+    $('dive-more').hidden = true;
     renderPreparing(dive, data);
   }
   renderStatus(dive, data);
@@ -141,35 +144,63 @@ function renderStatus(dive, data) {
     return;
   }
   el.className = dive?.status === 'ready' ? 'timer' : 'timer busy';
-  el.textContent = dive?.status === 'ready' ? 'Deep dive ready' : 'Agent is preparing…';
+  el.textContent = dive?.status === 'ready' ? 'Deep dive ready' : dive?.status === 'partial' ? 'Agent is writing the rest…' : 'Agent is preparing…';
 }
 
 // ---------- the deep dive ----------
 // The agent built this page for this option: sections of blocks, most important first, each block
 // with its data inline. Another option of the same decision may get a different page.
+// The agent may send the page in parts: when the sections drawn so far are still its first ones, only
+// the new sections are drawn after them (open tabs and file views stay as they are). Whatever is new
+// fades in, block by block.
 function renderDive(d) {
-  $('benefits').replaceChildren(...d.benefits.map((b) => h('li', {}, b)));
-  $('benefits-block').hidden = false;
+  const sections = d.sections ?? [];
+  const titles = sections.map((s) => s.title);
+  const continues = state.shown.length > 0 && state.shown.length <= titles.length && state.shown.every((t, i) => t === titles[i]);
+  const from = continues ? state.shown.length : 0;
+  if (!continues) $('content').replaceChildren();
 
-  const rendered = (d.sections ?? [])
-    .map((sec, i) => {
-      const items = sec.blocks
-        .map((b) => {
-          const body = renderBlock(b);
-          return body ? h('div', { class: `dblock k-${b.kind}` }, b.title ? h('h3', { class: 'dblock-h' }, b.title) : null, body) : null;
-        })
-        .filter(Boolean);
-      if (!items.length) return null;
-      const id = `s${i + 1}`;
-      return { id, title: sec.title, el: section(id, sec.title, h('div', { class: `dgrid n${items.length}` }, items), i === 0) };
-    })
-    .filter(Boolean);
+  const benefits = d.benefits.map((b) => h('li', {}, b));
+  if (!continues || $('benefits').textContent !== d.benefits.join('')) {
+    $('benefits').replaceChildren(...benefits);
+    appear(benefits);
+  }
+  $('benefits-block').hidden = !d.benefits.length;
 
-  $('toc').replaceChildren(h('ul', {}, rendered.map((x) => h('li', {}, h('a', { href: `#${x.id}` }, x.title)))));
-  $('toc').hidden = rendered.length < 2;
-  $('content').replaceChildren(...rendered.map((x) => x.el));
+  let step = 0;
+  sections.slice(from).forEach((sec, k) => {
+    const i = from + k;
+    const items = sec.blocks
+      .map((b) => {
+        const body = renderBlock(b);
+        return body ? h('div', { class: `dblock k-${b.kind}` }, b.title ? h('h3', { class: 'dblock-h' }, b.title) : null, body) : null;
+      })
+      .filter(Boolean);
+    if (!items.length) return;
+    const id = `s${i + 1}`;
+    const el = section(id, sec.title, h('div', { class: `dgrid n${items.length}` }, items), i === 0);
+    el.dataset.title = sec.title;
+    $('content').append(el);
+    step = appear([el], step);
+    step = appear(items, step);
+  });
+  state.shown = titles;
+
+  const drawn = [...$('content').querySelectorAll(':scope > section')];
+  $('toc').replaceChildren(h('ul', {}, drawn.map((el) => h('li', {}, h('a', { href: `#${el.id}` }, el.dataset.title)))));
+  $('toc').hidden = drawn.length < 2;
   enhanceRefs($('main'));
   enableExport($('content'));
+}
+
+// Fade elements in one after another (`step` continues a sequence). The delay goes through the CSSOM (the CSP).
+function appear(els, step = 0) {
+  for (const el of els) {
+    el.classList.add('appear');
+    el.style.setProperty('--i', String(Math.min(step++, 12)));
+    el.addEventListener('animationend', () => el.classList.remove('appear'), { once: true });
+  }
+  return step;
 }
 
 function section(id, title, body, lead) {

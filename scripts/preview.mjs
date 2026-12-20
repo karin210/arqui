@@ -106,7 +106,12 @@ for (;;) {
       addOptions: [{ ...base, id: 'simulated-alternative', name: 'Alternative from the discussion (simulated)', summary: 'Added by the simulated agent because you asked about alternatives.' }],
     };
   }
-  const deepDives = outcome.dives.map((x) => simulatedDeepDive(decision, x.optionId));
+  // In parts, as a real agent sends them: the first section alone (the page shows it at once), then the rest.
+  const deepDives = outcome.dives.map((x) => {
+    const full = simulatedDeepDive(decision, x.optionId);
+    if (x.sectionsSent) return { optionId: full.optionId, sections: full.sections.slice(x.sectionsSent) };
+    return full.sections.length > 1 ? { ...full, sections: full.sections.slice(0, 1), more: true } : full;
+  });
   const suggestedQuestions = (outcome.suggestions ?? []).map((x) => simulatedSuggestions(x));
   const r = await continueDecision({ decisionId: decision.id, answers, revise, deepDives, suggestedQuestions }, { signal: ac.signal });
   if (!r.ok) {

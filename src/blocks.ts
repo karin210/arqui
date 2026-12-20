@@ -265,6 +265,12 @@ export type BlockKind = keyof typeof BLOCKS;
 export const BLOCK_KINDS = Object.keys(BLOCKS) as [BlockKind, ...BlockKind[]];
 
 export const MAX_DIVE_BLOCKS = 12;
+export const MAX_DIVE_SECTIONS = 8;
+
+/** Deep dives come in parts, so the developer sees the first section while the agent writes the rest. */
+export const STREAM_DIVES =
+  'Send it in parts: the first section alone as soon as it is ready, with "more":true (the page shows it at once), ' +
+  'then the remaining sections in one more call without "more". Each part adds its sections after the earlier ones; benefits go in the first part.';
 
 /** The developer wants no timeframes: the agent is told so wherever it writes content. */
 export const NO_TIME_ESTIMATES =
@@ -276,16 +282,21 @@ const BlockInput = z.object({
   data: z.unknown().describe('Shaped per kind: see the question result'),
 });
 
-/** What the agent sends per option: its page layout with each block's data inline. */
+/**
+ * What the agent sends per option: its page layout with each block's data inline. It may come in
+ * parts: `more: true` says more sections follow, and the page shows these right away; each part
+ * adds its sections after the earlier ones, and the last part leaves `more` out.
+ */
 export const DeepDiveInput = z
   .object({
     optionId: Id,
-    benefits: z.array(short(60)).min(1).max(6).describe('Main benefits as chips of 2-6 words'),
+    benefits: z.array(short(60)).min(1).max(6).optional().describe('Main benefits as chips of 2-6 words. Required in the first part'),
+    more: z.boolean().optional().describe('true: more sections follow in a later call (the page shows these now). Leave it out on the last part'),
     sections: z
       .array(z.object({ title: short(40), blocks: z.array(BlockInput).min(1).max(3).describe('2-3 are shown side by side') }))
       .min(1)
-      .max(8)
-      .describe('This page, built for what THIS option needs; most important first'),
+      .max(MAX_DIVE_SECTIONS)
+      .describe('This page (or this part of it), built for what THIS option needs; most important first'),
   })
   .superRefine((d, ctx) => {
     const blocks = d.sections.flatMap((s) => s.blocks);
@@ -304,6 +315,7 @@ export interface DeepDive {
   optionId: string;
   benefits: string[];
   sections: { title: string; blocks: DiveBlock[] }[];
+  more?: boolean; // a part: more sections follow
 }
 
 /** Validate every block's data against its kind. Returns the parsed dive, or readable errors plus the kinds that failed. */
@@ -321,7 +333,9 @@ export function validateDive(dive: DeepDiveInput, prefix: string): { ok: true; d
       return { kind: b.kind, ...(b.title ? { title: b.title } : {}), data: r.success ? r.data : null };
     }),
   }));
-  return errors.length ? { ok: false, errors, kinds: [...kinds] } : { ok: true, dive: { optionId: dive.optionId, benefits: dive.benefits, sections } };
+  return errors.length
+    ? { ok: false, errors, kinds: [...kinds] }
+    : { ok: true, dive: { optionId: dive.optionId, benefits: dive.benefits ?? [], sections, ...(dive.more ? { more: true } : {}) } };
 }
 
 // ---------- the decision page's overview ----------
@@ -440,7 +454,7 @@ export function fullCatalogText(): string {
       'What applies whatever is chosen (prerequisites, setup, warnings) goes ABOVE the cards: give that section "placement":"before" (data only, no perOption, no built-ins).',
     'DEEP DIVES (continue_decision.deepDives): one page per option, built for what that option needs: ' +
       '{"optionId","benefits":["2-6 word chips"],"sections":[{"title","blocks":[{"kind","title"?,"data"}]}]}, ' +
-      `most important first, max ${MAX_DIVE_BLOCKS} blocks.`,
+      `most important first, max ${MAX_DIVE_BLOCKS} blocks. ${STREAM_DIVES}`,
     'Typical picks (hints, not rules):',
     archetypesText(),
     'Block kinds and their data:',

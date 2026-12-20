@@ -177,9 +177,14 @@ different pages, and so can two options of the same decision. Each `deepDives` e
   ] }
 ```
 
-- `benefits`: 1–6 chips, ≤ 60 chars.
+- `benefits`: 1–6 chips, ≤ 60 chars. Required in the first part (see below).
 - `sections`: 1–8, most important first. The first section leads the page.
 - 1–3 blocks per section; 2–3 are shown side by side. At most 12 blocks in total, and one `files` block.
+- `more`: `true` when more sections follow. The agent is asked to send the **first section alone** as soon
+  as it's ready (`"more": true`), then the rest in one more call without `more`. Each part adds its sections
+  after the earlier ones, and the limits above count the whole page. A call with a part returns at once
+  with a reminder of what's still to send (`sectionsSent`), so the agent carries on; the page shows the
+  part right away (dive status `partial`).
 - Each block is `{ kind, title?, data }`, and `data` is validated against its kind. Errors name the section,
   the block, its kind and the path, for example
   `deepDives[0].sections[1].blocks[0] (graph).data.edges.0.to: "zzz" is not a node id`, followed by the

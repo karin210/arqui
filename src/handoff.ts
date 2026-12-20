@@ -100,12 +100,13 @@ export async function runDecision(
  * agent most likely researched another folder than projectRoot. Tell it, so it can tell the developer
  * (the page shows those files as missing).
  */
-async function missingFromProject(d: PendingDecision, optionIds: string[]): Promise<string[]> {
-  if (!optionIds.length) return [];
+async function missingFromProject(d: PendingDecision, delivered: NonNullable<ContinueDecision['deepDives']>): Promise<string[]> {
+  const paths = [...new Set(delivered.flatMap((x) => todayPaths(x)))]; // only what this call sent: a part does not repeat earlier warnings
+  if (!paths.length) return [];
   const tree = await listProjectFiles(d.projectRoot);
   if (tree.source === 'none' || tree.truncated) return [];
   const known = new Set(tree.files);
-  const missing = [...new Set(d.dives.filter((x) => optionIds.includes(x.optionId)).flatMap(todayPaths))].filter((p) => !known.has(p));
+  const missing = paths.filter((p) => !known.has(p));
   if (!missing.length) return [];
   return [
     `these files from your deep dive are not in the decision's project (${d.projectRoot}): ${missing.slice(0, 6).join(', ')}${missing.length > 6 ? '…' : ''}. ` +
@@ -127,13 +128,15 @@ export async function continueDecision(
   const suggested = input.suggestedQuestions ?? [];
   const applied = applyAgentReply(d, answers, input.revise, deepDives, suggested);
   if (!applied.ok) return { ok: false, error: `${applied.error}. Nothing was applied; fix it and call continue_decision again.` };
-  const { warnings } = applied;
-  warnings.push(...(await missingFromProject(d, deepDives.map((x) => x.optionId))));
+  // Checked alongside the wait (it lists the project's files), so the wait starts at once; its
+  // warnings come with this call's result.
+  const missingP = missingFromProject(d, deepDives).catch(() => []);
+  const withWarnings = async () => [...applied.warnings, ...(await missingP)];
 
   // The developer may have decided while the agent was researching.
   if (d.outcome) {
     maybeIdleShutdown();
-    return { ok: true, outcome: d.outcome, decision: d, warnings };
+    return { ok: true, outcome: d.outcome, decision: d, warnings: await withWarnings() };
   }
 
   // Every question, deep dive and suggestion request the agent received must be delivered before it waits again.
@@ -152,12 +155,12 @@ export async function continueDecision(
       error: `Still open: ${missing.join(', ')}. Call continue_decision with one answer per threadId, one deepDives entry per requested option and one suggestedQuestions entry per requestId.`,
     };
   }
-  if (anyOpen) return { ok: true, outcome: { status: 'question', questions: open, dives, suggestions, reminder: true }, decision: d, warnings };
+  if (anyOpen) return { ok: true, outcome: { status: 'question', questions: open, dives, suggestions, reminder: true }, decision: d, warnings: await withWarnings() };
 
   try {
     await safeProgress(opts)('Answer delivered to the decision view.');
     const outcome = await waitWithProgress(d, opts);
-    return { ok: true, outcome, decision: d, warnings };
+    return { ok: true, outcome, decision: d, warnings: await withWarnings() };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }

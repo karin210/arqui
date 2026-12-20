@@ -392,7 +392,7 @@ const check = (name, ok, extra = '') => {
   });
   await tick();
   st = await snap(info);
-  check('all dives ready, agent waiting again', st.dives.every((x) => x.status === 'ready') && st.agentWaiting === true);
+  check('all dives ready, agent waiting again', st.dives.every((x) => x.status === 'ready') && st.agentWaiting === true, JSON.stringify(st.dives.map((x) => [x.optionId, x.status])) + ' waiting=' + st.agentWaiting);
   check('options can get different pages', st.dives.find((x) => x.optionId === 'stay-zustand').data.sections[0].title === 'How the code would look');
 
   // polling shortcut
@@ -577,6 +577,41 @@ const check = (name, ok, extra = '') => {
   check('reference without context -> 400', (await ask(info, { text: 'x', references: [{ key: '1', context: '  ' }] })).status === 400);
   check('more than 10 references -> 400', (await ask(info, { text: 'x', references: Array.from({ length: 11 }, (_, i) => ({ key: String(i), context: 'y' })) })).status === 400);
   await http('POST', `/api/decisions/${info.id}/cancel`, { token: info.token, body: {} });
+}
+
+// 15. Deep dives in parts: the first section shows at once, the rest follows
+{
+  const s = start();
+  const info = await s.ready;
+  const dive = (optionId) => http('POST', `/api/decisions/${info.id}/dives`, { token: info.token, body: { optionId } });
+  const T = (md) => ({ kind: 'text', data: { markdown: md } });
+  await dive('jotai');
+  const { outcome: q } = await s.run;
+  check('the deep-dive request asks for parts', q.status === 'question' && q.dives[0]?.optionId === 'jotai');
+
+  const noBenefits = await continueDecision({ decisionId: info.id, deepDives: [{ optionId: 'jotai', more: true, sections: [{ title: 'First', blocks: [T('a')] }] }] });
+  check('first part without benefits -> error', !noBenefits.ok && noBenefits.error.includes('benefits are required in the first part'), noBenefits.error);
+
+  const p1 = await continueDecision({ decisionId: info.id, deepDives: [{ optionId: 'jotai', benefits: ['Atoms'], more: true, sections: [{ title: 'First', blocks: [T('a')] }] }] });
+  check('a part returns at once with a reminder for the rest', p1.ok && p1.outcome.status === 'question' && p1.outcome.reminder === true && p1.outcome.dives[0]?.sectionsSent === 1, JSON.stringify(p1.outcome?.dives));
+  let st = await snap(info);
+  const d1 = st.dives.find((x) => x.optionId === 'jotai');
+  check('the page gets the first part right away (status partial)', d1.status === 'partial' && d1.data.sections.length === 1 && d1.data.benefits[0] === 'Atoms');
+
+  const tooMany = await continueDecision({
+    decisionId: info.id,
+    deepDives: [{ optionId: 'jotai', sections: Array.from({ length: 8 }, (_, i) => ({ title: `S${i}`, blocks: [T('x')] })) }],
+  });
+  check('more than 8 sections across the parts -> error, nothing applied', !tooMany.ok && tooMany.error.includes('sections in the whole page') && (await snap(info)).dives.find((x) => x.optionId === 'jotai').data.sections.length === 1, tooMany.error);
+
+  const w = continueDecision({ decisionId: info.id, deepDives: [{ optionId: 'jotai', sections: [{ title: 'Second', blocks: [T('b')] }, { title: 'Third', blocks: [T('c')] }] }] });
+  await new Promise((r) => setTimeout(r, 50));
+  st = await snap(info);
+  const d2 = st.dives.find((x) => x.optionId === 'jotai');
+  check('the last part completes the page, after the first', d2.status === 'ready' && d2.data.sections.map((x) => x.title).join() === 'First,Second,Third' && d2.data.benefits[0] === 'Atoms');
+  check('then the agent waits again', st.agentWaiting === true);
+  await http('POST', `/api/decisions/${info.id}/cancel`, { token: info.token, body: {} });
+  await w;
 }
 
 await stopServer();

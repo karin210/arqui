@@ -1,5 +1,5 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { BLOCKS, parseBlockData, validateDive, type BlockKind, type DeepDive, type DeepDiveInput } from './blocks.js';
+import { BLOCKS, MAX_DIVE_BLOCKS, MAX_DIVE_SECTIONS, parseBlockData, validateDive, type BlockKind, type DeepDive, type DeepDiveInput } from './blocks.js';
 import { DEFAULT_ROOT } from './files.js';
 import { DecisionRequest, expandTopology, type ContinueDecision, type DeveloperMessage, type MessageReference, type WithdrawMessage } from './schema.js';
 
@@ -45,6 +45,7 @@ export interface Question {
 export interface DiveAsk {
   optionId: string;
   name: string;
+  sectionsSent?: number; // a deep dive in parts: how many sections the page already shows
 }
 // The developer pointed at something with the context picker: the agent suggests questions about it.
 export interface SuggestionAsk {
@@ -74,8 +75,9 @@ export interface Dive {
   optionId: string;
   requestedAt: number;
   delivered: boolean; // has the agent received the request?
-  readyAt?: number;
+  readyAt?: number; // when its data last changed (each part of a deep dive in parts)
   data?: DeepDive;
+  partial?: boolean; // the agent sent a part (more: true): more sections follow
 }
 export interface SuggestionRequest {
   id: string; // "s1", "s2"...
@@ -308,6 +310,7 @@ export function withdrawMessage(
 const diveAsk = (d: PendingDecision, x: Dive): DiveAsk => ({
   optionId: x.optionId,
   name: d.request.options.find((o) => o.id === x.optionId)?.name ?? x.optionId,
+  ...(x.partial && x.data ? { sectionsSent: x.data.sections.length } : {}),
 });
 
 /** The developer asks for a deep dive of one option. Idempotent: asking twice is a no-op. */
@@ -351,7 +354,7 @@ export function pendingSuggestions(d: PendingDecision): SuggestionAsk[] {
 
 /** Deep dives the agent received but has not delivered yet. */
 export function pendingDives(d: PendingDecision): DiveAsk[] {
-  return d.dives.filter((x) => x.delivered && !x.data).map((x) => diveAsk(d, x));
+  return d.dives.filter((x) => x.delivered && (!x.data || x.partial)).map((x) => diveAsk(d, x));
 }
 
 /** Hand every not-yet-delivered developer message to the agent, grouped by thread. */
@@ -560,14 +563,28 @@ export function applyAgentReply(
         `invalid deep dive: ${diveErrors.slice(0, 12).join('; ')}\n` +
         [...failedKinds].map((k) => `Format of ${k}: ${BLOCKS[k].spec}`).join('\n'),
     };
+  // A part continues the page the agent already started (more: true earlier); the limits hold for the whole page.
+  for (const dd of dives) {
+    const started = d.dives.find((x) => x.optionId === dd.optionId && x.partial && x.data)?.data;
+    if (!started && !dd.benefits.length) return { ok: false, error: `deepDives "${dd.optionId}": benefits are required in the first part` };
+    const sections = [...(started?.sections ?? []), ...dd.sections];
+    const blocks = sections.flatMap((s) => s.blocks);
+    if (sections.length > MAX_DIVE_SECTIONS)
+      return { ok: false, error: `deepDives "${dd.optionId}": at most ${MAX_DIVE_SECTIONS} sections in the whole page (${sections.length} with the earlier parts)` };
+    if (blocks.length > MAX_DIVE_BLOCKS)
+      return { ok: false, error: `deepDives "${dd.optionId}": at most ${MAX_DIVE_BLOCKS} blocks in the whole page (${blocks.length} with the earlier parts): keep what matters most` };
+    if (blocks.filter((b) => b.kind === 'files').length > 1) return { ok: false, error: `deepDives "${dd.optionId}": at most one "files" block in the whole page` };
+  }
 
   // commit
   const now = Date.now();
   for (const { r, questions } of suggestionsIn) r.questions = questions;
-  for (const dd of dives) {
+  for (const { more, ...dd } of dives) {
     const existing = d.dives.find((x) => x.optionId === dd.optionId);
-    if (existing) Object.assign(existing, { data: dd, readyAt: now, delivered: true });
-    else d.dives.push({ optionId: dd.optionId, requestedAt: now, delivered: true, readyAt: now, data: dd });
+    const started = existing?.partial ? existing.data : undefined;
+    const data: DeepDive = started ? { ...started, benefits: dd.benefits.length ? dd.benefits : started.benefits, sections: [...started.sections, ...dd.sections] } : dd;
+    if (existing) Object.assign(existing, { data, readyAt: now, delivered: true, partial: !!more });
+    else d.dives.push({ optionId: dd.optionId, requestedAt: now, delivered: true, readyAt: now, data, partial: !!more });
   }
   for (const { t, a } of accepted) {
     t.messages.push({ id: `m${++d.messageSeq}`, from: 'agent', text: a.answer, at: now, delivered: true });
@@ -616,7 +633,7 @@ export function snapshot(d: PendingDecision) {
     })),
     dives: d.dives.map((x) => ({
       optionId: x.optionId,
-      status: x.data ? 'ready' : x.delivered ? 'preparing' : 'queued',
+      status: x.data ? (x.partial ? 'partial' : 'ready') : x.delivered ? 'preparing' : 'queued',
       readyAt: x.readyAt ?? null,
       data: x.data ?? null,
     })),
@@ -639,10 +656,10 @@ function pageRequest(r: DecisionRequest) {
   };
 }
 
-/** The "today" paths of the files one deep dive shows: what it edits, moves or removes. */
-export function todayPaths(dive: Dive): string[] {
+/** The "today" paths of the files a deep dive (or a part of one) shows: what it edits, moves or removes. */
+export function todayPaths(data: { sections: { blocks: { kind: string; data: unknown }[] }[] } | undefined): string[] {
   const out: string[] = [];
-  for (const sec of dive.data?.sections ?? [])
+  for (const sec of data?.sections ?? [])
     for (const b of sec.blocks)
       if (b.kind === 'files')
         for (const c of b.data as { path: string; from?: string; status: string }[])
@@ -652,7 +669,7 @@ export function todayPaths(dive: Dive): string[] {
 
 /** The "today" paths of every file a ready deep dive shows (the only files the page may read). */
 export function diveFilePaths(d: PendingDecision): Set<string> {
-  return new Set(d.dives.flatMap(todayPaths));
+  return new Set(d.dives.flatMap((x) => todayPaths(x.data)));
 }
 
 /** Make every page re-fetch (e.g. after the editor for links changed). */
