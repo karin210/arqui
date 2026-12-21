@@ -312,14 +312,12 @@ h2 { font-size: 18px; letter-spacing: -0.01em; }
 /* After sending the decision: the bar turns into what happened (ui/app.js receipt). */
 .bar-done { max-width: 1180px; margin: 0 auto; padding: 16px 24px; display: flex; align-items: center; gap: 14px; outline: none; }
 .bar-done-icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-weight: 700; font-size: 18px; }
-.bar-done.ok .bar-done-icon { color: var(--good); background: var(--good-soft); border: 1px solid color-mix(in srgb, var(--good) 45%, transparent); }
-.bar-done.warn .bar-done-icon { color: var(--mid); background: var(--mid-soft); border: 1px solid color-mix(in srgb, var(--mid) 45%, transparent); }
+.bar-done-icon { color: var(--good); background: var(--good-soft); border: 1px solid color-mix(in srgb, var(--good) 45%, transparent); }
 .bar-done-text { min-width: 0; }
 .bar-done-title { margin: 0; font-weight: 700; }
 .bar-done-detail { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
 .bar-done-next { margin: 6px 0 0; font-weight: 600; font-size: 14px; }
-.bar:has(.bar-done.ok:not([hidden])) { border-top-color: var(--good); background: var(--good-soft); }
-.bar:has(.bar-done.warn:not([hidden])) { border-top-color: var(--mid); background: var(--mid-soft); }
+.bar:has(.bar-done:not([hidden])) { border-top-color: var(--good); background: var(--good-soft); }
 .btn { padding: 10px 16px; border-radius: 10px; border: 1px solid transparent; cursor: pointer; font-weight: 600; white-space: nowrap; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn-primary { background: var(--accent); color: var(--accent-ink); }

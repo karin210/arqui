@@ -18,7 +18,7 @@ const state = {
   agentWaiting: false,
   agentSilent: false, // its next call is overdue: its client may be asking for permission
   agentAway: false, // the agent stopped waiting: the developer left the view (it answers in its chat now)
-  closedVia: null, // 'view' | 'chat': where the decision was made or dismissed
+  closedVia: null, // 'view' | 'chat': where the decision was made
   decidedOptionId: null,
   deadline: null,
   threads: [],
@@ -63,7 +63,7 @@ async function boot() {
   wireZoom();
   bar = createDecisionBar({
     onSelect: (id, { remote }) => select(id, { fromBar: true, remote }),
-    onSent: (kind) => close(kind === 'decided' ? 'Decided' : 'No decision'),
+    onSent: () => close('Decided'),
     onClosed: showClosed,
   });
   panel = createPanel({ bar: bar.el, refresh, onClosed: showClosed, examples: homeExamples });
@@ -757,7 +757,7 @@ function close(eyebrow = 'Closed') {
 
 const CLOSED = {
   decided: ['This decision was already made.', 'Possibly from another tab. The agent has the answer.'],
-  cancelled: ['This decision was dismissed.', 'No option was recorded.'],
+  cancelled: ['Dismissed in the terminal.', 'You told the agent in its chat not to choose any option. You can close this tab.'],
   stopped: ['This task was stopped.', 'The agent was told to stop working on it.'],
   timeout: ['The agent stopped waiting.', 'It timed out before a choice was made. Ask it again to reopen the decision.'],
   expired: ['This decision is no longer available.', 'It expired, or the agent session that opened it has ended.'],
@@ -775,9 +775,6 @@ function showClosed(status) {
     const name = opt?.name ?? state.decidedOptionId;
     if (state.closedVia === 'chat') [title, detail] = [`Decided in the terminal: ${name}`, 'You answered the agent in its chat, and it closed this view. You can close this tab.'];
     else [title, detail] = [`Decided: ${name}`, 'You confirmed it on another page of this decision. The agent has it. You can close this tab.'];
-  }
-  if (state.closedVia === 'chat' && status === 'cancelled') {
-    [title, detail] = ['Dismissed in the terminal.', 'You told the agent in its chat not to choose any option. You can close this tab.'];
   }
   showBanner(status === 'decided' ? 'ok' : 'warn', title, detail);
   if (!state.req) $('title').textContent = 'Decision unavailable';

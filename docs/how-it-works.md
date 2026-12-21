@@ -82,12 +82,12 @@ A decision is **open** until it settles exactly once. The first outcome wins, an
 | Outcome | Caused by |
 |---|---|
 | `decided` | The developer confirms an option |
-| `cancelled` | The developer clicks **Not now** |
+| `cancelled` | The developer tells the agent, in its chat, that they don't choose any option |
 | `stopped` | The developer clicks **Stop task** |
 | `timeout` | Only if `ARQUI_TIMEOUT_MS` is set. By default there is no timeout |
 
-`decided` and `cancelled` also say where they came from: a click in the view, or an answer in the chat that
-the agent recorded with `close_decision`. `question`, `waiting` and `away` are not outcomes: the decision
+`decided` also says where it came from: a click in the view, or an answer in the chat that the agent
+recorded with `close_decision`. `question`, `waiting` and `away` are not outcomes: the decision
 stays open. Cancelling the agent's call (Esc) doesn't close it either; the client disconnecting ends the
 MCP process, and with it the page.
 
@@ -123,7 +123,7 @@ While a decision is open, the agent is in one of three states:
 | `ui/dive.html` | Deep-dive page skeleton |
 | `ui/shared.js` | Shared by both pages: DOM helpers, API client, Markdown, the graph renderer and layout |
 | `ui/app.js` | The decision page: cards, overview, matrix, diagram |
-| `ui/decision-bar.js` | The decision bar, the same on every page: choice, **Not now**, **Confirm decision**; the choice follows you between tabs |
+| `ui/decision-bar.js` | The decision bar, the same on every page: choice and **Confirm decision**; the choice follows you between tabs |
 | `ui/panel.js` | The discussion panel, the same on every page; keeps your place across pages and tabs |
 | `ui/picker.js` | The panel's context picker: point at the page like the browser inspector, and a line saying where and what lands in the message |
 | `ui/export.js` | Copy or download any section (or block) as a PNG image |

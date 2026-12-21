@@ -21,7 +21,7 @@ The page arqui opens in the browser. It follows your system's light or dark them
     To avoid these prompts, see [Allow arqui's tools once](configuration.md#allow-arquis-tools-once).
   - If the agent works on something for over a minute, the pill stays blue and the strip suggests looking at its
     terminal, for the same reason.
-  - Green with a check, "Decided · you can close this tab" (or "No decision", "Stopped", "Closed"), once the
+  - Green with a check, "Decided · you can close this tab" (or "Stopped", "Closed"), once the
     decision is closed.
   - A countdown after "waiting for you", only if a timeout is configured.
 - **Open in**: the editor that project references open (Zed, VS Code, Cursor, JetBrains IDEs…). The choice applies to every open arqui tab. It only appears when the page has a reference that can be opened, and shows up as soon as one does (for example when a deep dive's files or an answer with a file path arrive).
@@ -171,23 +171,24 @@ How answers, queueing and revisions work: [Discussion](discussion.md).
 
 Pinned at the bottom of every page of the decision, the deep dives included, and tinted with the accent
 colour so it isn't mistaken for the discussion panel's message box beside it: your choice (a card click
-sets it, or pick from the list), **Not now** (no decision; the agent should ask you in chat), and
-**Confirm decision**. The choice is shared by the decision's tabs, so you can pick on one page and confirm
-on another. See
+sets it, or pick from the list) and **Confirm decision**. The choice is shared by the decision's tabs, so
+you can pick on one page and confirm on another. See
 [Deciding from a deep dive](deep-dive.md#deciding-from-a-deep-dive).
+
+If none of the options fit, tell the agent so in its chat: once you confirm, it closes the view without
+recording a choice. To drop the work altogether, use **Stop task**.
 
 ## After it closes
 
 When you confirm, the decision bar turns into the answer, right where you clicked: **Decision sent:
-*option*** and "The agent has it and is carrying on." **Not now** shows **No option chosen** in the same
-place. If the agent wasn't waiting on the page (after Esc, say), it's **Decision saved: *option*** and a
-line saying to say **continue** to it in your terminal. Either way, the last line is in bold: **You can
-close this tab and continue with the agent in your terminal.** The status pill says it too ("Decided · you
-can close this tab"), the label above the title changes from "Decision needed" to "Decided" (or "No
-decision"), the controls are disabled, and the discussion stays readable.
+*option*** and "The agent has it and is carrying on." If the agent wasn't waiting on the page (after Esc,
+say), it's **Decision saved: *option*** and a line saying to say **continue** to it in your terminal. Either
+way, the last line is in bold: **You can close this tab and continue with the agent in your terminal.** The
+status pill says it too ("Decided · you can close this tab"), the label above the title changes from
+"Decision needed" to "Decided", the controls are disabled, and the discussion stays readable.
 
 The agent also says it in its chat: one line that it got your decision and the view is closed (or that
-nothing was chosen, or that it stopped), before it carries on.
+it stopped), before it carries on.
 
 Other endings show a banner at the top: **Task stopped**; **Decided in the terminal: *option*** (or
 **Dismissed in the terminal**) if you answered in the chat, with the card showing which option it was; and

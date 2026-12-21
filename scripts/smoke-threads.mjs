@@ -136,7 +136,7 @@ const check = (name, ok, extra = '') => {
   check('unknown threadId -> error', !unk.ok && unk.error.includes('t9'));
   const gone = await continueDecision({ decisionId: '0'.repeat(16), answers: [] });
   check('unknown decisionId -> error', !gone.ok && gone.error.includes('Unknown'));
-  await http('POST', `/api/decisions/${info.id}/cancel`, { token: info.token, body: {} });
+  await http('POST', `/api/decisions/${info.id}/stop`, { token: info.token, body: {} });
 }
 
 // 3. Developer decides while the agent is researching
@@ -165,7 +165,7 @@ const check = (name, ok, extra = '') => {
   for (let i = MAX_TOPICS; i < MAX_QUESTIONS; i++) await ask(info, { threadId: 't1', text: `more ${i}` });
   check(`question #${MAX_QUESTIONS + 1} -> 429`, (await ask(info, { threadId: 't1', text: 'too many' })).status === 429);
   await s.run;
-  await http('POST', `/api/decisions/${info.id}/cancel`, { token: info.token, body: {} });
+  await http('POST', `/api/decisions/${info.id}/stop`, { token: info.token, body: {} });
   check('messages after close -> 409', (await ask(info, { threadId: 't1', text: 'hello?' })).status === 409);
 }
 
@@ -183,7 +183,7 @@ const check = (name, ok, extra = '') => {
   ac.abort();
   const r = await w;
   check('abort during continue -> away, the decision stays open', r.ok && r.outcome.status === 'away' && !r.decision.outcome);
-  await http('POST', `/api/decisions/${info.id}/cancel`, { token: info.token, body: {} });
+  await http('POST', `/api/decisions/${info.id}/stop`, { token: info.token, body: {} });
 }
 
 // 6. Optional timeout still works when configured
@@ -219,7 +219,7 @@ const check = (name, ok, extra = '') => {
   await tick();
   st = await snap(info);
   check('agent can NOT rename a topic the developer named', st.threads[1].topic === 'My own title');
-  await http('POST', `/api/decisions/${info.id}/cancel`, { token: info.token, body: {} });
+  await http('POST', `/api/decisions/${info.id}/stop`, { token: info.token, body: {} });
   const done = await w2;
   check('...and gets a warning about it', done.warnings.some((x) => x.includes('named topic')));
 }
@@ -421,7 +421,7 @@ const check = (name, ok, extra = '') => {
   check('dive page for an unknown option -> 404', (await http('GET', `/d/${info.id}/options/redux?t=${info.token}`)).status === 404);
   check('dive page without token -> 404', (await http('GET', `/d/${info.id}/options/jotai`)).status === 404);
 
-  await http('POST', `/api/decisions/${info.id}/cancel`, { token: info.token, body: {} });
+  await http('POST', `/api/decisions/${info.id}/stop`, { token: info.token, body: {} });
   const wr = await w;
   const mismatch = (wr.warnings ?? []).find((x) => x.includes("not in the decision's project"));
   check('files the deep dive changes but the project lacks -> the agent is warned (projectRoot)', !!mismatch && mismatch.includes('not-there.txt') && !mismatch.includes('package.json'), JSON.stringify(wr.warnings));
@@ -492,7 +492,7 @@ const check = (name, ok, extra = '') => {
   check('a "before" section with per-option tabs -> rejected', !beforeTabs.success && beforeTabs.error.issues.some((i) => i.message.includes('use data, not perOption')));
   const beforeBuiltin = DecisionRequest.safeParse({ ...mono, overview: [{ title: 'a', placement: 'before', blocks: [{ kind: 'comparison' }] }] });
   check('a built-in in a "before" section -> rejected', !beforeBuiltin.success && beforeBuiltin.error.issues.some((i) => i.message.includes('goes below the cards')));
-  await http('POST', `/api/decisions/${info.id}/cancel`, { token: info.token, body: {} });
+  await http('POST', `/api/decisions/${info.id}/stop`, { token: info.token, body: {} });
   await ok;
 }
 
@@ -545,7 +545,7 @@ const check = (name, ok, extra = '') => {
   st = await snap(info);
   check('the page keeps only the latest picks', st.questionSuggestions.length <= 8);
 
-  await http('POST', `/api/decisions/${info.id}/cancel`, { token: info.token, body: {} });
+  await http('POST', `/api/decisions/${info.id}/stop`, { token: info.token, body: {} });
   check('suggestion request after close -> 409', (await suggest(line)).status === 409);
 }
 
@@ -576,7 +576,7 @@ const check = (name, ok, extra = '') => {
   check('reference with a non-numeric key -> 400', (await ask(info, { text: 'x', references: [{ key: 'a', context: 'y' }] })).status === 400);
   check('reference without context -> 400', (await ask(info, { text: 'x', references: [{ key: '1', context: '  ' }] })).status === 400);
   check('more than 10 references -> 400', (await ask(info, { text: 'x', references: Array.from({ length: 11 }, (_, i) => ({ key: String(i), context: 'y' })) })).status === 400);
-  await http('POST', `/api/decisions/${info.id}/cancel`, { token: info.token, body: {} });
+  await http('POST', `/api/decisions/${info.id}/stop`, { token: info.token, body: {} });
 }
 
 // 15. Deep dives in parts: the first section shows at once, the rest follows
@@ -610,7 +610,7 @@ const check = (name, ok, extra = '') => {
   const d2 = st.dives.find((x) => x.optionId === 'jotai');
   check('the last part completes the page, after the first', d2.status === 'ready' && d2.data.sections.map((x) => x.title).join() === 'First,Second,Third' && d2.data.benefits[0] === 'Atoms');
   check('then the agent waits again', st.agentWaiting === true);
-  await http('POST', `/api/decisions/${info.id}/cancel`, { token: info.token, body: {} });
+  await http('POST', `/api/decisions/${info.id}/stop`, { token: info.token, body: {} });
   await w;
 }
 
@@ -648,7 +648,7 @@ const check = (name, ok, extra = '') => {
 
   check('a page of an unknown option counts as the decision page', (await ask(info, { text: 'x', page: { kind: 'dive', optionId: 'redux' } })).status === 200 && (await snap(info)).threads.at(-1).messages.at(-1).page?.kind === 'decision');
   check('a bad page -> 400', (await ask(info, { text: 'x', page: { kind: 'elsewhere' } })).status === 400);
-  await http('POST', `/api/decisions/${info.id}/cancel`, { token: info.token, body: {} });
+  await http('POST', `/api/decisions/${info.id}/stop`, { token: info.token, body: {} });
   await w1;
 }
 

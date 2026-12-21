@@ -44,11 +44,11 @@ src/index.ts  ── tools ──►  src/handoff.ts ──► src/http.ts ─�
 |---|---|
 | [`package.json`](../package.json) | Three dependencies only: the MCP server SDK, zod, and `jsonc-parser` (edits settings files without losing their comments). `build` runs `tsc`; `bin` points at `dist/index.js` |
 | [`tsconfig.json`](../tsconfig.json) | Compiles `src/` to `dist/` as ES modules |
-| [`src/index.ts:366`](../src/index.ts#L366) | The same file is the command line: `setup` and `allow` run and exit; with no argument, it's the server |
+| [`src/index.ts:365`](../src/index.ts#L365) | The same file is the command line: `setup` and `allow` run and exit; with no argument, it's the server |
 | [`src/setup.ts:80`](../src/setup.ts#L80) | `setupCommand`: shows the plan (`planSetup`, L34), asks once, then `setup` (L50) registers and allows. `launchCommand` (L9) picks how agents start arqui: this copy's path, or `npx` when run from it |
 | [`src/allow.ts:150`](../src/allow.ts#L150) | `AGENTS`: for each of the eight agents, how to find it, register arqui in it and write the rule. `allow` (L282) applies the rule |
 | [Configuration](configuration.md) | The same by hand, e.g. `claude mcp add … node /abs/path/dist/index.js` |
-| [`src/index.ts:373`](../src/index.ts#L373) | `serveStdio(createServer)`: the agent starts arqui as a child process and talks JSON-RPC over stdin/stdout |
+| [`src/index.ts:372`](../src/index.ts#L372) | `serveStdio(createServer)`: the agent starts arqui as a child process and talks JSON-RPC over stdin/stdout |
 | [`src/index.ts:12`](../src/index.ts#L12) | Why there's never a `console.log`: stdout **is** the protocol. Logs go to stderr |
 | [`src/index.ts:52`](../src/index.ts#L52) | `INSTRUCTIONS`: when the agent opens a view by itself, sent as the MCP server instructions; the start of `request_decision`'s description repeats it for clients that only show tools |
 | [`src/index.ts:74`](../src/index.ts#L74) | `createServer()` registers the five tools: `get_block_catalog` (L78), `request_decision` (L93), `continue_decision` (L135), `wait_decision` (L152), `close_decision` (L171) |
@@ -244,7 +244,7 @@ waiting". See [Discussion](discussion.md).
 | Read | What happens |
 |---|---|
 | [`ui/dive.js:234`](../ui/dive.js#L234) | **Choose this option** picks the deep dive's option in the decision bar |
-| [`ui/decision-bar.js:58`](../ui/decision-bar.js#L58) | The choice lives in `localStorage`, per decision: the `storage` event makes the other tabs follow (the decision page checks the card and flashes it) |
+| [`ui/decision-bar.js:57`](../ui/decision-bar.js#L57) | The choice lives in `localStorage`, per decision: the `storage` event makes the other tabs follow (the decision page checks the card and flashes it) |
 
 ---
 
@@ -265,17 +265,16 @@ waiting". See [Discussion](discussion.md).
 | Read | What happens |
 |---|---|
 | [`ui/app.js:272`](../ui/app.js#L272), [`:291`](../ui/app.js#L291) | `select` and `applySelection`: card, matrix column, diagram and overview tabs follow, and so does the decision bar |
-| [`ui/decision-bar.js:20`](../ui/decision-bar.js#L20) | `createDecisionBar`: the same bar on every page (choice list, **Not now**, **Confirm decision**), so the decision can be sent from a deep dive too |
-| [`ui/decision-bar.js:84`](../ui/decision-bar.js#L84) | `send('submit')`; on success `finish` (L112) and `receipt` (L126) turn the bar into the answer |
+| [`ui/decision-bar.js:20`](../ui/decision-bar.js#L20) | `createDecisionBar`: the same bar on every page (choice list, **Confirm decision**), so the decision can be sent from a deep dive too |
+| [`ui/decision-bar.js:82`](../ui/decision-bar.js#L82) | `send`; on success `finish` (L108) and `receipt` (L121) turn the bar into the answer |
 | [`src/http.ts:281`](../src/http.ts#L281) | Validates the option id, then settles |
 | [`src/store.ts:212`](../src/store.ts#L212) | `settle`: **the first outcome wins**; calls the agent's `waiter` |
-| [`src/index.ts:329`](../src/index.ts#L329) | `describe`: *The developer chose …*. Other outcomes tell the agent to ask in chat (cancelled) or to stop (stopped) |
+| [`src/index.ts:329`](../src/index.ts#L329) | `describe`: *The developer chose …*. Other outcomes tell the agent to ask how to go on (cancelled) or to stop (stopped) |
 
 **Other endings**
 
 | Ending | Read |
 |---|---|
-| **Not now** | [`ui/decision-bar.js:84`](../ui/decision-bar.js#L84) `send('cancel')` → [`src/http.ts:241`](../src/http.ts#L241) |
 | **Stop task** (two clicks) | [`ui/app.js:702`](../ui/app.js#L702) → [`src/http.ts:241`](../src/http.ts#L241) |
 | The developer leaves the view | [`ui/shared.js:47`](../ui/shared.js#L47) `watchPresence` → [`src/http.ts:165`](../src/http.ts#L165) → `waitForNext` → `away`; the agent ends its turn |
 | An answer in the chat | [`src/handoff.ts:193`](../src/handoff.ts#L193) `closeDecision` → [`src/store.ts:513`](../src/store.ts#L513) `closeFromChat` → `decided`/`cancelled` with `via: 'chat'` |
@@ -288,7 +287,7 @@ waiting". See [Discussion](discussion.md).
 
 | Read | What happens |
 |---|---|
-| [`ui/app.js:747`](../ui/app.js#L747), [`:766`](../ui/app.js#L766) | The page closes: discussion read-only. After the developer's own click, the bar shows the answer (`receipt` in [`ui/decision-bar.js:126`](../ui/decision-bar.js#L126)); other endings show a banner (`showClosed`), including "Decided" when another page of the decision sent it, and "arqui has stopped" |
+| [`ui/app.js:747`](../ui/app.js#L747), [`:766`](../ui/app.js#L766) | The page closes: discussion read-only. After the developer's own click, the bar shows the answer (`receipt` in [`ui/decision-bar.js:121`](../ui/decision-bar.js#L121)); other endings show a banner (`showClosed`), including "Decided" when another page of the decision sent it, and "arqui has stopped" |
 | [`src/store.ts:19`](../src/store.ts#L19) | A settled decision stays 10 minutes so open tabs can show the end state; an untouched open one is dropped after 2 hours |
 | [`src/store.ts:743`](../src/store.ts#L743) | `sweep`: expiry checked lazily on access, no timers keeping the process alive |
 | [`src/http.ts:40`](../src/http.ts#L40) | `maybeIdleShutdown`: the HTTP server stops 30 s after the last open decision settles |

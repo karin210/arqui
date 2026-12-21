@@ -714,7 +714,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
     $('quota').textContent = ui.closed
       ? 'This decision is closed.'
       : left <= 0
-        ? 'Question limit reached. Decide, or choose Not now.'
+        ? 'Question limit reached. Decide here, or go on in the agent’s chat.'
         : topicsFull
           ? `Topic limit reached (${data.maxTopics}). Continue in an existing topic.`
           : `${left} of ${data.maxQuestions} questions left · Ctrl+Enter to send`;

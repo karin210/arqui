@@ -51,7 +51,7 @@ page**. Changes to `src/` need `npm run build` and a restart of the preview.
 |---|---|
 | `scripts/smoke-http.mjs` | Tokens, Host check, CSP, assets, path traversal, expiry, no HTML assignment in the page code |
 | `scripts/smoke-setup.mjs` | `arqui setup` and `arqui allow` on a throwaway home folder: each agent's registration and rule, existing settings and comments kept, broken files left alone |
-| `scripts/smoke-handoff.mjs` | Choose, cancel, timeout, a cancelled call leaving the view open, progress heartbeats, CSRF checks, first-outcome-wins, short waits ("still waiting"), presence (leaving the view, never looking at it), `close_decision` |
+| `scripts/smoke-handoff.mjs` | Choose, stop, timeout, a cancelled call leaving the view open, progress heartbeats, CSRF checks, first-outcome-wins, short waits ("still waiting"), presence (leaving the view, never looking at it), `close_decision` |
 | `scripts/smoke-threads.mjs` | The discussion: queueing, reminders, revisions and their guardrails, limits, auto-named topics, cancelling messages, stop, deep dives (per-option pages, every block kind, files, sent in parts), the decision page overview, patches, option diagrams built from changes, suggested questions, references, and UI on demand (the page a question was asked on, additions to a deep dive or the overview) |
 
 They play both sides: the developer with raw HTTP requests, like the page, and the agent through the same

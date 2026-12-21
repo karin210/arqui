@@ -271,7 +271,7 @@ Structured output and an ADR are planned.
 | `waiting` | The developer is still in the view: call `wait_decision`, unless they wrote in chat meanwhile (then the view is paused: see `away`) |
 | `away` | The developer never looked at the view (the result then carries the link), or left it with `ARQUI_AWAY_GRACE_MS` set. End the turn with the paused line; when they write: "continue" → `wait_decision`; their decision → ask before `close_decision`; anything else → answer it, end with the paused line, don't wait |
 | `decided` | The chosen option, the developer's rationale if they gave one in chat, and how many discussion topics were held. A choice made in the view: start the reply with one line saying it got it and the view is closed. A choice made in chat says so |
-| `cancelled` | No decision was made: say so in one line and ask the developer in chat, do not assume an option |
+| `cancelled` | The developer declined in chat (`close_decision` with `declined`). No decision was made: ask them how to proceed, do not assume an option |
 | `stopped` | Stop working on the task, do not make the changes, do not retry; say in one line that it stopped and the view is closed, then end the turn |
 | `timeout` | Only with `ARQUI_TIMEOUT_MS`: no decision was made |
 

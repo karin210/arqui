@@ -87,7 +87,7 @@ const DIVE_ROUTE = new RegExp(`^/d/${ID}/options/([a-z0-9][a-z0-9-]{0,40})$`);
 const API_ROUTE = new RegExp(`^/api/decisions/${ID}$`);
 const TREE_ROUTE = new RegExp(`^/api/decisions/${ID}/tree$`);
 const FILE_ROUTE = new RegExp(`^/api/decisions/${ID}/file$`);
-const ACTION_ROUTE = new RegExp(`^/api/decisions/${ID}/(submit|cancel|stop|messages|withdraw|dives|question-suggestions|editor|resolve)$`);
+const ACTION_ROUTE = new RegExp(`^/api/decisions/${ID}/(submit|stop|messages|withdraw|dives|question-suggestions|editor|resolve)$`);
 const PRESENCE = /^([A-Za-z0-9_-]{8,40}):([01])$/;
 
 // The view lives in ui/ (package root, next to dist/). Only these exact names are served: no path
@@ -202,7 +202,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   return notFound(res);
 }
 
-type Action = 'submit' | 'cancel' | 'stop' | 'messages' | 'withdraw' | 'dives' | 'question-suggestions' | 'editor' | 'resolve';
+type Action = 'submit' | 'stop' | 'messages' | 'withdraw' | 'dives' | 'question-suggestions' | 'editor' | 'resolve';
 
 // What the page needs to build "open in editor" links: the decision's own project.
 const workspace = (d: PendingDecision) => ({ root: d.projectRoot.replace(/\\/g, '/'), editor: currentEditor().id });
@@ -238,8 +238,8 @@ async function handleAction(req: IncomingMessage, res: ServerResponse, d: Pendin
   // to say "continue" in their chat, or the agent only learns of it when they next write there.
   const agentListening = !!d.waiter;
 
-  if (kind === 'cancel' || kind === 'stop') {
-    settle(d, kind === 'stop' ? { status: 'stopped' } : { status: 'cancelled', via: 'view' });
+  if (kind === 'stop') {
+    settle(d, { status: 'stopped' });
     maybeIdleShutdown();
     return sendJson(res, 200, { ok: true, agentListening });
   }

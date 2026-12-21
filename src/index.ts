@@ -349,8 +349,7 @@ function describe(d: PendingDecision, outcome: WaitResult): string {
     case 'decided':
       return describeChoice(d, outcome);
     case 'cancelled':
-      if (outcome.via === 'chat') return 'Recorded: the developer declined to choose in chat. The decision view is closed. NO decision was made: ask them how to proceed and do not assume an option.';
-      return 'The developer closed the decision view without choosing ("Not now"); the view is closed. NO decision was made: say so in one short line and ask them in chat how to proceed; do not assume an option.';
+      return 'Recorded: the developer declined to choose in chat. The decision view is closed. NO decision was made: ask them how to proceed and do not assume an option.';
     case 'stopped':
       return (
         'The developer pressed "Stop task" in the decision view. STOP working on this task now: do not make any of the ' +

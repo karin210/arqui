@@ -26,7 +26,7 @@ export const MAX_SUGGESTION_REQUESTS = 20; // guardrail: context picks the agent
 export type Via = 'view' | 'chat';
 export type Outcome =
   | { status: 'decided'; optionId: string; rationale?: string; decidedAt: number; via: Via; developerWords?: string }
-  | { status: 'cancelled'; via: Via; developerWords?: string } // the developer declined to choose ("Not now")
+  | { status: 'cancelled'; via: 'chat'; developerWords?: string } // the developer declined to choose, in the agent's chat
   | { status: 'stopped' } // the developer stopped the whole task ("Stop task")
   | { status: 'timeout' }; // only if ARQUI_TIMEOUT_MS is set
 

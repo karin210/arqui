@@ -32,7 +32,7 @@ async function boot() {
   }
   setWorkspace(data.workspace);
   wireEditorPicker($('editor-select'));
-  bar = createDecisionBar({ onSelect: renderChoose, onSent: (kind) => stop(kind === 'decided' ? 'Decided' : 'No decision'), onClosed: closed });
+  bar = createDecisionBar({ onSelect: renderChoose, onSent: () => stop('Decided'), onClosed: closed });
   $('choose-btn').addEventListener('click', () => {
     bar.select(optionId);
     renderChoose();
@@ -242,7 +242,7 @@ function renderChoose() {
 // ---------- end states ----------
 const CLOSED = {
   decided: ['The decision has been made.', 'This deep dive stays readable.'],
-  cancelled: ['The decision was dismissed.', 'No option was recorded.'],
+  cancelled: ['Dismissed in the terminal.', 'No option was recorded.'],
   stopped: ['The task was stopped.', 'The agent was told to stop working on it.'],
   timeout: ['The agent stopped waiting.', 'It timed out before a choice was made.'],
   expired: ['This deep dive is no longer available.', 'It expired, or the agent session that opened it has ended.'],
@@ -266,8 +266,6 @@ function closed(status) {
     const name = state.snap.request.options.find((o) => o.id === state.snap.decidedOptionId)?.name ?? state.snap.decidedOptionId;
     if (state.snap.closedVia === 'chat') [title, detail] = [`Decided in the terminal: ${name}`, 'You answered the agent in its chat. This deep dive stays readable.'];
     else [title, detail] = [`Decided: ${name}`, 'You confirmed it on another page of this decision. This deep dive stays readable.'];
-  } else if (state.snap?.closedVia === 'chat' && status === 'cancelled') {
-    [title, detail] = ['Dismissed in the terminal.', 'No option was recorded.'];
   }
   showBanner(status === 'decided' ? 'ok' : 'warn', title, detail);
   if (!state.snap) $('title').textContent = 'Deep dive unavailable';

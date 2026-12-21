@@ -1,5 +1,5 @@
 // arqui decision bar: the same at the bottom of every page of a decision (the decision page and each
-// deep dive). The developer picks an option and confirms or skips from whichever page they are on.
+// deep dive). The developer picks an option and confirms it from whichever page they are on.
 // The choice is shared by the decision's tabs (localStorage, per decision), so picking on one page
 // shows on the others.
 // SECURITY: option names were written by an LLM: text nodes only (h()), never HTML.
@@ -14,7 +14,7 @@ const NEXT = 'You can close this tab and continue with the agent in your termina
  * Mount the bar (hidden until the options arrive).
  * @param {object} o
  * @param {(id: string | null, how: { remote: boolean }) => void} [o.onSelect] - the choice changed here, or in another tab (remote)
- * @param {(kind: 'decided' | 'dismissed') => void} o.onSent - the decision was sent from this page: the page closes itself; the bar shows what happened
+ * @param {() => void} o.onSent - the decision was sent from this page: the page closes itself; the bar shows what happened
  * @param {(status: string) => void} o.onClosed - the decision turned out to be closed already, or arqui stopped
  */
 export function createDecisionBar({ onSelect = () => {}, onSent, onClosed }) {
@@ -25,14 +25,13 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onClosed }) {
   let sending = false;
 
   const choice = h('select', { id: 'choice', class: 'choice-select', 'aria-labelledby': 'choice-label' });
-  const later = h('button', { type: 'button', id: 'later', class: 'btn btn-ghost' }, 'Not now');
   const confirm = h('button', { type: 'submit', id: 'confirm', class: 'btn btn-primary', disabled: true }, 'Confirm decision');
   const error = h('p', { id: 'bar-error', class: 'bar-error', role: 'alert', hidden: true });
   const inner = h(
     'div',
     { class: 'bar-inner' },
     h('div', { class: 'bar-choice' }, h('span', { class: 'bar-label', id: 'choice-label' }, 'Your choice'), choice),
-    h('div', { class: 'bar-actions' }, later, confirm),
+    h('div', { class: 'bar-actions' }, confirm),
     error
   );
   // After the decision is sent: what happened, where the developer clicked.
@@ -76,20 +75,18 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onClosed }) {
   });
   el.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (selected) send('submit');
+    if (selected) send();
   });
-  later.addEventListener('click', () => send('cancel'));
 
   // ---------- sending ----------
-  async function send(kind) {
+  async function send() {
     if (closed || sending) return;
     setBusy(true);
     error.hidden = true;
-    const body = kind === 'submit' ? { optionId: selected } : {};
     try {
-      const r = await api(`/${kind}`, { method: 'POST', body: JSON.stringify(body) });
+      const r = await api('/submit', { method: 'POST', body: JSON.stringify({ optionId: selected }) });
       const j = await r.json().catch(() => ({}));
-      if (r.ok) return finish(kind, j.agentListening !== false);
+      if (r.ok) return finish(j.agentListening !== false);
       if (r.status === 409) return onClosed(j.status);
       if (r.status === 404) return onClosed('expired');
       throw new Error(j.error ?? `HTTP ${r.status}`);
@@ -104,30 +101,27 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onClosed }) {
   function setBusy(busy) {
     sending = busy;
     confirm.disabled = busy || !selected;
-    later.disabled = busy;
     choice.disabled = busy;
     confirm.textContent = busy ? 'Sending…' : 'Confirm decision';
   }
 
-  function finish(kind, listening) {
+  function finish(listening) {
     const name = options.find((o) => o.id === selected)?.name ?? selected;
     closed = true;
     forget();
-    onSent(kind === 'submit' ? 'decided' : 'dismissed');
+    onSent();
     // The agent wasn't waiting for this click (after Esc, say): it learns of it when the developer
     // next writes in its chat.
     const paused = ['The agent isn’t listening right now. In its terminal, approve its request if it’s asking for permission; if not, say ', h('kbd', {}, 'continue'), ' to it.'];
-    if (kind === 'submit') receipt('ok', listening ? `Decision sent: ${name}` : `Decision saved: ${name}`, listening ? 'The agent has it and is carrying on.' : paused);
-    else receipt('warn', 'No option chosen.', listening ? 'The agent knows, and will ask you how to go on.' : paused);
+    receipt(listening ? `Decision sent: ${name}` : `Decision saved: ${name}`, listening ? 'The agent has it and is carrying on.' : paused);
   }
 
   // The answer appears where the developer clicked, in place of the controls, rather than in a banner
   // at the top they would have to scroll to. Its last line always says what to do now.
-  function receipt(kind, title, detail) {
+  function receipt(title, detail) {
     inner.hidden = true;
-    done.className = `bar-done ${kind}`;
     done.replaceChildren(
-      h('span', { class: 'bar-done-icon', 'aria-hidden': 'true' }, kind === 'ok' ? '✓' : '–'),
+      h('span', { class: 'bar-done-icon', 'aria-hidden': 'true' }, '✓'),
       h(
         'div',
         { class: 'bar-done-text' },

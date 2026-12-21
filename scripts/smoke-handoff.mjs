@@ -63,15 +63,15 @@ const check = (name, ok, extra = '') => {
   check('status is decided afterwards', (await http('GET', `/api/decisions/${info.id}`, { token: info.token })).json?.status === 'decided');
   const again = await post(info, 'submit', { optionId: 'stay-zustand' });
   check('second submit -> 409 (first outcome wins)', again.status === 409);
-  check('cancel after decided -> 409', (await post(info, 'cancel', {})).status === 409);
+  check('stop after decided -> 409', (await post(info, 'stop', {})).status === 409);
 }
 
-// 2. Developer cancels
+// 2. Developer stops the task
 {
   const s = start();
   const info = await s.ready;
-  check('cancel -> 200', (await post(info, 'cancel', {})).status === 200);
-  check('outcome cancelled', (await s.run).outcome.status === 'cancelled');
+  check('stop -> 200', (await post(info, 'stop', {})).status === 200);
+  check('outcome stopped', (await s.run).outcome.status === 'stopped');
 }
 
 // 3. Invalid input is rejected without settling
@@ -181,7 +181,7 @@ const presence = (info, tab, focused) => http('GET', `/api/decisions/${info.id}?
   check('wait_decision ("continue") delivers it at once', w.ok && w.outcome.status === 'question' && w.outcome.questions[0].text === 'asked while away');
   const remind = await waitDecision(info.id, { graceMs: 150, openMs: 10_000 });
   check('wait_decision with an unanswered question -> reminder, no wait', remind.ok && remind.outcome.status === 'question' && remind.outcome.reminder === true);
-  await post(info, 'cancel', {});
+  await post(info, 'stop', {});
 }
 {
   // the default: no away period, so leaving the view never ends the wait; only the slice does
@@ -191,7 +191,7 @@ const presence = (info, tab, focused) => http('GET', `/api/decisions/${info.id}?
   await presence(info, 'tabEEEEEEEE', false);
   const { outcome } = await s.run;
   check('away period off: leaving the view keeps the wait to the end of the slice', outcome.status === 'waiting', JSON.stringify(outcome));
-  await post(info, 'cancel', {});
+  await post(info, 'stop', {});
 }
 {
   const s = start({ sliceMs: 10_000, graceMs: 100, openMs: 150 });
@@ -207,7 +207,7 @@ const presence = (info, tab, focused) => http('GET', `/api/decisions/${info.id}?
   check('a page that was never focused does not count as leaving', !(await Promise.race([s.run.then(() => true), new Promise((r) => setTimeout(() => r(false), 10))])));
   const { outcome } = await s.run;
   check('...it ends as not-opened instead', outcome.status === 'away' && outcome.reason === 'not-opened');
-  await post(info, 'cancel', {});
+  await post(info, 'stop', {});
 }
 {
   const s = start({ sliceMs: 10_000, graceMs: 100, openMs: 10_000 });
@@ -287,7 +287,7 @@ const presence = (info, tab, focused) => http('GET', `/api/decisions/${info.id}?
   await sleep(450);
   st = await state(info);
   check('the answer arrives -> waiting again, no longer silent', st.agentWaiting === true && st.agentSilent === false);
-  await post(info, 'cancel', {});
+  await post(info, 'stop', {});
   await answered;
 }
 {
@@ -300,7 +300,7 @@ const presence = (info, tab, focused) => http('GET', `/api/decisions/${info.id}?
   await new Promise((r) => setTimeout(r, 450));
   const st = (await http('GET', `/api/decisions/${info.id}`, { token: info.token })).json;
   check('after Esc: away, never silent', st.agentAway === true && st.agentSilent === false);
-  await post(info, 'cancel', {});
+  await post(info, 'stop', {});
 }
 
 await stopServer();
