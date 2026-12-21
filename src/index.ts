@@ -6,6 +6,7 @@ import type { Outcome, PendingDecision, Question, QuestionResult, WaitResult } f
 import { archetypesText, catalogText, fullCatalogText, MAX_DIVE_BLOCKS, NO_TIME_ESTIMATES, STREAM_DIVES } from './blocks.js';
 import * as z from 'zod/v4';
 import { getById } from './store.js';
+import { VERSION } from './common.js';
 import { resolveProjectRoot } from './files.js';
 import { closeDecision, continueDecision, formatDuration, runDecision, waitDecision, DEFAULT_TIMEOUT_MS, type WaitOptions } from './handoff.js';
 
@@ -72,7 +73,7 @@ const SAFE = { destructiveHint: false, openWorldHint: false };
 const VIEW_ONLY = { ...SAFE, readOnlyHint: true };
 
 function createServer(): McpServer {
-  const server = new McpServer({ name: 'reasonboard', version: '0.1.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'reasonboard', version: VERSION }, { instructions: INSTRUCTIONS });
 
   server.registerTool(
     'get_block_catalog',

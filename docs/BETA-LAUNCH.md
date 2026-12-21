@@ -9,13 +9,15 @@ Steps 4, 5 and 7 can follow during the beta.
 ## 1. Installable with one command (the main blocker)
 
 - [ ] **Publish to npm**, so every client starts it with `npx -y reasonboard`: nobody clones or builds anything.
-- [ ] **Fix `package.json`:**
-  - [ ] add `"files": ["dist", "ui"]` (the page files must ship with the package);
-  - [ ] add `"engines": { "node": ">=20" }`;
-  - [ ] add a `prepublishOnly` script that runs the build;
-  - [ ] add the `repository` and `author` fields;
-  - [ ] remove `"main": "index.js"` (it points to a file that doesn't exist);
-  - [ ] set `"version": "0.1.0-beta.1"`.
+      Publish with `npm publish --tag latest`: npm asks for a tag on a prerelease version, and `npx reasonboard`
+      installs whatever `latest` points to.
+- [x] **Fix `package.json`:**
+  - [x] add `"files": ["dist", "ui"]` (the page files must ship with the package);
+  - [x] add `"engines": { "node": ">=20" }`;
+  - [x] add a `prepublishOnly` script that runs the build;
+  - [x] add the `repository` and `author` fields;
+  - [x] remove `"main": "index.js"` (it points to a file that doesn't exist);
+  - [x] set `"version": "0.1.0-beta.1"`.
   - The shebang in `src/index.ts` is already there.
 - [x] **Check the package name** on npm: `reasonboard` is free (checked December 2026). The product is written reasonBoard;
   the package, command, MCP server id and settings use `reasonboard` (npm names are lowercase).
@@ -67,7 +69,7 @@ Steps 4, 5 and 7 can follow during the beta.
 ## 6. Clean up before release
 
 - [ ] Remove the "(ADR generation arrives in the next step.)" line from the tool result
-      (`src/index.ts:300`), or ship a minimal ADR. Update the status table in `docs/README.md`, which lists
+      (`src/index.ts:301`), or ship a minimal ADR. Update the status table in `docs/README.md`, which lists
       ADR generation as planned.
 - [ ] Delete the stray `request_decision_args.json` at the root.
 - [ ] Add a `LICENSE` file (the license field says ISC, but there's no file).

@@ -162,6 +162,11 @@ const quiet = async (f) => {
   const ok = setup({ ...o, run: (bin, args) => (calls.push([bin, ...args]), { ok: true, out: '' }) });
   check('claude: "claude mcp add" for the user, then the rule', calls[0].join(' ') === 'claude mcp add --scope user reasonboard -- node /x y/index.js' && ok[0].allow === 'added' && h.json('.claude/settings.json').permissions.allow[0] === 'mcp__reasonboard__*');
 }
+{
+  const h = home({ '.codex/config.toml': '' });
+  setup({ home: h.dir, env: {}, platform: 'linux', launch: { command: 'npx', args: ['-y', 'reasonboard'] }, only: ['codex'] });
+  check('codex through npx: time for the first download', h.text('.codex/config.toml').includes('args = ["-y", "reasonboard"]\nstartup_timeout_sec = 60\n'), h.text('.codex/config.toml'));
+}
 check('through npx: the package is registered, not the cache path', launchCommand('/home/u/.npm/_npx/ab12/node_modules/reasonboard/dist/index.js', 'linux').args.join(' ') === '-y reasonboard' && launchCommand('C:\\u\\_npx\\ab\\index.js', 'win32').command === 'cmd');
 
 rmSync(root, { recursive: true, force: true });

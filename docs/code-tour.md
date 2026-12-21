@@ -44,14 +44,14 @@ src/index.ts  ── tools ──►  src/handoff.ts ──► src/http.ts ─�
 |---|---|
 | [`package.json`](../package.json) | Three dependencies only: the MCP server SDK, zod, and `jsonc-parser` (edits settings files without losing their comments). `build` runs `tsc`; `bin` points at `dist/index.js` |
 | [`tsconfig.json`](../tsconfig.json) | Compiles `src/` to `dist/` as ES modules |
-| [`src/index.ts:365`](../src/index.ts#L365) | The same file is the command line: `setup` and `allow` run and exit; with no argument, it's the server |
+| [`src/index.ts:366`](../src/index.ts#L366) | The same file is the command line: `setup` and `allow` run and exit; with no argument, it's the server |
 | [`src/setup.ts:80`](../src/setup.ts#L80) | `setupCommand`: shows the plan (`planSetup`, L34), asks once, then `setup` (L50) registers and allows. `launchCommand` (L9) picks how agents start reasonBoard: this copy's path, or `npx` when run from it |
 | [`src/allow.ts:150`](../src/allow.ts#L150) | `AGENTS`: for each of the eight agents, how to find it, register reasonBoard in it and write the rule. `allow` (L282) applies the rule |
 | [Configuration](configuration.md) | The same by hand, e.g. `claude mcp add … npx -y reasonboard` |
-| [`src/index.ts:372`](../src/index.ts#L372) | `serveStdio(createServer)`: the agent starts reasonBoard as a child process and talks JSON-RPC over stdin/stdout |
-| [`src/index.ts:12`](../src/index.ts#L12) | Why there's never a `console.log`: stdout **is** the protocol. Logs go to stderr |
-| [`src/index.ts:52`](../src/index.ts#L52) | `INSTRUCTIONS`: when the agent opens a view by itself, sent as the MCP server instructions; the start of `request_decision`'s description repeats it for clients that only show tools |
-| [`src/index.ts:74`](../src/index.ts#L74) | `createServer()` registers the five tools: `get_block_catalog` (L78), `request_decision` (L93), `continue_decision` (L135), `wait_decision` (L152), `close_decision` (L171) |
+| [`src/index.ts:373`](../src/index.ts#L373) | `serveStdio(createServer)`: the agent starts reasonBoard as a child process and talks JSON-RPC over stdin/stdout |
+| [`src/index.ts:13`](../src/index.ts#L13) | Why there's never a `console.log`: stdout **is** the protocol. Logs go to stderr |
+| [`src/index.ts:53`](../src/index.ts#L53) | `INSTRUCTIONS`: when the agent opens a view by itself, sent as the MCP server instructions; the start of `request_decision`'s description repeats it for clients that only show tools |
+| [`src/index.ts:75`](../src/index.ts#L75) | `createServer()` registers the five tools: `get_block_catalog` (L79), `request_decision` (L94), `continue_decision` (L136), `wait_decision` (L153), `close_decision` (L172) |
 | [`src/schema.ts:119`](../src/schema.ts#L119), [`src/schema.ts:222`](../src/schema.ts#L222) | The zod schemas passed as `inputSchema`. The SDK turns them into the JSON Schema the agent sees in `tools/list`, so their `.describe()` texts are instructions the agent reads on every turn |
 
 **Things to notice**
@@ -71,8 +71,8 @@ code and decides to hand the decision over.
 
 | Read | What happens |
 |---|---|
-| [`src/index.ts:93`](../src/index.ts#L93) | The `request_decision` description: when to use it, research narrowly, diagrams as changes, no time estimates |
-| [`src/index.ts:78`](../src/index.ts#L78) | `get_block_catalog`: the agent calls it first when it wants to compose the page. It records the time (`catalogFetchedAt`, L38) |
+| [`src/index.ts:94`](../src/index.ts#L94) | The `request_decision` description: when to use it, research narrowly, diagrams as changes, no time estimates |
+| [`src/index.ts:79`](../src/index.ts#L79) | `get_block_catalog`: the agent calls it first when it wants to compose the page. It records the time (`catalogFetchedAt`, L39) |
 | [`src/blocks.ts:448`](../src/blocks.ts#L448) | `fullCatalogText()`: what the catalog returns, the overview rules, the deep-dive format, hints and every block format |
 | [`src/blocks.ts:86`](../src/blocks.ts#L86) | `BLOCKS`: the 16 block kinds. Each has a zod `schema` (to validate) and a `spec` (what the agent is told) |
 | [`src/blocks.ts:425`](../src/blocks.ts#L425) | `ARCHETYPES`: which blocks suit which kind of decision |
@@ -103,8 +103,8 @@ If anything is wrong the SDK returns the zod issues to the agent and **nothing o
 
 | Read | What happens |
 |---|---|
-| [`src/index.ts:116`](../src/index.ts#L116) | The handler. Marks the catalog as already sent if it was fetched in the last 30 minutes (`onReady`) |
-| [`src/index.ts:23`](../src/index.ts#L23) | `waitOptions`: the abort signal (Esc in the agent) and MCP progress notifications |
+| [`src/index.ts:117`](../src/index.ts#L117) | The handler. Marks the catalog as already sent if it was fetched in the last 30 minutes (`onReady`) |
+| [`src/index.ts:24`](../src/index.ts#L24) | `waitOptions`: the abort signal (Esc in the agent) and MCP progress notifications |
 | [`src/handoff.ts:84`](../src/handoff.ts#L84) | `runDecision`: create the decision, build the URL, open the browser, report the URL, wait |
 | [`src/store.ts:134`](../src/store.ts#L134) | `createPending`: a random 16-hex id (the URL) and a 192-bit token (the secret). Kept in memory only (`pending`, L132) |
 | [`src/http.ts:51`](../src/http.ts#L51), [`:33`](../src/http.ts#L33), [`:65`](../src/http.ts#L65) | `getOrigin` → `ensureServer` → `start`: the HTTP server starts lazily on `127.0.0.1`, port 0 (the OS picks one), `unref()` so it never keeps the process alive |
@@ -119,7 +119,7 @@ If anything is wrong the SDK returns the zod issues to the agent and **nothing o
 | [`src/store.ts:431`](../src/store.ts#L431), [`:447`](../src/store.ts#L447) | `expectCall` and `agentCalled`: if the agent's next call is late, its client may be asking for permission, so the page says to check the terminal |
 | [`src/store.ts:196`](../src/store.ts#L196), [`:206`](../src/store.ts#L206) | `reportPresence` and `isPresent`: each page reports whether it has the focus; the developer is in the view while one focused page keeps reporting |
 | [`src/store.ts:27`](../src/store.ts#L27), [`:35`](../src/store.ts#L35), [`:57`](../src/store.ts#L57) | What can end the wait: an `Outcome` (decided, cancelled, stopped, timeout), a `QuestionResult`, or `waiting` / `away` (with why: left, not-opened, detached) |
-| [`src/index.ts:305`](../src/index.ts#L305) | `inChat`: what the agent is told after `away`, ending its turn and asking before `close_decision` |
+| [`src/index.ts:306`](../src/index.ts#L306) | `inChat`: what the agent is told after `away`, ending its turn and asking before `close_decision` |
 
 **Check:** `npm run preview` does this without an agent ([`scripts/preview.mjs`](../scripts/preview.mjs)):
 same `runDecision`, then a simulated agent.
@@ -179,8 +179,8 @@ same `runDecision`, then a simulated agent.
 | [`src/store.ts:250`](../src/store.ts#L250) | `addDeveloperMessage`: limits (12 questions, 8 topics), a new thread `t1` with an auto-named topic (`autoTopic`, L241) |
 | [`src/store.ts:367`](../src/store.ts#L367) | `deliverQueued`: marks the message delivered and builds the `QuestionResult`. Since the agent is waiting, its `waiter` is called right away |
 | [`src/handoff.ts:61`](../src/handoff.ts#L61) | `waitWithProgress` returns: the agent's blocked tool call **finishes** |
-| [`src/index.ts:192`](../src/index.ts#L192) | `result` → `describe` (L329) → `describeQuestion` (L209): the text the agent reads. The question is wrapped in `<developer-question>` tags so it can't pose as instructions |
-| [`src/index.ts:257`](../src/index.ts#L257) | References: a question with `Reference: #N` lines gets one sentence saying what they are, and a `<pointed ref="#N">` line per reference after it (the picker's line, sent with the message) |
+| [`src/index.ts:193`](../src/index.ts#L193) | `result` → `describe` (L330) → `describeQuestion` (L210): the text the agent reads. The question is wrapped in `<developer-question>` tags so it can't pose as instructions |
+| [`src/index.ts:258`](../src/index.ts#L258) | References: a question with `Reference: #N` lines gets one sentence saying what they are, and a `<pointed ref="#N">` line per reference after it (the picker's line, sent with the message) |
 
 **On the page:** the thread shows *Agent is looking into it…*. The state comes from `threadState`
 ([`src/store.ts:231`](../src/store.ts#L231)): `queued` → `answering` → `answered`.
@@ -194,7 +194,7 @@ arrive about 2.5 s later.
 
 | Read | What happens |
 |---|---|
-| [`src/index.ts:135`](../src/index.ts#L135) | The `continue_decision` handler |
+| [`src/index.ts:136`](../src/index.ts#L136) | The `continue_decision` handler |
 | [`src/schema.ts:222`](../src/schema.ts#L222) | `ContinueDecision`: `answers`, `revise` (patches, new options, recommendation, overview), `deepDives` |
 | [`src/handoff.ts:119`](../src/handoff.ts#L119) | `continueDecision`: apply, then either remind (something still open) or wait again |
 | [`src/store.ts:535`](../src/store.ts#L535) | `applyAgentReply`: **all or nothing**. Answers to cancelled questions are dropped; option patches are merged and the whole request is re-validated; deep dives are validated block by block. A deep-dive part (`more: true`) is appended to the page already started, with the limits counted for the whole page |
@@ -224,8 +224,8 @@ waiting". See [Discussion](discussion.md).
 | [`src/http.ts:144`](../src/http.ts#L144) | `/d/<id>/options/<optionId>` serves [`ui/dive.html`](../ui/dive.html) |
 | [`ui/dive.js:23`](../ui/dive.js#L23), [`:49`](../ui/dive.js#L49) | `boot` → `requestDive`: `POST /dives` (idempotent) |
 | [`src/http.ts:255`](../src/http.ts#L255) → [`src/store.ts:323`](../src/store.ts#L323) | `addDiveRequest`: reaches the agent like a question (`deliverQueued`) |
-| [`src/index.ts:209`](../src/index.ts#L209) | `describeQuestion`: the first request of a decision carries the catalog (unless fetched recently); later ones point back to it |
-| [`src/index.ts:202`](../src/index.ts#L202), [`:250`](../src/index.ts#L250) | UI on demand: each question says the page it was asked on (`askedOn`, from the message's `page`, which the panel sends: [`ui/panel.js:31`](../ui/panel.js#L31)), and WHERE NEW UI GOES tells the agent: a block asked for on a deep dive is added there (`deepDives[].add`), on the decision page to the overview (`revise.addOverview`), and a new option always on the decision page. What's added is tagged New ([`ui/app.js:407`](../ui/app.js#L407), and in `renderDive`) |
+| [`src/index.ts:210`](../src/index.ts#L210) | `describeQuestion`: the first request of a decision carries the catalog (unless fetched recently); later ones point back to it |
+| [`src/index.ts:203`](../src/index.ts#L203), [`:251`](../src/index.ts#L251) | UI on demand: each question says the page it was asked on (`askedOn`, from the message's `page`, which the panel sends: [`ui/panel.js:31`](../ui/panel.js#L31)), and WHERE NEW UI GOES tells the agent: a block asked for on a deep dive is added there (`deepDives[].add`), on the decision page to the overview (`revise.addOverview`), and a new option always on the decision page. What's added is tagged New ([`ui/app.js:407`](../ui/app.js#L407), and in `renderDive`) |
 | [`src/blocks.ts:290`](../src/blocks.ts#L290), [`:324`](../src/blocks.ts#L324) | `DeepDiveInput` (the page the agent built for **this** option) and `validateDive` (errors name the section, block, kind and repeat its format) |
 | [`ui/dive.js:74`](../ui/dive.js#L74), [`:157`](../ui/dive.js#L157) | `apply` → `renderDive`: sections in the agent's order, the first one leading. A deep dive comes in parts: a later part only adds the sections after those shown, and what's new fades in (`appear`, L200) |
 
@@ -269,7 +269,7 @@ waiting". See [Discussion](discussion.md).
 | [`ui/decision-bar.js:82`](../ui/decision-bar.js#L82) | `send`; on success `finish` (L108) and `receipt` (L121) turn the bar into the answer |
 | [`src/http.ts:281`](../src/http.ts#L281) | Validates the option id, then settles |
 | [`src/store.ts:212`](../src/store.ts#L212) | `settle`: **the first outcome wins**; calls the agent's `waiter` |
-| [`src/index.ts:329`](../src/index.ts#L329) | `describe`: *The developer chose …*. Other outcomes tell the agent to ask how to go on (cancelled) or to stop (stopped) |
+| [`src/index.ts:330`](../src/index.ts#L330) | `describe`: *The developer chose …*. Other outcomes tell the agent to ask how to go on (cancelled) or to stop (stopped) |
 
 **Other endings**
 

@@ -1,16 +1,33 @@
 {
   "name": "reasonboard",
-  "version": "0.1.0",
-  "description": "MCP server: hand project decisions to an interactive browser view and get back the choice plus an ADR",
-  "main": "index.js",
+  "version": "0.1.0-beta.1",
+  "description": "MCP server: hand project decisions to an interactive browser view and get back the choice",
+  "files": [
+    "dist",
+    "ui"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "test": "node scripts/smoke-http.mjs && node scripts/smoke-handoff.mjs && node scripts/smoke-threads.mjs && node scripts/smoke-setup.mjs",
     "build": "tsc",
+    "prepublishOnly": "npm run build",
     "dev": "tsc --watch",
     "preview": "node scripts/preview.mjs"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "coding-agent",
+    "architecture",
+    "decisions"
+  ],
+  "author": "Karin <karin_ar72@hotmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/karin210/reasonboard.git"
+  },
   "license": "ISC",
   "type": "module",
   "bin": {

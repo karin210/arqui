@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import * as z from 'zod/v4';
 
 // Small building blocks shared by the request schema (schema.ts) and the deep-dive blocks (blocks.ts).
@@ -43,3 +44,6 @@ export function formatIssues(issues: readonly z.core.$ZodIssue[], prefix = ''): 
     return p ? `${p}: ${i.message}` : i.message;
   });
 }
+
+/** This package's version. */
+export const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version as string;

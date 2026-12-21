@@ -188,7 +188,7 @@ const AGENTS: Agent[] = [
       const text = read(file);
       if (/^[ \t]*(?:\[[ \t]*mcp_servers[ \t]*\]|mcp_servers[ \t]*[.=])/m.test(text)) throw new Error('it writes mcp_servers in a form reasonBoard does not edit: run "codex mcp add" instead');
       const eol = text.includes('\r\n') ? '\r\n' : '\n';
-      const table = ['[mcp_servers.reasonboard]', `command = ${JSON.stringify(l.command)}`, `args = [${l.args.map((a) => JSON.stringify(a)).join(', ')}]`, ''].join(eol);
+      const table = ['[mcp_servers.reasonboard]', `command = ${JSON.stringify(l.command)}`, `args = [${l.args.map((a) => JSON.stringify(a)).join(', ')}]`, ...(l.command === 'node' ? [] : ['startup_timeout_sec = 60']), ''].join(eol); // npx may download first; Codex allows 10 s
       write(file, text.trim() ? `${text.replace(/\s*$/, '')}${eol}${eol}${table}` : table);
     },
     registered: (w) => CODEX_TABLE.test(read(codexFile(w))),
