@@ -293,8 +293,9 @@ h2 { font-size: 18px; letter-spacing: -0.01em; }
   border-top: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); box-shadow: 0 -8px 30px rgb(0 0 0 / 0.08);
 }
 .bar .bar-label { color: var(--accent); }
-.bar-inner { max-width: 1180px; margin: 0 auto; padding: 14px 24px; display: grid; grid-template-columns: minmax(0, 620px) auto; justify-content: space-between; gap: 16px; align-items: center; }
-.bar-choice { margin: 0; display: grid; min-width: 0; }
+/* The choice in the middle, the button on the right: the empty left column is as wide as the button's. */
+.bar-inner { max-width: 1180px; margin: 0 auto; padding: 14px 24px; display: grid; grid-template-columns: minmax(160px, 1fr) minmax(0, 620px) minmax(160px, 1fr); gap: 16px; align-items: center; }
+.bar-choice { grid-column: 2; margin: 0; display: grid; min-width: 0; }
 .bar-label { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); }
 .choice-select {
   width: 100%; min-width: 0; margin-top: 3px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line-strong);
@@ -307,7 +308,7 @@ h2 { font-size: 18px; letter-spacing: -0.01em; }
 .bar-choice:not(:has(option[value=""]:checked)) .bar-label { font-size: 12px; color: var(--ink); }
 .bar-choice:not(:has(option[value=""]:checked)) .bar-label::before { content: "✓ " / ""; }
 .choice-select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
-.bar-actions { display: flex; gap: 8px; }
+.bar-actions { display: flex; justify-content: flex-end; }
 .bar-error { grid-column: 1 / -1; margin: 0; color: var(--bad); font-size: 13px; }
 /* After sending the decision: the bar turns into what happened (ui/app.js receipt). */
 .bar-done { max-width: 1180px; margin: 0 auto; padding: 16px 24px; display: flex; align-items: center; gap: 14px; outline: none; }
@@ -741,6 +742,7 @@ body.closed .card-top h3 label { cursor: default; }
   .wrap { padding: 24px 16px 300px; }
   h1 { font-size: 23px; }
   .bar-inner { grid-template-columns: 1fr; gap: 10px; padding: 12px 16px; }
+  .bar-choice { grid-column: 1; }
   .bar-actions .btn { flex: 1; }
   .hint kbd, .card-key { display: none; }
 }
