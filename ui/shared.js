@@ -169,31 +169,60 @@ export function fit(option, criteria) {
 export const WAITING_TIP = 'The agent is waiting for your answer on this page. To talk to it in its chat first, press Esc there.';
 const PAUSED_TIP = 'You pressed Esc or wrote to the agent in its chat, so it stopped watching this page. Say “continue” to it in your terminal to bring it back.';
 
-/** @param {'waiting' | 'warn' | 'busy' | 'away' | 'done'} kind */
-export function showConnection(kind, label, title = '') {
+// What the strip under the top bar says. The agent's client may ask for permission before each tool call,
+// in its own window: arqui only sees that the call doesn't come, so these say where to look, not what it is.
+const NOTES = {
+  paused: () => [
+    h('strong', {}, 'The agent isn’t watching this page.'),
+    ' You can keep reading, asking and deciding here: it all waits for the agent. To bring it back, say ',
+    h('kbd', {}, 'continue'),
+    ' to it in your terminal.',
+  ],
+  approval: () => [
+    h('strong', {}, 'The agent may need your approval.'),
+    ' It stopped answering this page. Look at its terminal: if it’s asking for permission, choose “always allow” so it doesn’t ask again. If it isn’t, say ',
+    h('kbd', {}, 'continue'),
+    ' to it.',
+  ],
+  slow: () => [
+    h('strong', {}, 'This is taking a while.'),
+    ' The agent may still be working, or it may be waiting for your approval: look at its terminal.',
+  ],
+};
+
+/**
+ * @param {'waiting' | 'warn' | 'busy' | 'away' | 'done'} kind
+ * @param {keyof typeof NOTES | null} [noteKind] - the strip under the top bar, if any
+ */
+export function showConnection(kind, label, title = '', noteKind = null) {
   const el = $('timer');
   el.className = `timer ${kind}`;
   el.textContent = label;
-  el.title = kind === 'away' ? PAUSED_TIP : title;
+  el.title = title;
   let note = $('conn-note');
-  if (kind !== 'away') return void (note && (note.hidden = true));
+  if (!noteKind) return void (note && (note.hidden = true));
   if (!note) {
-    note = h(
-      'div',
-      { id: 'conn-note', class: 'conn-note', role: 'status' },
-      h(
-        'p',
-        { class: 'conn-note-inner' },
-        h('strong', {}, 'The agent isn’t watching this page.'),
-        ' You can keep reading, asking and deciding here: it all waits for the agent. To bring it back, say ',
-        h('kbd', {}, 'continue'),
-        ' to it in your terminal.'
-      )
-    );
+    note = h('div', { id: 'conn-note', class: 'conn-note', role: 'status' }, h('p', { class: 'conn-note-inner' }));
     document.querySelector('.topbar').append(note); // in the sticky top bar: in view wherever you scroll
+  }
+  if (note.dataset.kind !== noteKind) {
+    note.dataset.kind = noteKind; // only when it changes: a screen reader reads it out each time
+    note.firstElementChild.replaceChildren(...NOTES[noteKind]());
   }
   note.hidden = false;
 }
+
+/** The agent isn't on the page: it was told to stop waiting (Esc), or its next call never came. */
+export function showAway(silent) {
+  if (silent) showConnection('away', 'Agent not responding · check its terminal', '', 'approval');
+  else showConnection('away', 'Agent paused · not watching this page', PAUSED_TIP, 'paused');
+}
+
+/** What was asked for while the agent isn't on the page. */
+export const queuedHint = (silent) =>
+  silent
+    ? 'Queued: the agent isn’t responding. Look at its terminal: it may be asking for your approval. If not, say “continue” to it.'
+    : 'Queued: the agent is paused. Say “continue” to it in your terminal and it gets this.';
 
 export function showBanner(kind, title, detail) {
   const b = $('banner');

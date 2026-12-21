@@ -4,7 +4,7 @@
 // (ui/decision-bar.js): the developer can choose and confirm from here, and the choice follows them
 // between tabs. "Choose this option" picks the one this page is about.
 // SECURITY: all data was written by an LLM: text nodes only, never HTML, never style attributes.
-import { $, h, api, LEVEL, badge, fit, showBanner, showConnection, WAITING_TIP, setWorkspace, enhanceRefs, wireEditorPicker, watchPresence } from './shared.js';
+import { $, h, api, LEVEL, badge, fit, showBanner, showConnection, showAway, queuedHint, WAITING_TIP, setWorkspace, enhanceRefs, wireEditorPicker, watchPresence } from './shared.js';
 import { renderBlock } from './blocks.js';
 import { createPanel } from './panel.js';
 import { createDecisionBar } from './decision-bar.js';
@@ -126,7 +126,7 @@ function renderPreparing(dive, data) {
         ? data.agentWaiting
           ? 'Sending the request to the agent…'
           : data.agentAway
-            ? 'Queued: the agent is paused. Say “continue” to it in your terminal and it starts on this.'
+            ? queuedHint(data.agentSilent)
             : 'Queued: the agent starts on it as soon as it finishes its current task.'
         : 'The agent is reading your code to prepare this deep dive. This usually takes a minute or two.';
   box.replaceChildren(
@@ -140,11 +140,12 @@ function renderPreparing(dive, data) {
 // The same pill as on the decision page (shared.js `showConnection`), about this page's deep dive.
 function renderStatus(dive, data) {
   if (data.status !== 'pending') return; // closed() shows the final state
-  if (data.agentAway) showConnection('away', 'Agent paused · not watching this page');
-  else if (dive?.status === 'partial') showConnection('busy', 'Agent connected · writing the rest…');
-  else if (dive?.status !== 'ready') showConnection('busy', 'Agent connected · preparing this page…');
+  const slow = data.agentSilent ? 'slow' : null;
+  if (data.agentAway) showAway(data.agentSilent);
+  else if (dive?.status === 'partial') showConnection('busy', 'Agent connected · writing the rest…', '', slow);
+  else if (dive?.status !== 'ready') showConnection('busy', 'Agent connected · preparing this page…', '', slow);
   else if (data.agentWaiting) showConnection('waiting', 'Agent connected · waiting for you', WAITING_TIP);
-  else showConnection('busy', 'Agent connected · working…');
+  else showConnection('busy', 'Agent connected · working…', '', slow);
 }
 
 // ---------- the deep dive ----------

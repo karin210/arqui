@@ -5,7 +5,9 @@ import { request } from 'node:http';
 import { readFileSync } from 'node:fs';
 
 process.env.ARQUI_NO_OPEN = '1';
-const { runDecision, waitDecision, closeDecision } = await import('../dist/handoff.js');
+process.env.ARQUI_REWAIT_MS = '300'; // how long the agent's next call may take before the page says so
+process.env.ARQUI_BUSY_MS = '300';
+const { runDecision, continueDecision, waitDecision, closeDecision } = await import('../dist/handoff.js');
 const { getOrigin, stopServer } = await import('../dist/http.js');
 
 const payload = JSON.parse(readFileSync(new URL('../examples/zustand-to-jotai.json', import.meta.url), 'utf8'));
@@ -258,6 +260,47 @@ const presence = (info, tab, focused) => http('GET', `/api/decisions/${info.id}?
   check('close schema: both -> rejected', !CloseDecision.safeParse({ ...base, optionId: 'jotai', declined: true }).success);
   check('close schema: neither -> rejected', !CloseDecision.safeParse(base).success);
   check('close schema: no developer words -> rejected', !CloseDecision.safeParse({ decisionId: base.decisionId, optionId: 'jotai' }).success);
+}
+
+// 11. The agent's next call doesn't come: its client may be asking for permission
+{
+  const state = async (info) => (await http('GET', `/api/decisions/${info.id}`, { token: info.token })).json;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const s = start({ sliceMs: 60, openMs: 10_000 });
+  const info = await s.ready;
+  await s.run; // "still waiting"
+  let st = await state(info);
+  check('right after "still waiting" nothing is wrong yet', st.agentWaiting && !st.agentAway && !st.agentSilent);
+  await sleep(450);
+  st = await state(info);
+  check('no call after "still waiting" -> away and silent', st.agentAway === true && st.agentSilent === true && st.agentWaiting === false);
+
+  await http('POST', `/api/decisions/${info.id}/messages`, { token: info.token, headers: JSON_CT, body: JSON.stringify({ topic: 'Q', text: 'asked while silent' }) });
+  const late = await waitDecision(info.id, { openMs: 10_000 }); // the developer approved the call
+  st = await state(info);
+  check('the late call gets the question, and the page stops saying the agent is away', late.ok && late.outcome.status === 'question' && !st.agentAway && !st.agentSilent);
+  await sleep(450);
+  st = await state(info);
+  check('no answer for long -> silent, but still working (not away)', st.agentSilent === true && st.agentAway === false);
+
+  const answered = continueDecision({ decisionId: info.id, answers: [{ threadId: late.outcome.questions[0].threadId, answer: 'Because.' }] }, { sliceMs: 5_000, openMs: 10_000 });
+  await sleep(450);
+  st = await state(info);
+  check('the answer arrives -> waiting again, no longer silent', st.agentWaiting === true && st.agentSilent === false);
+  await post(info, 'cancel', {});
+  await answered;
+}
+{
+  // Esc is not silence: the agent was told to stop waiting
+  const ac = new AbortController();
+  const s = start({ signal: ac.signal });
+  const info = await s.ready;
+  ac.abort();
+  await s.run;
+  await new Promise((r) => setTimeout(r, 450));
+  const st = (await http('GET', `/api/decisions/${info.id}`, { token: info.token })).json;
+  check('after Esc: away, never silent', st.agentAway === true && st.agentSilent === false);
+  await post(info, 'cancel', {});
 }
 
 await stopServer();

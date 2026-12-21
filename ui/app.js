@@ -1,5 +1,5 @@
 // arqui decision view.
-import { $, h, s, api, pageUrl, decisionId, markdown, LEVEL, badge, fit, diagram, showBanner, showConnection, WAITING_TIP, setWorkspace, enhanceRefs, wireEditorPicker, watchPresence } from './shared.js';
+import { $, h, s, api, pageUrl, decisionId, markdown, LEVEL, badge, fit, diagram, showBanner, showConnection, showAway, WAITING_TIP, setWorkspace, enhanceRefs, wireEditorPicker, watchPresence } from './shared.js';
 import { renderBlock } from './blocks.js';
 import { createPanel } from './panel.js';
 import { createDecisionBar } from './decision-bar.js';
@@ -16,6 +16,7 @@ const state = {
   version: -1,
   status: 'pending',
   agentWaiting: false,
+  agentSilent: false, // its next call is overdue: its client may be asking for permission
   agentAway: false, // the agent stopped waiting: the developer left the view (it answers in its chat now)
   closedVia: null, // 'view' | 'chat': where the decision was made or dismissed
   decidedOptionId: null,
@@ -98,6 +99,7 @@ function applySnapshot(data) {
     status: data.status ?? 'pending',
     agentWaiting: data.agentWaiting ?? true,
     agentAway: !!data.agentAway,
+    agentSilent: !!data.agentSilent,
     closedVia: data.closedVia ?? null,
     decidedOptionId: data.decidedOptionId ?? null,
     deadline: data.deadline ?? null,
@@ -649,15 +651,16 @@ function wireKeys() {
 function renderStatus() {
   if (state.closed) return; // close() shows the final state
   const researching = !state.agentWaiting && (state.threads.some((t) => t.state !== 'answered') || state.dives.some((x) => x.status !== 'ready'));
-  if (state.agentAway) showConnection('away', 'Agent paused · not watching this page');
-  else if (researching) showConnection('busy', 'Agent connected · answering…');
+  const slow = state.agentSilent ? 'slow' : null;
+  if (state.agentAway) showAway(state.agentSilent);
+  else if (researching) showConnection('busy', 'Agent connected · answering…', '', slow);
   else if (state.agentWaiting && state.deadline) {
     const left = state.deadline - Date.now();
     const m = Math.max(0, Math.floor(left / 60000));
     const sec = Math.max(0, Math.floor((left % 60000) / 1000));
     showConnection(left < 60000 ? 'warn' : 'waiting', `Agent connected · waiting for you · ${m}:${String(sec).padStart(2, '0')} left`, WAITING_TIP);
   } else if (state.agentWaiting) showConnection('waiting', 'Agent connected · waiting for you', WAITING_TIP);
-  else showConnection('busy', 'Agent connected · working…');
+  else showConnection('busy', 'Agent connected · working…', '', slow);
 }
 
 async function refresh() {

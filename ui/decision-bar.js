@@ -120,7 +120,7 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onClosed }) {
     onSent(kind === 'submit' ? 'decided' : 'dismissed');
     // The agent wasn't waiting for this click (after Esc, say): it learns of it when the developer
     // next writes in its chat.
-    const paused = ['The agent is paused: say ', h('kbd', {}, 'continue'), ' to it in your terminal and it picks this up.'];
+    const paused = ['The agent isn’t listening right now. In its terminal, approve its request if it’s asking for permission; if not, say ', h('kbd', {}, 'continue'), ' to it.'];
     if (kind === 'submit') receipt('ok', listening ? `Decision sent: ${name}` : `Decision saved: ${name}`, listening ? 'The agent has it and is carrying on.' : paused);
     else receipt('warn', 'No option chosen.', listening ? 'The agent knows, and will ask you how to go on.' : paused);
   }

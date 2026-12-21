@@ -16,6 +16,11 @@ The page arqui opens in the browser. It follows your system's light or dark them
     wrote to it in its chat, or the page didn't get your focus in its first 30 seconds). A strip under the top
     bar says so. A click here is still recorded, and questions asked here wait, until you say **continue** to
     it in your terminal. See [Answering in the chat](discussion.md#answering-in-the-chat).
+  - Amber, "Agent not responding · check its terminal": the agent should have called again and didn't. Its
+    client may be **asking for your approval** there. The strip says so; if there's no prompt, say **continue**.
+    To avoid these prompts, see [Allow arqui's tools once](configuration.md#allow-arquis-tools-once).
+  - If the agent works on something for over a minute, the pill stays blue and the strip suggests looking at its
+    terminal, for the same reason.
   - Green with a check, "Decided · you can close this tab" (or "No decision", "Stopped", "Closed"), once the
     decision is closed.
   - A countdown after "waiting for you", only if a timeout is configured.

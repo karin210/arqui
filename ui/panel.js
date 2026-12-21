@@ -5,7 +5,7 @@
 // tab to tab; a message sent in one tab makes the other tabs refresh at once (BroadcastChannel).
 // SECURITY: every string from the server was written by an LLM or typed by the developer.
 // Text nodes only (markdown() builds elements, never HTML).
-import { $, h, api, decisionId, markdown, enhanceRefs, pageUrl } from './shared.js';
+import { $, h, api, decisionId, markdown, enhanceRefs, pageUrl, queuedHint } from './shared.js';
 import { startPicking, stopPicking, isPicking, locate, highlight, unhighlight } from './picker.js';
 
 const STORE_KEY = `arqui:panel:${decisionId}`;
@@ -20,7 +20,7 @@ const WIDTH_KEY = 'arqui:panel-width'; // the same for every decision
  * @param {(req: object) => {topic: string, msg: string}[]} o.examples - example questions for a new topic
  */
 export function createPanel({ bar, refresh, onClosed, examples }) {
-  const data = { threads: [], revisions: [], req: null, questionsAsked: 0, maxQuestions: 12, maxTopics: 8, agentAway: false, agentWaiting: false, questionSuggestions: [] };
+  const data = { threads: [], revisions: [], req: null, questionsAsked: 0, maxQuestions: 12, maxTopics: 8, agentAway: false, agentSilent: false, agentWaiting: false, questionSuggestions: [] };
   const ui = { open: false, active: null, sending: false, closed: false, seen: {}, drafts: {}, suggest: null, ...load() };
   const channel = 'BroadcastChannel' in window ? new BroadcastChannel(`arqui-${decisionId}`) : null;
   // The context picker's references in the message being written (see "references" below). Declared
@@ -408,7 +408,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
         : req?.status === 'superseded'
           ? h('p', { class: 'suggest-note' }, 'Replaced by a newer pick in another tab.')
           : data.agentAway
-            ? h('p', { class: 'suggest-note' }, 'The agent is paused: say “continue” to it in your terminal to get suggestions.')
+            ? h('p', { class: 'suggest-note' }, queuedHint(data.agentSilent))
             : req?.status === 'queued' && !data.agentWaiting
               ? h('p', { class: 'suggest-note' }, dots(), 'The agent is busy with something else; suggestions follow.')
               : h('p', { class: 'suggest-note' }, dots(), 'Asking the agent what you might ask about this…');
@@ -564,7 +564,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
         'p',
         { class: 'queued', role: 'status' },
         data.agentAway
-          ? 'Queued: the agent is paused. Say “continue” to it in your terminal and it gets this.'
+          ? queuedHint(data.agentSilent)
           : 'Queued: the agent gets it as soon as it finishes its current answer.'
       );
 
@@ -783,6 +783,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
         maxQuestions: snap.maxQuestions ?? 12,
         maxTopics: snap.maxTopics ?? 8,
         agentAway: !!snap.agentAway,
+        agentSilent: !!snap.agentSilent,
         agentWaiting: !!snap.agentWaiting,
         questionSuggestions: snap.questionSuggestions ?? [],
       });

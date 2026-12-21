@@ -126,6 +126,7 @@ export interface PendingDecision {
   presentAt?: number; // the last time a page of this decision had the developer's focus
   away?: AwayReason; // the last wait ended without the developer acting (cleared when a wait starts)
   rewaitUntil?: number; // a wait just returned "still waiting": the agent is about to call again
+  silent?: boolean; // the agent should have called again by now: its client may be asking for permission
 }
 
 const pending = new Map<string, PendingDecision>();
@@ -415,7 +416,41 @@ export interface WaitTiming {
   graceMs: number; // how long the developer may be out of the view before the wait ends; 0 = never
   openMs: number; // before the developer has been in the view at all: how long to wait for them
 }
-const REWAIT_MS = 15_000; // after "still waiting", the page keeps showing "agent waiting" this long
+// After "still waiting", the page keeps showing "agent waiting" this long. After a question, the agent may
+// work this long before the page suggests looking at its terminal. (The variables are for the tests.)
+const REWAIT_MS = Number(process.env.ARQUI_REWAIT_MS) || 15_000;
+const BUSY_MS = Number(process.env.ARQUI_BUSY_MS) || 60_000;
+
+const callTimers = new WeakMap<PendingDecision, NodeJS.Timeout>();
+
+/**
+ * The agent's next call is due. arqui can't see its client's permission prompts: a call that doesn't
+ * come is the only sign of one, and looks the same as an agent that ended its turn or is still
+ * researching. So the page says where to look, without claiming to know which it is.
+ */
+function expectCall(d: PendingDecision, ms: number, paused: boolean): void {
+  clearTimeout(callTimers.get(d));
+  const timer = setTimeout(() => {
+    if (d.waiter || d.outcome) return;
+    d.silent = true;
+    if (paused) {
+      d.rewaitUntil = undefined;
+      d.away = 'detached';
+    }
+    touch(d);
+  }, ms);
+  timer.unref();
+  callTimers.set(d, timer);
+}
+
+/** The agent called a tool for this decision: it is there, whatever the page was saying. */
+export function agentCalled(d: PendingDecision): void {
+  if (d.silent || d.away) d.version++;
+  d.silent = undefined;
+  d.away = undefined;
+  d.rewaitUntil = undefined;
+  if (!d.outcome) expectCall(d, BUSY_MS, false); // if this call returns without waiting, the next one is due
+}
 
 /**
  * Wait until the developer does something (decides, dismisses, stops, asks), leaves the view, or the
@@ -453,18 +488,14 @@ export function waitForNext(d: PendingDecision, t: WaitTiming): Promise<WaitResu
       if (r === release && r.status === 'away') d.away = r.reason;
       if (r === release && r.status === 'waiting') {
         d.rewaitUntil = Date.now() + REWAIT_MS;
-        // The agent didn't call again (it ended its turn): the page says it's paused, not waiting.
-        setTimeout(() => {
-          if (d.waiter || d.outcome || !d.rewaitUntil || Date.now() < d.rewaitUntil) return;
-          d.rewaitUntil = undefined;
-          d.away = 'detached';
-          touch(d);
-        }, REWAIT_MS + 100).unref();
-      }
+        expectCall(d, REWAIT_MS, true);
+      } else if (r.status === 'question') expectCall(d, BUSY_MS, false);
+      else clearTimeout(callTimers.get(d)); // it's over, or the agent was told to stop waiting
       touch(d);
       resolve(r);
     };
     d.away = undefined;
+    d.silent = undefined;
     d.rewaitUntil = undefined;
     d.version++; // the page shows "agent waiting" now
     if (t.signal?.aborted) onAbort();
@@ -644,6 +675,7 @@ export function snapshot(d: PendingDecision) {
     decidedOptionId: d.outcome?.status === 'decided' ? d.outcome.optionId : null,
     agentWaiting: !!d.waiter || (!d.outcome && (d.rewaitUntil ?? 0) > Date.now()),
     agentAway: !d.waiter && !d.outcome && !!d.away,
+    agentSilent: !d.waiter && !d.outcome && !!d.silent,
     deadline: d.waiter && d.deadline ? d.deadline : null,
     questionsAsked: d.questionsAsked,
     maxQuestions: MAX_QUESTIONS,

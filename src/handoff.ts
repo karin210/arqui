@@ -1,5 +1,6 @@
 import type { ContinueDecision, DecisionRequest } from './schema.js';
 import {
+  agentCalled,
   applyAgentReply,
   closeFromChat,
   createPending,
@@ -121,6 +122,7 @@ export async function continueDecision(
 ): Promise<Result> {
   const d = getById(input.decisionId);
   if (!d) return unknown(input.decisionId);
+  agentCalled(d);
 
   // Lists default to empty: the MCP schema fills them in, direct callers (preview, tests) may not.
   const answers = input.answers ?? [];
@@ -173,6 +175,7 @@ const unknown = (id: string) => ({ ok: false as const, error: `Unknown or expire
 export async function waitDecision(decisionId: string, opts: WaitOptions = {}): Promise<Result> {
   const d = getById(decisionId);
   if (!d) return unknown(decisionId);
+  agentCalled(d);
   // What the agent already received must be delivered first: remind it instead of waiting.
   const open = unansweredQuestions(d);
   const dives = pendingDives(d);

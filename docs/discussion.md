@@ -136,8 +136,11 @@ tool result: after Esc the agent gets no result from arqui, only your next messa
 While the agent isn't waiting on the view, its status pill turns amber, **Agent paused · not watching this
 page**, and a strip under the top bar says that what you do there waits for the agent until you say
 **continue** to it in your terminal. Questions asked there queue with the same hint, and a click is recorded
-with that reminder. The pill also turns amber when a wait returned "still waiting" and the agent didn't call
-again within 15 seconds (it ended its turn).
+with that reminder.
+
+When a wait returned "still waiting" and the agent didn't call again within 15 seconds, the pill says **Agent
+not responding · check its terminal** instead: either its client is asking for permission, or it ended its
+turn. arqui can't see which, so the strip covers both. It clears as soon as the agent calls again.
 
 The agent also stops waiting (`away`) in two cases, and then ends its turn with the same paused line.
 
