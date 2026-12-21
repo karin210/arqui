@@ -56,8 +56,11 @@ usually a few seconds later, they replace the note as chips, under the heading *
 #3**:
 
 - **A suggested question** goes into the message box, below the reference, where the cursor is. Nothing is
-  sent until you press **Send**, so you can edit it first.
-- **×** dismisses the suggestions. Or just write your own question under the reference.
+  sent until you press **Send**, so you can edit it first. The suggestions stay, so you can add the other
+  one too; picking one that's already in the message selects it there.
+- **−** collapses the suggestions to their heading, and **+** shows them again. They go away once you send the
+  message. Or just write your own question under the reference.
+- **×** dismisses the note while the agent is still writing them.
 
 The questions come from the agent through the same loop as everything else, so they work in any client:
 the pick reaches it like a question (`POST /api/decisions/<id>/question-suggestions`), and it answers with

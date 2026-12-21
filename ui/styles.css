@@ -467,7 +467,7 @@ del.msg-body { display: block; }
 .example { text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px dashed var(--line-strong); background: var(--panel); color: var(--ink); font-size: 13.5px; cursor: pointer; }
 .example:hover { border-color: var(--accent); border-style: solid; }
 
-.composer { display: grid; gap: 8px; padding: 12px 14px 14px; border-top: 1px solid var(--line); background: var(--panel); }
+.composer { position: relative; display: grid; gap: 8px; padding: 12px 14px 14px; border-top: 1px solid var(--line); background: var(--panel); }
 .topic-input, .composer textarea {
   width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--ink); font: inherit; font-size: 14px;
 }
@@ -477,9 +477,9 @@ del.msg-body { display: block; }
 .topic-input[hidden] { display: none; }
 /* Suggested questions after a pick: right above the composer form (the picked line is in the message). */
 .suggestions { display: flex; align-items: flex-start; gap: 8px; padding: 10px 14px 0; border-top: 1px solid var(--line); background: var(--panel); }
-.suggestions > :not(.suggest-close) { flex: 1; min-width: 0; }
+.suggestions > :not(.suggest-btn) { flex: 1; min-width: 0; }
 .suggestions:not([hidden]) + .composer { border-top: 0; }
-.suggest-close { flex: none; margin: -4px -6px 0 0; }
+.suggest-btn { flex: none; margin: -4px -6px 0 0; }
 .suggest-body { display: grid; gap: 6px; }
 .suggest-title { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 /* Under a sent message: what its "Reference: #N" lines pointed at. */
@@ -487,13 +487,15 @@ del.msg-body { display: block; }
 .msg-ref-key { font-weight: 700; color: var(--accent); }
 /* A reference (in a sent message, or a "Reference: #N" line in the message box): hovering it highlights
    what it points at on the page (panel.js `showReference`). */
-.ref-hover { cursor: default; border-radius: 3px; }
+.ref-hover { cursor: pointer; border-radius: 3px; }
 .ref-hover:hover, .ref-hover:focus-visible { text-decoration: underline dotted; text-underline-offset: 3px; outline: none; }
-#msg.on-ref { cursor: default; }
+#msg.on-ref { cursor: pointer; }
+.ref-line { position: absolute; border-bottom: 1px dotted var(--ink); pointer-events: none; } /* the same underline, drawn over the message box */
+.ref-line[hidden] { display: none; }
 .suggest-note { margin: 0; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 .suggest-note.is-error { color: var(--bad); }
-.suggest-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.suggest-chip { text-align: left; padding: 7px 11px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); background: var(--accent-soft); color: var(--ink); font: inherit; font-size: 13px; line-height: 1.35; cursor: pointer; }
+.suggest-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.suggest-chip { text-align: left; padding: 11px 18px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); background: var(--accent-soft); color: var(--ink); font: inherit; font-size: 13px; line-height: 1.35; cursor: pointer; }
 .suggest-chip:hover { border-color: var(--accent); }
 .composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .composer-foot .hint { font-size: 12px; }

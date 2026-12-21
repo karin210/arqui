@@ -123,6 +123,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
 
   // The message box is a textarea, so its lines can't be elements: the "Reference: #N" line under the
   // pointer is worked out from the line height. They are the first lines and short, so none wraps.
+  // Its underline is an element of its own (#ref-line), placed over the text.
   let measure = null;
   function refUnderPointer(e) {
     const msg = $('msg');
@@ -138,16 +139,24 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
     for (let i = 0; i <= line; i++) if (!/^Reference: #\d{1,6}\s*$/.test(lines[i])) return null;
     measure ??= document.createElement('canvas').getContext('2d');
     measure.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-    if (x > measure.measureText(lines[line].trimEnd()).width) return null;
-    return lines[line].match(/#(\d+)/)[1];
+    const width = measure.measureText(lines[line].trimEnd()).width;
+    if (x > width) return null;
+    const left = msg.offsetLeft + px('border-left-width') + px('padding-left') - msg.scrollLeft;
+    const top = msg.offsetTop + px('border-top-width') + px('padding-top') - msg.scrollTop + line * lh;
+    // where the letters end, not the line's box: half the spare line height is below them
+    return { key: lines[line].match(/#(\d+)/)[1], left, width, bottom: top + lh - (lh - px('font-size')) / 2 };
   }
   let hoveredRef = null;
   function onMsgHover(e) {
-    const key = e.type === 'mousemove' && !isPicking() ? refUnderPointer(e) : null;
+    const hit = e.type === 'mousemove' && !isPicking() ? refUnderPointer(e) : null;
+    const key = hit?.key ?? null;
     if (key === hoveredRef) return;
     hoveredRef = key;
     const msg = $('msg');
     msg.classList.toggle('on-ref', !!key);
+    const line = $('ref-line');
+    line.hidden = !hit || hit.bottom > msg.offsetTop + msg.clientHeight; // scrolled half out of the box
+    if (hit) Object.assign(line.style, { left: `${hit.left}px`, top: `${hit.bottom}px`, width: `${hit.width}px` });
     msg.title = key && !showReference(key) ? 'Not on this page, or the page has changed since' : '';
     if (!key) unhighlight();
   }
@@ -205,6 +214,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
             oninput: () => (saveDraft(), onMsgHover({ type: 'input' })), // the lines moved: hover again to see one
             onmousemove: onMsgHover,
             onmouseleave: onMsgHover,
+            onscroll: onMsgHover,
             onkeydown: (e) => {
               if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                 e.preventDefault();
@@ -212,6 +222,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
               }
             },
           }),
+          h('div', { id: 'ref-line', class: 'ref-line', 'aria-hidden': 'true', hidden: true }),
           h(
             'footer',
             { class: 'composer-foot' },
@@ -368,9 +379,10 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
   // ---------- suggested questions: the agent writes two questions about what was picked ----------
   // Its key is already at the top of the message ("Reference: #3"). Above the form, a note says the
   // agent is writing questions about it; its answer arrives with a snapshot, as chips under a heading.
-  // A chip adds its question to the message; nothing is sent until Send.
+  // A chip adds its question to the message; nothing is sent until Send. The chips stay, so another can
+  // be added: − folds them under their heading. They go when the message is sent.
   async function askForSuggestions(context, key) {
-    ui.suggest = { context, key, requestId: null, error: null };
+    ui.suggest = { context, key, requestId: null, error: null, collapsed: false };
     renderSuggest();
     try {
       const r = await api('/question-suggestions', { method: 'POST', body: JSON.stringify({ context }) });
@@ -388,17 +400,33 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
   }
 
   function useSuggestion(text) {
+    const msg = $('msg');
+    const at = msg.value.indexOf(text);
+    if (at < 0) return addToMessage(text);
+    msg.focus(); // already in the message: show it there instead of adding it twice
+    msg.setSelectionRange(at, at + text.length);
+  }
+  function dismissSuggestions() {
     ui.suggest = null;
     renderSuggest();
-    addToMessage(text);
+    $('msg').focus();
+  }
+  function toggleSuggestions() {
+    ui.suggest.collapsed = !ui.suggest.collapsed;
+    renderSuggest();
+    $('suggestions').querySelector('.suggest-toggle').focus(); // drawn again: keep the keyboard on it
   }
 
+  let suggestShown = null; // what is drawn: the same again keeps the focus, and isn't read out twice
   function renderSuggest() {
     const box = $('suggestions');
     const sg = ui.closed ? null : ui.suggest;
+    const req = sg && data.questionSuggestions.find((x) => x.requestId === sg.requestId);
+    const now = JSON.stringify([sg, req, data.agentAway, data.agentSilent, data.agentWaiting]);
+    if (now === suggestShown) return;
+    suggestShown = now;
     box.hidden = !sg;
     if (!sg) return void box.replaceChildren();
-    const req = data.questionSuggestions.find((x) => x.requestId === sg.requestId);
     const ready = req?.status === 'ready' ? req.questions : null;
     const dots = () => h('span', { class: 'dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
     const status = sg.error
@@ -412,12 +440,16 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
             : req?.status === 'queued' && !data.agentWaiting
               ? h('p', { class: 'suggest-note' }, dots(), 'The agent is busy with something else; suggestions follow.')
               : h('p', { class: 'suggest-note' }, dots(), 'Asking the agent what you might ask about this…');
-    const close = h('button', { type: 'button', class: 'icon-btn suggest-close', 'aria-label': 'Dismiss suggestions', onclick: () => useSuggestion('') }, svg('M6 6l12 12M18 6 6 18'));
+    // Questions fold away; a note (still asking, or an error) has nothing to fold: it is dismissed.
+    const label = sg.collapsed ? 'Show suggested questions' : 'Collapse suggested questions';
+    const button = ready?.length
+      ? h('button', { type: 'button', class: 'icon-btn suggest-btn suggest-toggle', title: label, 'aria-label': label, 'aria-expanded': String(!sg.collapsed), onclick: toggleSuggestions }, svg(sg.collapsed ? 'M5 12h14M12 5v14' : 'M5 12h14'))
+      : h('button', { type: 'button', class: 'icon-btn suggest-btn', 'aria-label': 'Dismiss suggestions', onclick: dismissSuggestions }, svg('M6 6l12 12M18 6 6 18'));
     const title = ready?.length ? h('h3', { class: 'suggest-title', title: sg.context }, `Suggested questions about #${sg.key}`) : null;
-    const chips = ready?.length
+    const chips = ready?.length && !sg.collapsed
       ? h('div', { class: 'suggest-chips' }, ...ready.map((q) => h('button', { type: 'button', class: 'suggest-chip', onclick: () => useSuggestion(q) }, q)))
       : null;
-    box.replaceChildren(h('div', { class: 'suggest-body' }, title, status, chips), close);
+    box.replaceChildren(h('div', { class: 'suggest-body' }, title, status, chips), button);
   }
 
   // The picked element's key goes at the top of the message, as "Reference: #3", after any references
@@ -445,7 +477,6 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
 
   // On its own line, where the caret is (or at the end), within the message's length limit.
   function addToMessage(text) {
-    if (!text) return void $('msg').focus();
     const msg = $('msg');
     const at = msg.selectionEnd ?? msg.value.length; // a textarea keeps its caret while it is not focused
     const before = msg.value.slice(0, at);
