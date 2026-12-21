@@ -96,6 +96,9 @@ h1 { font-size: 28px; letter-spacing: -0.02em; max-width: 44ch; }
 .prose h3 { font-size: 15px; margin: 18px 0 6px; }
 .prose h4 { font-size: 14px; margin: 14px 0 4px; color: var(--muted); }
 /* The decision's context: its own box, so it reads apart from the title. "Show full context" stays outside it. */
+.context-h { margin-top: 20px; }
+.context-h:has(+ #context:empty) { display: none; } /* nothing loaded yet */
+.context-h + #context { margin-top: 8px; }
 #context { position: relative; padding: 14px 18px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--panel); box-shadow: var(--shadow); }
 #context:empty { display: none; }
 #context > :first-child { margin-top: 0; }

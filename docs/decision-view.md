@@ -25,8 +25,8 @@ The page arqui opens in the browser. It follows your system's light or dark them
 
 ## Header
 
-The decision title (always a sentence, never a question) and its context. The context sits in its own box, set
-apart from the title, and is rendered as Markdown: headings, lists, bold, italics, code, quotes and code
+The decision title (always a sentence, never a question) and its context. The context sits in its own box under a
+**Context** heading, set apart from the title, and is rendered as Markdown: headings, lists, bold, italics, code, quotes and code
 blocks. Long context collapses, fading out at the bottom of the box, behind **Show full context** (below the
 box) so the options stay on the first screen.
 

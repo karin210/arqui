@@ -263,7 +263,7 @@ export function describe(el) {
   const section = el.closest('section.block, .benefits-block');
   if (card) add(`Option ${q(textOf(card.querySelector('.card-top h3')))}`);
   else if (el.closest('#rec')) add('Agent recommendation');
-  else if (el.closest('.intro')) add('Introduction');
+  else if (el.closest('.intro')) add(el.closest('#context, #context-h, #ctx-toggle') ? 'Context' : 'Introduction');
   else if (el.closest('.topbar')) add('Top bar');
   else if (el.closest('.toc')) add('Table of contents');
   if (section && !card) add(textOf(section.querySelector('h2')));
