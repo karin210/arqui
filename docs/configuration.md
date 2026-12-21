@@ -5,18 +5,13 @@
 - Node.js 20 or later
 - An MCP client that supports stdio servers, such as Claude Code, OpenCode, Codex or Antigravity
 
-## Install and build
-
-```bash
-npm install
-npm run build        # compiles src/ to dist/
-```
-
 ## Set up your agents
 
 ```bash
-node /absolute/path/to/reasonboard/dist/index.js setup
+npx reasonboard setup
 ```
+
+There is nothing to clone or build, and your projects can be in any language: Node only runs the server.
 
 It finds the coding agents on this machine, shows what it would change, asks once, and then for each one:
 
@@ -50,7 +45,7 @@ Go ahead? [y/N]
 Cursor gets a question of its own: the rule goes in a file whose list replaces the one in Cursor's settings.
 
 An agent counts as installed when its command is on the PATH or its settings folder exists. reasonBoard is registered
-as `node <this copy's dist/index.js>`: if you move the folder, remove the old entry and run `setup` again.
+as `npx -y reasonboard`.
 
 **To undo it**, remove the `reasonboard` server from the agent (`claude mcp remove --scope user reasonboard` in Claude Code,
 its entry in the settings file elsewhere) and the rule from [the table below](#allow-reasonboards-tools-once). reasonBoard
@@ -61,53 +56,54 @@ The sections below do the same by hand.
 ## Register with Claude Code
 
 ```bash
-claude mcp add --scope user reasonboard -- node /absolute/path/to/reasonboard/dist/index.js
+claude mcp add --scope user reasonboard -- npx -y reasonboard
 ```
 
-- `--scope user` makes reasonBoard available in every project. Leave it out to register it only for the current one.
-- Use the **absolute** path to `dist/index.js`. Claude Code starts the server from your project's directory,
-  not from reasonBoard's.
-- Running the built file with `node` avoids `npx`/`tsx` path problems on Windows.
+`--scope user` makes reasonBoard available in every project. Leave it out to register it only for the current one.
 
 Check it with `claude mcp list` (it should say `✔ Connected`). Remove it with
 `claude mcp remove --scope user reasonboard`.
 
-> **After every `npm run build`, reconnect the server** (`/mcp` in Claude Code). A running server keeps the
-> code, and the page, that it started with.
-
 ## Register with other clients
 
-Always the same command: `node /absolute/path/to/reasonboard/dist/index.js`.
+Always the same command: `npx -y reasonboard`. After editing a file, start a new session in the client.
 
-**OpenCode**, in `opencode.jsonc`:
-
-```jsonc
-{
-  "mcp": {
-    "reasonboard": { "type": "local", "command": ["node", "/absolute/path/to/reasonboard/dist/index.js"], "enabled": true }
-  }
-}
-```
+> **On Windows**, `npx` is a batch file, which some clients can't start directly. If the server doesn't start, use
+> `cmd` as the command and `/c`, `npx`, `-y`, `reasonboard` as its arguments. `setup` registers it that way on Windows.
 
 **Codex**, in `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.reasonboard]
-command = "node"
-args = ["/absolute/path/to/reasonboard/dist/index.js"]
+command = "npx"
+args = ["-y", "reasonboard"]
+startup_timeout_sec = 60
 ```
 
-Codex ends a tool call after 60 seconds by default (`tool_timeout_sec`). reasonBoard's waits stay under that
-(45 seconds), so there's nothing to change.
+Codex gives a server 10 seconds to start by default, and the first `npx` run also downloads the package:
+`startup_timeout_sec` leaves room for it. Codex ends a tool call after 60 seconds by default (`tool_timeout_sec`).
+reasonBoard's waits stay under that (45 seconds), so there's nothing to change there.
 
-**Antigravity**, in `mcp_config.json` (global, or `.agents/mcp_config.json` in a project):
+**OpenCode**, in `~/.config/opencode/opencode.jsonc`:
+
+```jsonc
+{
+  "mcp": {
+    "reasonboard": { "type": "local", "command": ["npx", "-y", "reasonboard"], "enabled": true }
+  }
+}
+```
+
+In OpenCode 2 the servers go in `mcp.servers` instead of `mcp`, without `enabled`.
+
+**Antigravity**, in `~/.gemini/config/mcp_config.json` (or `.agents/mcp_config.json` in a project):
 
 ```json
 {
   "mcpServers": {
     "reasonboard": {
-      "command": "node",
-      "args": ["/absolute/path/to/reasonboard/dist/index.js"],
+      "command": "npx",
+      "args": ["-y", "reasonboard"],
       "tools": { "request_decision": { "eager": true } }
     }
   }
@@ -118,26 +114,57 @@ Codex ends a tool call after 60 seconds by default (`tool_timeout_sec`). reasonB
 reads a tool's description from disk when it thinks of using it. With it, `request_decision`'s description
 (which says when to open a view) is in front of the model all the time, as in the other clients.
 
-**Cursor** (`~/.cursor/mcp.json`), **Gemini CLI** (`~/.gemini/settings.json`) and **Cline CLI**
-(`~/.cline/data/settings/cline_mcp_settings.json`) use the same shape:
+**Cursor, VS Code, Windsurf, Gemini CLI and Cline CLI** use the same shape:
 
 ```json
 {
   "mcpServers": {
-    "reasonboard": { "command": "node", "args": ["/absolute/path/to/reasonboard/dist/index.js"] }
+    "reasonboard": { "command": "npx", "args": ["-y", "reasonboard"] }
   }
 }
 ```
+
+| Client | File |
+|---|---|
+| Cursor | `~/.cursor/mcp.json`, or `.cursor/mcp.json` in a project |
+| VS Code (Copilot) | `~/.copilot/mcp-config.json`. Add `"type": "stdio"` and `"tools": ["*"]` to the entry |
+| Windsurf (now Devin Desktop) | `~/.config/devin/mcp_config.json`, or `%APPDATA%\devin\mcp_config.json` on Windows |
+| Gemini CLI | `~/.gemini/settings.json` |
+| Cline CLI | `~/.cline/data/settings/cline_mcp_settings.json` |
+
+VS Code's older `mcp.json` (**MCP: Open User Configuration**, or `.vscode/mcp.json`) calls the list `servers`, not
+`mcpServers`. It belongs to the Local harness, which VS Code removes in February 2027.
 
 **Zed** calls them `context_servers`, in its `settings.json` (`~/.config/zed/`, or `%APPDATA%\Zed\` on Windows):
 
 ```json
 {
   "context_servers": {
-    "reasonboard": { "command": "node", "args": ["/absolute/path/to/reasonboard/dist/index.js"], "env": {} }
+    "reasonboard": { "command": "npx", "args": ["-y", "reasonboard"], "env": {} }
   }
 }
 ```
+
+## Run it from source
+
+To work on reasonBoard itself, or to try a change before it's released:
+
+```bash
+npm install
+npm run build        # compiles src/ to dist/
+node dist/index.js setup
+```
+
+This registers `node <this copy's dist/index.js>` instead of `npx`. An agent that already has reasonBoard registered
+keeps the entry it has: remove it first to switch between the two, or if you move the folder. By hand, use the
+**absolute** path, because clients start the server from your project's directory:
+
+```bash
+claude mcp add --scope user reasonboard -- node /absolute/path/to/reasonboard/dist/index.js
+```
+
+> **After every `npm run build`, reconnect the server** (`/mcp` in Claude Code). A running server keeps the
+> code, and the page, that it started with.
 
 ## Allow reasonBoard's tools once
 
@@ -149,7 +176,7 @@ Only you can allow the tools: a server can't do it for itself. `setup` does it, 
 reasonBoard by hand, this adds only the rule, wherever reasonBoard is registered in your user settings:
 
 ```bash
-node /absolute/path/to/reasonboard/dist/index.js allow
+npx reasonboard allow
 ```
 
 `--dry-run` shows what it would do. Name the agents when reasonBoard is registered only inside a project
@@ -170,7 +197,7 @@ To do it by hand, this is what it writes:
 Agents the command doesn't cover:
 
 - **OpenCode** allows tools by default: nothing to do, unless your own rules ask.
-- **VS Code, Copilot CLI, the Antigravity app** and others: when the prompt appears, choose the option that
+- **VS Code, Windsurf, Copilot CLI, the Antigravity app** and others: when the prompt appears, choose the option that
   remembers the approval instead of allowing it once. It may cover only the tool being asked about, so expect it
   up to five times.
 
@@ -217,7 +244,7 @@ To open one on purpose, just ask: "show me the options in reasonBoard".
 To pass one through Claude Code:
 
 ```bash
-claude mcp add --scope user reasonboard -e REASONBOARD_TIMEOUT_MS=900000 -- node /absolute/path/to/reasonboard/dist/index.js
+claude mcp add --scope user reasonboard -e REASONBOARD_TIMEOUT_MS=900000 -- npx -y reasonboard
 ```
 
 ## Timings

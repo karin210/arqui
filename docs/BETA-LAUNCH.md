@@ -25,11 +25,11 @@ Steps 4, 5 and 7 can follow during the beta.
 
 ## 2. Install docs per client, using `npx`
 
-- [ ] Make `npx reasonboard setup` the main instruction (`docs/README.md`, `docs/configuration.md`): the command exists,
-      today they show it with the path to `dist/index.js`. Run from npx, it registers `npx -y <package name>`.
-- [ ] Snippets for Claude Code, Codex, OpenCode and Antigravity.
-- [ ] Snippets for Cursor, VS Code and Windsurf (the same JSON shape).
-- [ ] A root `README.md`: today there's only `docs/README.md`, and GitHub and npm show the root one.
+- [x] Make `npx reasonboard setup` the main instruction (`docs/README.md`, `docs/configuration.md`). Run from npx, it
+      registers `npx -y <package name>`. It works only once the package is published (step 1).
+- [x] Snippets for Claude Code, Codex, OpenCode and Antigravity.
+- [x] Snippets for Cursor, VS Code and Windsurf. Written from their documentation, not tried in the clients yet.
+- [x] A root `README.md`, which GitHub and npm show; `docs/README.md` stays as the full overview.
 
 ## 3. Works on macOS and Linux (only tested on Windows so far)
 

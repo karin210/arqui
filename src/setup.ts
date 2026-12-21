@@ -93,7 +93,7 @@ export async function setupCommand(args: string[], machine: SetupMachine = {}): 
   const o: SetupOptions = { ...rest, only, allowTools: !flags.includes('--no-allow') };
   const plan = planSetup(o);
   if (!plan.length) {
-    console.log(`None of the agents reasonBoard can set up was found here (${AGENT_IDS.join(', ')}).\nTo register it by hand, see docs/configuration.md.`);
+    console.log(`None of the agents reasonBoard can set up was found here (${AGENT_IDS.join(', ')}).\nTo register it by hand, see https://github.com/karin210/reasonboard/blob/main/docs/configuration.md`);
     return 1;
   }
 

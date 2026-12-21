@@ -1,0 +1,45 @@
+# reasonBoard
+
+When you ask your coding agent "should we use X or Y?", **reasonBoard** shows its answer as an interactive page in your
+browser instead of a wall of text: option cards, pros and cons, a weighted comparison and architecture diagrams.
+You discuss the options with the agent right there, click your choice, and the decision goes back to the agent.
+
+It's an MCP server that runs on your machine. It works with projects in any language.
+
+## Quick start
+
+You need [Node.js](https://nodejs.org) 20 or later.
+
+```bash
+npx reasonboard setup
+```
+
+It finds your coding agents, shows what it would change and asks before changing anything. It covers Claude Code,
+Codex, Cursor, OpenCode, Antigravity CLI, Gemini CLI, Cline CLI and Zed. For VS Code and Windsurf, or to do it by hand, see
+[Register with other clients](docs/configuration.md#register-with-other-clients).
+
+Then, in a new session of your agent, inside one of your projects:
+
+> I'm not sure whether to keep X or move to Y. What do you think?
+
+The view opens by itself when the answer compares engineering paths. To open one on purpose, ask: "show me the
+options in reasonBoard".
+
+## What you get
+
+- **You decide.** The agent's recommendation is shown, never preselected.
+- **Discussion.** Ask questions next to the options. The agent can read your code, revise the options or add new ones.
+- **Deep dives.** Open any option in its own tab, with diagrams, data models, code and risks.
+- **UI on demand.** Ask for another chart, diagram or table and it's added to the page.
+- **Local.** The page is served from `127.0.0.1`, behind a secret token for each decision. See [Security](docs/security.md).
+
+## Documentation
+
+- [Overview and all pages](docs/README.md)
+- [Configuration](docs/configuration.md): setup options, each client, environment variables
+- [The decision view](docs/decision-view.md)
+- [Development](docs/development.md): run it from source, tests, preview mode
+
+## License
+
+ISC

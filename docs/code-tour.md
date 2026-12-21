@@ -38,7 +38,7 @@ src/index.ts  ── tools ──►  src/handoff.ts ──► src/http.ts ─�
 
 ## Stage 1: installing and connecting
 
-**The developer** runs `npm install && npm run build`, then `node dist/index.js setup`, and starts a session in their agent.
+**The developer** runs `npx reasonboard setup` (or, from source, `npm install && npm run build`, then `node dist/index.js setup`) and starts a session in their agent.
 
 | Read | What happens |
 |---|---|
@@ -47,7 +47,7 @@ src/index.ts  ── tools ──►  src/handoff.ts ──► src/http.ts ─�
 | [`src/index.ts:365`](../src/index.ts#L365) | The same file is the command line: `setup` and `allow` run and exit; with no argument, it's the server |
 | [`src/setup.ts:80`](../src/setup.ts#L80) | `setupCommand`: shows the plan (`planSetup`, L34), asks once, then `setup` (L50) registers and allows. `launchCommand` (L9) picks how agents start reasonBoard: this copy's path, or `npx` when run from it |
 | [`src/allow.ts:150`](../src/allow.ts#L150) | `AGENTS`: for each of the eight agents, how to find it, register reasonBoard in it and write the rule. `allow` (L282) applies the rule |
-| [Configuration](configuration.md) | The same by hand, e.g. `claude mcp add … node /abs/path/dist/index.js` |
+| [Configuration](configuration.md) | The same by hand, e.g. `claude mcp add … npx -y reasonboard` |
 | [`src/index.ts:372`](../src/index.ts#L372) | `serveStdio(createServer)`: the agent starts reasonBoard as a child process and talks JSON-RPC over stdin/stdout |
 | [`src/index.ts:12`](../src/index.ts#L12) | Why there's never a `console.log`: stdout **is** the protocol. Logs go to stderr |
 | [`src/index.ts:52`](../src/index.ts#L52) | `INSTRUCTIONS`: when the agent opens a view by itself, sent as the MCP server instructions; the start of `request_decision`'s description repeats it for clients that only show tools |

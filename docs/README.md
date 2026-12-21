@@ -48,19 +48,17 @@ developer ──asks──▶ agent ──request_decision──▶ reasonBoard 
 ## Quick start
 
 ```bash
-npm install
-npm run build
-node dist/index.js setup   # registers reasonBoard in your coding agents and allows its tools, after asking
+npx reasonboard setup   # registers reasonBoard in your coding agents and allows its tools, after asking
 ```
 
 Then, in a new session of your agent (Claude Code, Codex, Antigravity, Cursor…) inside one of your projects:
 
 > I'm not sure whether to keep X or move to Y. What do you think?
 
-An answer that compares engineering paths opens as a view by itself. OpenCode, Codex and Antigravity work
-the same way: see [Configuration](configuration.md#register-with-other-clients).
+An answer that compares engineering paths opens as a view by itself. To register it by hand, or in a client `setup`
+doesn't cover (VS Code, Windsurf), see [Configuration](configuration.md#register-with-other-clients).
 
-Want to try the page without an agent? Run `npm run preview`. A simulated agent answers your questions.
+Want to try the page without an agent? In a [copy of the source](configuration.md#run-it-from-source), run `npm run preview`. A simulated agent answers your questions.
 See [Development](development.md#preview-mode).
 
 ## Status
