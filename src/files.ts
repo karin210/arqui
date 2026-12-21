@@ -24,7 +24,8 @@ export async function resolveProjectRoot(input?: string): Promise<{ ok: true; ro
   if (!input) return { ok: true, root: DEFAULT_ROOT };
   if (!path.isAbsolute(input)) return { ok: false, error: `"${input}" is not an absolute path` };
   const root = path.resolve(input);
-  if (path.parse(root).root === root || root.toLowerCase() === path.resolve(homedir()).toLowerCase())
+  const same = (p: string) => (process.platform === 'linux' ? p : p.toLowerCase()); // Windows and macOS ignore case
+  if (path.parse(root).root === root || same(root) === same(path.resolve(homedir())))
     return { ok: false, error: `"${root}" is a drive root or the home folder, not a project folder` };
   try {
     if (!(await stat(root)).isDirectory()) return { ok: false, error: `"${root}" is not a folder` };

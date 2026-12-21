@@ -5,6 +5,8 @@
 //   4. VS Code
 // The page builds the actual links (zed://file/…, vscode://file/…): see EDITORS in ui/shared.js.
 
+import { sessionEnv } from './open.js';
+
 export const EDITOR_IDS = ['zed', 'vscode', 'cursor', 'windsurf', 'vscodium', 'idea', 'webstorm', 'pycharm', 'phpstorm', 'goland', 'rider'] as const;
 export type EditorId = (typeof EDITOR_IDS)[number];
 
@@ -25,7 +27,7 @@ export function currentEditor(): { id: EditorId; source: 'picker' | 'env' | 'det
 }
 
 function detect(): EditorId | undefined {
-  const e = process.env;
+  const e = sessionEnv();
   if (e.ZED_TERM || e.TERM_PROGRAM === 'zed') return 'zed';
   if (e.TERMINAL_EMULATOR === 'JetBrains-JediTerm') return 'idea';
   if (e.TERM_PROGRAM === 'vscode') {

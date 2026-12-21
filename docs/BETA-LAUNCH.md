@@ -33,17 +33,20 @@ Steps 4, 5 and 7 can follow during the beta.
 - [x] Snippets for Cursor, VS Code and Windsurf. Written from their documentation, not tried in the clients yet.
 - [x] A root `README.md`, which GitHub and npm show; `docs/README.md` stays as the full overview.
 
-## 3. Works on macOS and Linux (only tested on Windows so far)
+## 3. Works on macOS and Linux
 
-- [ ] **CI:** run `npm test` on GitHub Actions on Ubuntu, macOS and Windows, with Node 20 and 22.
-- [ ] **Manual check on each OS:**
-  - [ ] the browser opens (`open` on macOS, `xdg-open` on Linux);
-  - [ ] editor links (`vscode://file/…` paths);
-  - [ ] `projectRoot` checks (Linux paths are case-sensitive, but the home-folder check compares in
-        lowercase);
-  - [ ] editor detection.
-- [ ] **WSL, SSH and headless machines:** `xdg-open` usually fails there. The link is already shown as a
-      fallback; document it, and consider `wslview` on WSL.
+- [ ] **CI** (`.github/workflows/test.yml`): the tests and an install of the packed package, on Ubuntu, macOS and Windows with
+      Node 20 and 22, and on Alpine, Debian and Fedora. Written; check that its first run passes.
+- [x] **WSL:** the tests pass on Ubuntu with Node 20 and 22, and the page opens in the Windows browser.
+- [x] **Clients that pass few environment variables** (the MCP SDK's default): on Linux, the display and the editor are
+      read from the parent processes.
+- [x] `projectRoot`: the home folder check ignores case only on Windows and macOS.
+- [x] Remote and headless machines: documented in `docs/configuration.md`.
+- [ ] **By hand, on a Mac and on a Linux desktop:**
+  - [ ] the browser opens;
+  - [ ] a project file link opens the editor at the right line;
+  - [ ] the editor is detected when the agent runs in its terminal.
+- [ ] Later: editor links from WSL to an editor on Windows.
 
 ## 4. Language-neutral checks
 

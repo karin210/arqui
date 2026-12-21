@@ -228,6 +228,22 @@ The rule is given twice, because clients show different things to the model:
 
 To open one on purpose, just ask: "show me the options in reasonBoard".
 
+## macOS, Linux, WSL and remote machines
+
+The page opens in your default browser. If it can't, the agent has the link and gives it to you: open it yourself.
+
+| Where | How the page opens |
+|---|---|
+| Windows, macOS | The default browser |
+| Linux with a desktop | `xdg-open` (package `xdg-utils`), or `gio` |
+| WSL | Your Windows browser. The links to project files don't open an editor on Windows yet |
+| Remote through VS Code (SSH, containers) | VS Code opens it on your computer and forwards the port, when the agent runs in its terminal |
+| Remote through plain SSH, or no desktop | It doesn't open. The page is served on the remote machine's `127.0.0.1`, on a port that changes: forward the one in the link, e.g. `ssh -L 41234:127.0.0.1:41234 user@host`, then open the link |
+
+**The server doesn't start in a desktop app (Cursor, Zed…)**, but `npx` works in your terminal: apps opened from the Dock or
+a menu may not see a Node installed with nvm, fnm or similar. Use the full path that `which npx` prints as the
+command, or open the app from the terminal.
+
 ## Environment variables
 
 | Variable | Default | Effect |

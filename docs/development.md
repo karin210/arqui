@@ -7,7 +7,8 @@
 | `npm run build` | Compile `src/` to `dist/` |
 | `npm run dev` | Compile on every change (`tsc --watch`) |
 | `npm run preview -- [payload.json] [--no-open] [--layout=a\|b]` | Open the decision view without an agent (see below) |
-| `npm test` | Run the four smoke suites |
+| `npm test` | Run the five smoke suites |
+| `npm run test:package` | Pack the npm package, install it in an empty folder and run it from there (needs the network) |
 | `node dist/index.js setup --dry-run` | Show what `reasonboard setup` would change on this machine, without changing it |
 | `node scripts/call.mjs <payload.json> [tool]` | Start the server, call one tool, print the result |
 | `node scripts/call.mjs --list` | Print the tools and their generated JSON Schemas |
@@ -45,12 +46,15 @@ page**. Changes to `src/` need `npm run build` and a restart of the preview.
 
 ## Tests
 
-`npm test` runs four suites against the built code. Build first.
+`npm test` runs five suites against the built code. Build first. On every push to `main` or `dev`, and on pull requests, GitHub Actions
+runs them and `test:package` on Ubuntu, macOS and Windows with Node 20 and 22, and on Alpine, Debian and Fedora
+(`.github/workflows/test.yml`).
 
 | Suite | Covers |
 |---|---|
 | `scripts/smoke-http.mjs` | Tokens, Host check, CSP, assets, path traversal, expiry, no HTML assignment in the page code |
 | `scripts/smoke-setup.mjs` | `reasonboard setup` and `reasonboard allow` on a throwaway home folder: each agent's registration and rule, existing settings and comments kept, broken files left alone |
+| `scripts/smoke-open.mjs` | Which command opens the browser on each OS, run for real against stand-ins on macOS and Linux; the display and editor found when the client passes few variables; the home folder check |
 | `scripts/smoke-handoff.mjs` | Choose, stop, timeout, a cancelled call leaving the view open, progress heartbeats, CSRF checks, first-outcome-wins, short waits ("still waiting"), presence (leaving the view, never looking at it), `close_decision` |
 | `scripts/smoke-threads.mjs` | The discussion: queueing, reminders, revisions and their guardrails, limits, auto-named topics, cancelling messages, stop, deep dives (per-option pages, every block kind, files, sent in parts), the decision page overview, patches, option diagrams built from changes, suggested questions, references, and UI on demand (the page a question was asked on, additions to a deep dive or the overview) |
 

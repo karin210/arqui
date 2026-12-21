@@ -47,6 +47,12 @@ it. Every measure below then applies to that folder.
 | Symbol lookup ("where is `ensureReady` defined?") searches source files inside the project and returns only a **path and line number**, never content. Names must be plain identifiers | Using the lookup to read files |
 | Editor links are built by reasonBoard only for files that exist in the project tree, never from agent text | Links that point outside the project or run something unexpected |
 
+## Reading the parent processes (Linux only)
+
+Many clients start MCP servers with only a few environment variables, without the ones a browser needs to open. On
+Linux, reasonBoard reads those from the processes that started it (`/proc/<pid>/environ`): a fixed list of display,
+browser and editor variables (`SESSION_VARS` in `src/open.ts`). Nothing else in there is kept, and the page gets none of it.
+
 ## What the page does with agent text
 
 Every string in a decision was written by an LLM, which can be influenced by whatever is in the code it read.

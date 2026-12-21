@@ -108,7 +108,7 @@ If anything is wrong the SDK returns the zod issues to the agent and **nothing o
 | [`src/handoff.ts:84`](../src/handoff.ts#L84) | `runDecision`: create the decision, build the URL, open the browser, report the URL, wait |
 | [`src/store.ts:134`](../src/store.ts#L134) | `createPending`: a random 16-hex id (the URL) and a 192-bit token (the secret). Kept in memory only (`pending`, L132) |
 | [`src/http.ts:51`](../src/http.ts#L51), [`:33`](../src/http.ts#L33), [`:65`](../src/http.ts#L65) | `getOrigin` → `ensureServer` → `start`: the HTTP server starts lazily on `127.0.0.1`, port 0 (the OS picks one), `unref()` so it never keeps the process alive |
-| [`src/open.ts:6`](../src/open.ts#L6) | `tryOpenBrowser`: no shell, best effort. That's why the URL is also sent as a progress message |
+| [`src/open.ts:24`](../src/open.ts#L24) | `tryOpenBrowser`: no shell, best effort. That's why the URL is also sent as a progress message. `openCommands` (L11) picks the command for each OS, and `sessionEnv` (L73) finds the display on Linux when the client left it out |
 
 ### 3c. The agent waits
 
@@ -152,9 +152,9 @@ same `runDecision`, then a simulated agent.
 | Read | What happens |
 |---|---|
 | [`ui/shared.js:644`](../ui/shared.js#L644) | `enhanceRefs`: turns real file paths and defined symbols into editor links. Only **real** ones: checked against the file list |
-| [`src/http.ts:175`](../src/http.ts#L175) → [`src/files.ts:63`](../src/files.ts#L63) | `/tree`: the project's file names (skips `node_modules`, `.git`…) |
-| [`src/http.ts:229`](../src/http.ts#L229) → [`src/files.ts:156`](../src/files.ts#L156) | `/resolve`: where a symbol is **defined**, across languages |
-| [`src/editor.ts:19`](../src/editor.ts#L19) | Which editor: the picker, then `REASONBOARD_EDITOR`, then detection (L27), then VS Code |
+| [`src/http.ts:175`](../src/http.ts#L175) → [`src/files.ts:64`](../src/files.ts#L64) | `/tree`: the project's file names (skips `node_modules`, `.git`…) |
+| [`src/http.ts:229`](../src/http.ts#L229) → [`src/files.ts:157`](../src/files.ts#L157) | `/resolve`: where a symbol is **defined**, across languages |
+| [`src/editor.ts:21`](../src/editor.ts#L21) | Which editor: the picker, then `REASONBOARD_EDITOR`, then detection (L29), then VS Code |
 | [`ui/shared.js:704`](../ui/shared.js#L704) | The "Linked editor" picker, shown only while the page has a link to open |
 
 **Things to notice**
@@ -236,7 +236,7 @@ waiting". See [Discussion](discussion.md).
 | [`ui/blocks.js:127`](../ui/blocks.js#L127) | `filesBlock`: today's tree vs the tree with this option |
 | [`src/http.ts:184`](../src/http.ts#L184) → [`src/store.ts:729`](../src/store.ts#L729) | `/file`: only files a ready deep dive lists (`diveFilePaths`) |
 | [`src/files.ts:23`](../src/files.ts#L23) | `resolveProjectRoot`: each decision's project, the folder the agent researched (`projectRoot`, required); an absolute, existing folder, never a drive root or the home folder. A deep dive that changes files the folder lacks gets a warning back (`missingFromProject`, [`src/handoff.ts:104`](../src/handoff.ts#L104)) |
-| [`src/files.ts:182`](../src/files.ts#L182) | `readProjectFile`: inside the decision's project root (realpath), no secrets, no binaries, size limit |
+| [`src/files.ts:183`](../src/files.ts#L183) | `readProjectFile`: inside the decision's project root (realpath), no secrets, no binaries, size limit |
 | [`ui/blocks.js:371`](../ui/blocks.js#L371) | `applyHunks`: the agent's changed line ranges spliced into today's file, so unchanged lines are real |
 
 ### Selecting from a deep dive

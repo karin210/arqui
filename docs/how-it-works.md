@@ -116,7 +116,7 @@ While a decision is open, the agent is in one of three states:
 | `src/store.ts` | In-memory decisions, threads, outcomes, limits, waiting logic, revisions |
 | `src/handoff.ts` | Opens the decision, opens the browser, heartbeats, `continueDecision` rules |
 | `src/http.ts` | The local HTTP server: routes, security checks, serving the page |
-| `src/open.ts` | Opens the default browser without a shell |
+| `src/open.ts` | Opens the default browser without a shell, on Windows, macOS, Linux and WSL; finds the session variables a client left out |
 | `src/editor.ts` | Which editor project references open (picker, `REASONBOARD_EDITOR`, detection) |
 | `src/files.ts` | Read-only project access: the file tree, the current content of files a deep dive lists, and symbol definitions for editor links, with the safety checks |
 | `ui/index.html` | Decision page skeleton |
