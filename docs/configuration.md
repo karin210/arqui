@@ -211,7 +211,7 @@ To open one on purpose, just ask: "show me the options in arqui".
 | `ARQUI_OPEN_GRACE_MS` | `30000` | Before the developer has looked at the view at all: how long the first wait lasts before `away`, with the link for the agent to pass on |
 | `ARQUI_NO_OPEN` | *(unset)* | Don't open the browser. The URL still appears in the first progress message. Useful on headless machines and in tests |
 | `ARQUI_IDLE_SHUTDOWN_MS` | `30000` | How long the HTTP server stays up after the last open decision settles |
-| `ARQUI_EDITOR` | *(detected, else `vscode`)* | The editor that clickable references open: `zed`, `vscode`, `cursor`, `windsurf`, `vscodium`, `idea`, `webstorm`, `pycharm`, `phpstorm`, `goland`, `rider`. Detection only works when Claude Code runs in an editor's terminal. The page's **Open in** picker overrides it until the MCP server restarts |
+| `ARQUI_EDITOR` | *(detected, else `vscode`)* | The editor that clickable references open: `zed`, `vscode`, `cursor`, `windsurf`, `vscodium`, `idea`, `webstorm`, `pycharm`, `phpstorm`, `goland`, `rider`. Detection only works when Claude Code runs in an editor's terminal. The page's **Linked editor** picker overrides it until the MCP server restarts |
 | `ARQUI_UI_LIVE` | *(unset)* | Re-read `ui/` files on every request instead of once at startup. Set automatically by `npm run preview` |
 
 To pass one through Claude Code:

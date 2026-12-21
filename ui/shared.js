@@ -697,7 +697,7 @@ export async function enhanceRefs(root) {
 }
 
 /**
- * The "Open in" picker in the top bar. It only shows while the page has something it applies to: a
+ * The "Linked editor" picker in the top bar. It only shows while the page has something it applies to: a
  * project reference that opens in the editor. References appear at different times (after the file
  * list loads, in deep-dive files, in discussion answers), so the page is watched rather than checked once.
  */

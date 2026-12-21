@@ -1,5 +1,5 @@
 // Which editor "open in editor" links target. Resolution order:
-//   1. the choice made in the page's "Open in" picker (kept for this MCP process)
+//   1. the choice made in the page's "Linked editor" picker (kept for this MCP process)
 //   2. ARQUI_EDITOR (set it in the MCP registration to make a choice permanent)
 //   3. detection from the environment (terminal inside VS Code, Cursor, Zed, JetBrains…)
 //   4. VS Code

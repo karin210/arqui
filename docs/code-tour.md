@@ -155,7 +155,7 @@ same `runDecision`, then a simulated agent.
 | [`src/http.ts:175`](../src/http.ts#L175) → [`src/files.ts:63`](../src/files.ts#L63) | `/tree`: the project's file names (skips `node_modules`, `.git`…) |
 | [`src/http.ts:229`](../src/http.ts#L229) → [`src/files.ts:156`](../src/files.ts#L156) | `/resolve`: where a symbol is **defined**, across languages |
 | [`src/editor.ts:19`](../src/editor.ts#L19) | Which editor: the picker, then `ARQUI_EDITOR`, then detection (L27), then VS Code |
-| [`ui/shared.js:704`](../ui/shared.js#L704) | The "Open in" picker, shown only while the page has a link to open |
+| [`ui/shared.js:704`](../ui/shared.js#L704) | The "Linked editor" picker, shown only while the page has a link to open |
 
 **Things to notice**
 - Every string on the page was written by an LLM that read arbitrary code. Rendering uses text nodes only
