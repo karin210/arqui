@@ -71,17 +71,16 @@ Steps 4, 5 and 7 can follow during the beta.
 
 ## 6. Clean up before release
 
-- [ ] Remove the "(ADR generation arrives in the next step.)" line from the tool result
-      (`src/index.ts:301`), or ship a minimal ADR. Update the status table in `docs/README.md`, which lists
-      ADR generation as planned.
-- [ ] Delete the stray `request_decision_args.json` at the root.
-- [ ] Add a `LICENSE` file (the license field says ISC, but there's no file).
-- [ ] Add a `CHANGELOG`.
-- [ ] Add a "known limitations" section: English-only interface, Node 20+ required, beta.
-- [ ] `dev` is 34 commits ahead of `main`: merge, tag `v0.1.0-beta.1`, create a GitHub release, publish
+- [x] Remove the "(ADR generation arrives in the next step.)" line from the tool result. ADRs stay planned in
+      `docs/README.md`.
+- [x] Delete the stray `request_decision_args.json` at the root.
+- [x] Add a `LICENSE` file (ISC).
+- [x] Add a `CHANGELOG`. Set the date of 0.1.0-beta.1 when it is released.
+- [x] Add a "known limitations" section (root `README.md`).
+- [ ] `dev` is ahead of `main`: merge, tag `v0.1.0-beta.1`, create a GitHub release, publish
       to npm.
 
 ## 7. Feedback
 
 - [ ] GitHub issue templates: bug report, harness compatibility.
-- [ ] A short "how to report" note in the README.
+- [x] A short "how to report" note in the README.

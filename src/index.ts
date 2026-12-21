@@ -189,7 +189,7 @@ function createServer(): McpServer {
   return server;
 }
 
-// TEMPORARY (until the ADR step): plain-text results. The ADR step adds structured output + the ADR.
+// Plain-text results: structured output and an ADR are planned.
 function result(d: PendingDecision, outcome: WaitResult, warnings: string[] = []) {
   const text = [...warnings.map((w) => `Note: ${w}`), describe(d, outcome)].join('\n\n');
   return { content: [{ type: 'text' as const, text }] };
@@ -320,8 +320,7 @@ function describeChoice(d: PendingDecision, outcome: Extract<Outcome, { status: 
       ? `Recorded: the developer chose ${name} in chat. The decision view is closed.`
       : `The developer chose ${name} in the decision view, which is now closed. Start your reply with one short line saying you got it, e.g. "Got your decision: ${opt?.name ?? outcome.optionId}. The decision view is closed.", then carry on.`,
     outcome.rationale ? `Their rationale: ${outcome.rationale}` : '',
-    d.threads.length ? `${d.threads.length} discussion topic(s) were held; they will be part of the ADR.` : '',
-    '(ADR generation arrives in the next step.)',
+    d.threads.length ? `${d.threads.length} discussion topic(s) were held.` : '',
   ]
     .filter(Boolean)
     .join('\n');

@@ -24,7 +24,7 @@ const sh = (cmd, cwd, env = {}) => {
   try {
     return { ok: true, out: execSync(cmd, { cwd, env: { ...process.env, ...env }, encoding: 'utf8', timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'] }) };
   } catch (e) {
-    return { ok: false, out: `${e.stdout ?? ''}${e.stderr ?? ''}${e.message}` };
+    return { ok: false, out: `exit ${e.status}, signal ${e.signal}: ${e.stdout ?? ''}${e.stderr ?? ''}${e.message}` };
   }
 };
 

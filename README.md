@@ -33,13 +33,30 @@ options in reasonBoard".
 - **UI on demand.** Ask for another chart, diagram or table and it's added to the page.
 - **Local.** The page is served from `127.0.0.1`, behind a secret token for each decision. See [Security](docs/security.md).
 
+## Known limitations
+
+This is a beta: the tools and settings may still change between versions.
+
+- The interface is in English only.
+- Node.js 20 or later is required, whatever language your project is in.
+- The decision goes back to the agent, but isn't saved as a document (ADR) yet.
+- Over plain SSH, or without a desktop, the page doesn't open by itself: see
+  [Remote machines](docs/configuration.md#macos-linux-wsl-and-remote-machines).
+- On WSL, links to project files don't open an editor on Windows yet.
+
+## Reporting a problem
+
+[Open an issue](https://github.com/karin210/reasonboard/issues) with your operating system, `node -v`, the agent you use and its
+version, and what you saw. Leave out the page's link and any private code: issues are public.
+
 ## Documentation
 
 - [Overview and all pages](docs/README.md)
 - [Configuration](docs/configuration.md): setup options, each client, environment variables
 - [The decision view](docs/decision-view.md)
 - [Development](docs/development.md): run it from source, tests, preview mode
+- [Changelog](CHANGELOG.md)
 
 ## License
 
-ISC
+[ISC](LICENSE)

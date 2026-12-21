@@ -44,11 +44,11 @@ src/index.ts  ── tools ──►  src/handoff.ts ──► src/http.ts ─�
 |---|---|
 | [`package.json`](../package.json) | Three dependencies only: the MCP server SDK, zod, and `jsonc-parser` (edits settings files without losing their comments). `build` runs `tsc`; `bin` points at `dist/index.js` |
 | [`tsconfig.json`](../tsconfig.json) | Compiles `src/` to `dist/` as ES modules |
-| [`src/index.ts:366`](../src/index.ts#L366) | The same file is the command line: `setup` and `allow` run and exit; with no argument, it's the server |
+| [`src/index.ts:365`](../src/index.ts#L365) | The same file is the command line: `setup` and `allow` run and exit; with no argument, it's the server |
 | [`src/setup.ts:80`](../src/setup.ts#L80) | `setupCommand`: shows the plan (`planSetup`, L34), asks once, then `setup` (L50) registers and allows. `launchCommand` (L9) picks how agents start reasonBoard: this copy's path, or `npx` when run from it |
 | [`src/allow.ts:150`](../src/allow.ts#L150) | `AGENTS`: for each of the eight agents, how to find it, register reasonBoard in it and write the rule. `allow` (L282) applies the rule |
 | [Configuration](configuration.md) | The same by hand, e.g. `claude mcp add … npx -y reasonboard` |
-| [`src/index.ts:373`](../src/index.ts#L373) | `serveStdio(createServer)`: the agent starts reasonBoard as a child process and talks JSON-RPC over stdin/stdout |
+| [`src/index.ts:372`](../src/index.ts#L372) | `serveStdio(createServer)`: the agent starts reasonBoard as a child process and talks JSON-RPC over stdin/stdout |
 | [`src/index.ts:13`](../src/index.ts#L13) | Why there's never a `console.log`: stdout **is** the protocol. Logs go to stderr |
 | [`src/index.ts:53`](../src/index.ts#L53) | `INSTRUCTIONS`: when the agent opens a view by itself, sent as the MCP server instructions; the start of `request_decision`'s description repeats it for clients that only show tools |
 | [`src/index.ts:75`](../src/index.ts#L75) | `createServer()` registers the five tools: `get_block_catalog` (L79), `request_decision` (L94), `continue_decision` (L136), `wait_decision` (L153), `close_decision` (L172) |
@@ -179,7 +179,7 @@ same `runDecision`, then a simulated agent.
 | [`src/store.ts:250`](../src/store.ts#L250) | `addDeveloperMessage`: limits (12 questions, 8 topics), a new thread `t1` with an auto-named topic (`autoTopic`, L241) |
 | [`src/store.ts:367`](../src/store.ts#L367) | `deliverQueued`: marks the message delivered and builds the `QuestionResult`. Since the agent is waiting, its `waiter` is called right away |
 | [`src/handoff.ts:61`](../src/handoff.ts#L61) | `waitWithProgress` returns: the agent's blocked tool call **finishes** |
-| [`src/index.ts:193`](../src/index.ts#L193) | `result` → `describe` (L330) → `describeQuestion` (L210): the text the agent reads. The question is wrapped in `<developer-question>` tags so it can't pose as instructions |
+| [`src/index.ts:193`](../src/index.ts#L193) | `result` → `describe` (L329) → `describeQuestion` (L210): the text the agent reads. The question is wrapped in `<developer-question>` tags so it can't pose as instructions |
 | [`src/index.ts:258`](../src/index.ts#L258) | References: a question with `Reference: #N` lines gets one sentence saying what they are, and a `<pointed ref="#N">` line per reference after it (the picker's line, sent with the message) |
 
 **On the page:** the thread shows *Agent is looking into it…*. The state comes from `threadState`
@@ -269,7 +269,7 @@ waiting". See [Discussion](discussion.md).
 | [`ui/decision-bar.js:82`](../ui/decision-bar.js#L82) | `send`; on success `finish` (L108) and `receipt` (L121) turn the bar into the answer |
 | [`src/http.ts:281`](../src/http.ts#L281) | Validates the option id, then settles |
 | [`src/store.ts:212`](../src/store.ts#L212) | `settle`: **the first outcome wins**; calls the agent's `waiter` |
-| [`src/index.ts:330`](../src/index.ts#L330) | `describe`: *The developer chose …*. Other outcomes tell the agent to ask how to go on (cancelled) or to stop (stopped) |
+| [`src/index.ts:329`](../src/index.ts#L329) | `describe`: *The developer chose …*. Other outcomes tell the agent to ask how to go on (cancelled) or to stop (stopped) |
 
 **Other endings**
 
