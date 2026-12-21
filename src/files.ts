@@ -11,7 +11,7 @@ import path from 'node:path';
 // files that look like secrets are never read, binaries and very large files are refused.
 
 // Each decision has its own project root, the one the agent researched: request_decision's projectRoot
-// is required, so the agent and arqui always look at the same folder. This default (the folder arqui
+// is required, so the agent and reasonBoard always look at the same folder. This default (the folder reasonBoard
 // was started in) only serves direct callers such as the preview and the tests.
 export const DEFAULT_ROOT = path.resolve(process.cwd());
 

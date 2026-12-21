@@ -18,20 +18,20 @@ import { getOrigin, maybeIdleShutdown } from './http.js';
 import { listProjectFiles } from './files.js';
 import { tryOpenBrowser } from './open.js';
 
-// No timeout by default: discussions can take a while. Set ARQUI_TIMEOUT_MS to bring one back: the
+// No timeout by default: discussions can take a while. Set REASONBOARD_TIMEOUT_MS to bring one back: the
 // decision settles as "timeout" after the agent has waited that long with no question in between.
-export const DEFAULT_TIMEOUT_MS: number | undefined = Number(process.env.ARQUI_TIMEOUT_MS) || undefined;
+export const DEFAULT_TIMEOUT_MS: number | undefined = Number(process.env.REASONBOARD_TIMEOUT_MS) || undefined;
 const DEFAULT_HEARTBEAT_MS = 15_000;
 // One call waits at most this long, then returns "still waiting" and the agent calls wait_decision
 // again: some clients end a tool call after 60 s (Codex's default).
-export const WAIT_SLICE_MS = Number(process.env.ARQUI_WAIT_SLICE_MS) || 45_000;
+export const WAIT_SLICE_MS = Number(process.env.REASONBOARD_WAIT_SLICE_MS) || 45_000;
 // Off by default (0): the agent keeps waiting wherever the developer is, and they press Esc in their
 // client to talk to it (the agent tells them so before it starts waiting). Set it to end the wait once
 // the developer has been out of the view this long, freeing the agent's chat for them.
-export const AWAY_GRACE_MS = Number(process.env.ARQUI_AWAY_GRACE_MS) || 0;
+export const AWAY_GRACE_MS = Number(process.env.REASONBOARD_AWAY_GRACE_MS) || 0;
 // Before the developer has looked at the view at all (it may not have opened, or opened behind
 // another window), the wait lasts this long instead.
-export const OPEN_GRACE_MS = Number(process.env.ARQUI_OPEN_GRACE_MS) || 30_000;
+export const OPEN_GRACE_MS = Number(process.env.REASONBOARD_OPEN_GRACE_MS) || 30_000;
 
 export function formatDuration(ms: number): string {
   return ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))} seconds` : `${Math.round(ms / 60_000)} minutes`;
@@ -72,7 +72,7 @@ async function waitWithProgress(d: PendingDecision, opts: WaitOptions): Promise<
       openMs: opts.openMs ?? OPEN_GRACE_MS,
     });
     if (r.status === 'question') d.deadline = undefined; // the developer is active: the clock restarts
-    if (r.status !== 'waiting') console.error(`arqui: decision ${d.id} -> ${r.status}${r.status === 'away' ? ` (${r.reason})` : ''}`);
+    if (r.status !== 'waiting') console.error(`reasonboard: decision ${d.id} -> ${r.status}${r.status === 'away' ? ` (${r.reason})` : ''}`);
     if (d.outcome) maybeIdleShutdown();
     return r;
   } finally {
@@ -90,7 +90,7 @@ export async function runDecision(
   decision.url = url;
   tryOpenBrowser(url);
   opts.onReady?.({ id: decision.id, token: decision.token, url });
-  console.error(`arqui: decision ${decision.id} opened`);
+  console.error(`reasonboard: decision ${decision.id} opened`);
   await safeProgress(opts)(`Decision view opened in the browser. If it did not open, visit: ${url} (to talk to the agent before deciding, press Esc)`);
   const outcome = await waitWithProgress(decision, opts);
   return { outcome, decision };
@@ -201,7 +201,7 @@ export function closeDecision(input: {
   if (!d) return unknown(input.decisionId);
   const r = closeFromChat(d, input);
   if (!r.ok) return r;
-  if (!r.already) console.error(`arqui: decision ${d.id} -> ${r.outcome.status} (in chat)`);
+  if (!r.already) console.error(`reasonboard: decision ${d.id} -> ${r.outcome.status} (in chat)`);
   maybeIdleShutdown();
   return { ...r, decision: d };
 }

@@ -1,5 +1,5 @@
 {
-  "name": "arqui",
+  "name": "reasonboard",
   "version": "0.1.0",
   "description": "MCP server: hand project decisions to an interactive browser view and get back the choice plus an ADR",
   "main": "index.js",
@@ -14,7 +14,7 @@
   "license": "ISC",
   "type": "module",
   "bin": {
-    "arqui": "dist/index.js"
+    "reasonboard": "dist/index.js"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.5.0",

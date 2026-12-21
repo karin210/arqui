@@ -1,4 +1,4 @@
-// arqui context picker: the discussion panel's "point at something" button. It works like the
+// reasonBoard context picker: the discussion panel's "point at something" button. It works like the
 // browser inspector's element picker: hover highlights the element under the pointer (margin,
 // border, padding and content boxes) and the keys walk the tree as in the Elements panel (← parent,
 // → first child, ↑ ↓ previous / next node). A click or Enter adds it; dragging over text adds the

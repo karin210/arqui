@@ -1,6 +1,6 @@
 // Open the decision view for a fixture, without an agent. Prints the outcome when you click.
 // Questions asked in the Discussion panel get canned answers from a simulated agent, so the
-// whole loop can be tried (and the UI developed) without Claude. With ARQUI_AWAY_GRACE_MS set, leaving
+// whole loop can be tried (and the UI developed) without Claude. With REASONBOARD_AWAY_GRACE_MS set, leaving
 // the page that long makes the agent stop waiting, as a real one would; this terminal then plays its
 // chat: type "continue", or "pick <optionId>" / "decline" to answer there.
 // UI files are read per request: edit ui/* and just reload the page.
@@ -10,8 +10,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 
 const args = process.argv.slice(2);
-if (args.includes('--no-open')) process.env.ARQUI_NO_OPEN = '1';
-process.env.ARQUI_UI_LIVE = '1'; // re-read ui/* per request: edit the UI and just reload (set before importing http.js)
+if (args.includes('--no-open')) process.env.REASONBOARD_NO_OPEN = '1';
+process.env.REASONBOARD_UI_LIVE = '1'; // re-read ui/* per request: edit the UI and just reload (set before importing http.js)
 const file = args.find((a) => !a.startsWith('--')) ?? new URL('../examples/zustand-to-jotai.json', import.meta.url);
 
 const { DecisionRequest, expandTopology } = await import('../dist/schema.js');

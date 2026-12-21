@@ -1,11 +1,11 @@
-// arqui decision bar: the same at the bottom of every page of a decision (the decision page and each
+// reasonBoard decision bar: the same at the bottom of every page of a decision (the decision page and each
 // deep dive). The developer picks an option and confirms it from whichever page they are on.
 // The choice is shared by the decision's tabs (localStorage, per decision), so picking on one page
 // shows on the others.
 // SECURITY: option names were written by an LLM: text nodes only (h()), never HTML.
 import { h, api, decisionId } from './shared.js';
 
-const STORE_KEY = `arqui:choice:${decisionId}`;
+const STORE_KEY = `reasonboard:choice:${decisionId}`;
 
 // Whatever happened, the last line says the same: this tab is done, the agent is in the terminal.
 const NEXT = 'You can close this tab and continue with the agent in your terminal.';
@@ -15,7 +15,7 @@ const NEXT = 'You can close this tab and continue with the agent in your termina
  * @param {object} o
  * @param {(id: string | null, how: { remote: boolean }) => void} [o.onSelect] - the choice changed here, or in another tab (remote)
  * @param {() => void} o.onSent - the decision was sent from this page: the page closes itself; the bar shows what happened
- * @param {(status: string) => void} o.onClosed - the decision turned out to be closed already, or arqui stopped
+ * @param {(status: string) => void} o.onClosed - the decision turned out to be closed already, or reasonBoard stopped
  */
 export function createDecisionBar({ onSelect = () => {}, onSent, onClosed }) {
   let options = [];
@@ -91,7 +91,7 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onClosed }) {
       if (r.status === 404) return onClosed('expired');
       throw new Error(j.error ?? `HTTP ${r.status}`);
     } catch (e) {
-      if (e instanceof TypeError) return onClosed('gone'); // fetch found no server: arqui has stopped
+      if (e instanceof TypeError) return onClosed('gone'); // fetch found no server: reasonBoard has stopped
       setBusy(false);
       error.textContent = `Could not send: ${e.message ?? e}. Try again.`;
       error.hidden = false;

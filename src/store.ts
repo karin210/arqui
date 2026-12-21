@@ -28,7 +28,7 @@ export type Outcome =
   | { status: 'decided'; optionId: string; rationale?: string; decidedAt: number; via: Via; developerWords?: string }
   | { status: 'cancelled'; via: 'chat'; developerWords?: string } // the developer declined to choose, in the agent's chat
   | { status: 'stopped' } // the developer stopped the whole task ("Stop task")
-  | { status: 'timeout' }; // only if ARQUI_TIMEOUT_MS is set
+  | { status: 'timeout' }; // only if REASONBOARD_TIMEOUT_MS is set
 
 // Why a wait ended without the developer acting: they left the view, never looked at it, or the
 // agent's call was cancelled (Esc). The decision stays open in all three.
@@ -418,13 +418,13 @@ export interface WaitTiming {
 }
 // After "still waiting", the page keeps showing "agent waiting" this long. After a question, the agent may
 // work this long before the page suggests looking at its terminal. (The variables are for the tests.)
-const REWAIT_MS = Number(process.env.ARQUI_REWAIT_MS) || 15_000;
-const BUSY_MS = Number(process.env.ARQUI_BUSY_MS) || 60_000;
+const REWAIT_MS = Number(process.env.REASONBOARD_REWAIT_MS) || 15_000;
+const BUSY_MS = Number(process.env.REASONBOARD_BUSY_MS) || 60_000;
 
 const callTimers = new WeakMap<PendingDecision, NodeJS.Timeout>();
 
 /**
- * The agent's next call is due. arqui can't see its client's permission prompts: a call that doesn't
+ * The agent's next call is due. reasonBoard can't see its client's permission prompts: a call that doesn't
  * come is the only sign of one, and looks the same as an agent that ended its turn or is still
  * researching. So the page says where to look, without claiming to know which it is.
  */
@@ -470,7 +470,7 @@ export function waitForNext(d: PendingDecision, t: WaitTiming): Promise<WaitResu
       const now = Date.now();
       if (isPresent(d, now)) d.presentAt = now;
       if (d.deadline && now >= d.deadline) return void settle(d, { status: 'timeout' });
-      // graceMs 0: leaving the view never ends the wait (ARQUI_AWAY_GRACE_MS is off by default)
+      // graceMs 0: leaving the view never ends the wait (REASONBOARD_AWAY_GRACE_MS is off by default)
       const gone = d.presentAt === undefined ? now - d.createdAt >= t.openMs : t.graceMs > 0 && now - d.presentAt >= t.graceMs;
       if (gone) return end({ status: 'away', reason: d.presentAt === undefined ? 'not-opened' : 'left' });
       if (now - started >= t.sliceMs) end({ status: 'waiting' });

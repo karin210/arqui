@@ -1,4 +1,4 @@
-// arqui discussion panel, shared by the decision page and the deep-dive pages.
+// reasonBoard discussion panel, shared by the decision page and the deep-dive pages.
 // The conversation lives on the server (one set of threads per decision), so every page shows the
 // same topics and messages. What is local to the browser (panel open, active topic, what you have
 // read, unsent drafts) is kept per decision in localStorage, so it follows you from page to page and
@@ -8,8 +8,8 @@
 import { $, h, api, decisionId, markdown, enhanceRefs, pageUrl, queuedHint } from './shared.js';
 import { startPicking, stopPicking, isPicking, locate, highlight, unhighlight } from './picker.js';
 
-const STORE_KEY = `arqui:panel:${decisionId}`;
-const WIDTH_KEY = 'arqui:panel-width'; // the same for every decision
+const STORE_KEY = `reasonboard:panel:${decisionId}`;
+const WIDTH_KEY = 'reasonboard:panel-width'; // the same for every decision
 
 /**
  * Mount the panel on the page.
@@ -22,13 +22,13 @@ const WIDTH_KEY = 'arqui:panel-width'; // the same for every decision
 export function createPanel({ bar, refresh, onClosed, examples }) {
   const data = { threads: [], revisions: [], req: null, questionsAsked: 0, maxQuestions: 12, maxTopics: 8, agentAway: false, agentSilent: false, agentWaiting: false, questionSuggestions: [] };
   const ui = { open: false, active: null, sending: false, closed: false, seen: {}, drafts: {}, suggest: null, ...load() };
-  const channel = 'BroadcastChannel' in window ? new BroadcastChannel(`arqui-${decisionId}`) : null;
+  const channel = 'BroadcastChannel' in window ? new BroadcastChannel(`reasonboard-${decisionId}`) : null;
   // The context picker's references in the message being written (see "references" below). Declared
   // before mount(), which loads the draft.
   let refs = {}; // key -> the picked line, for the message being written
   const REF_LINE = /^Reference: #(\d{1,6})\s*$/gm;
-  const SEQ_KEY = `arqui:refseq:${decisionId}`;
-  const LOC_KEY = `arqui:reflocs:${decisionId}`; // key -> where the picked element is (picker.js `locate`)
+  const SEQ_KEY = `reasonboard:refseq:${decisionId}`;
+  const LOC_KEY = `reasonboard:reflocs:${decisionId}`; // key -> where the picked element is (picker.js `locate`)
   // The page this panel is on, sent with each message: new UI the developer asks for goes on that page.
   const here = (() => {
     const optionId = location.pathname.split('/')[4];
@@ -662,7 +662,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
       r.recommendationChanged ? 'changed its recommendation' : null,
     ].filter(Boolean);
     // On a deep dive, a new option lands on the decision page: say so, with the way there.
-    const there = here.kind === 'dive' && r.added.length ? [' It is on the decision page: ', h('a', { href: pageUrl(), target: `arqui-decision-${decisionId}` }, 'open it'), '.'] : [];
+    const there = here.kind === 'dive' && r.added.length ? [' It is on the decision page: ', h('a', { href: pageUrl(), target: `reasonboard-decision-${decisionId}` }, 'open it'), '.'] : [];
     return h('li', { class: 'sysnote' }, parts.length ? `The agent ${parts.join(', ')}.` : 'The agent updated the decision page.', ...there);
   }
 

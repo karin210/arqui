@@ -2,10 +2,10 @@
 
 ## The pieces
 
-arqui is one Node.js process with two faces:
+reasonBoard is one Node.js process with two faces:
 
 ```
-┌──────────────── arqui process ─────────────────┐
+┌──────────────── reasonBoard process ─────────────────┐
 │                                                │
 │  MCP server (stdio)        HTTP server         │
 │  talks to the agent        127.0.0.1:<random>  │
@@ -19,7 +19,7 @@ arqui is one Node.js process with two faces:
    stdin/stdout)            styles.css)
 ```
 
-- **MCP server (stdio).** Claude Code starts arqui as a child process and talks JSON-RPC over stdin and
+- **MCP server (stdio).** Claude Code starts reasonBoard as a child process and talks JSON-RPC over stdin and
   stdout. This is where the tools `request_decision` and `continue_decision` live.
 - **HTTP server.** It's started lazily on the first decision and bound to `127.0.0.1` on a port the OS picks.
   It serves the page and a small JSON API the page uses. When no decision is open it shuts down after a
@@ -34,7 +34,7 @@ arqui is one Node.js process with two faces:
 ```mermaid
 sequenceDiagram
     participant A as Agent
-    participant M as arqui (MCP)
+    participant M as reasonBoard (MCP)
     participant B as Browser page
     A->>M: request_decision(options, pros/cons, topology…)
     M->>M: validate, create decision (id + secret token)
@@ -61,7 +61,7 @@ view again only when they say "continue":
 sequenceDiagram
     participant D as Developer
     participant A as Agent (its chat)
-    participant M as arqui (MCP)
+    participant M as reasonBoard (MCP)
     participant B as Browser page
     A->>D: "I'll wait for your answer in the view. Press Esc to talk to me here."
     A->>M: wait_decision (blocks)
@@ -73,7 +73,7 @@ sequenceDiagram
     M->>B: "Decided in the terminal: jotai"
 ```
 
-`ARQUI_AWAY_GRACE_MS` (off by default) can also end the wait once the developer has been out of the view
+`REASONBOARD_AWAY_GRACE_MS` (off by default) can also end the wait once the developer has been out of the view
 that long; every page reports whether it has the focus. If the view never gets the developer's focus in its
 first 30 seconds (it may not have opened), the wait ends with `away` and the agent passes on the link.
 
@@ -84,7 +84,7 @@ A decision is **open** until it settles exactly once. The first outcome wins, an
 | `decided` | The developer confirms an option |
 | `cancelled` | The developer tells the agent, in its chat, that they don't choose any option |
 | `stopped` | The developer clicks **Stop task** |
-| `timeout` | Only if `ARQUI_TIMEOUT_MS` is set. By default there is no timeout |
+| `timeout` | Only if `REASONBOARD_TIMEOUT_MS` is set. By default there is no timeout |
 
 `decided` also says where it came from: a click in the view, or an answer in the chat that the agent
 recorded with `close_decision`. `question`, `waiting` and `away` are not outcomes: the decision
@@ -96,7 +96,7 @@ While a decision is open, the agent is in one of three states:
 - **Waiting:** inside a tool call, while you are in the view. A question you ask is delivered immediately.
 - **Working:** the tool returned a question and the agent is researching. New questions are **queued** and
   delivered on its next `continue_decision` call.
-- **Away:** you pressed Esc (or the view never opened, or you were out of it for `ARQUI_AWAY_GRACE_MS`, if
+- **Away:** you pressed Esc (or the view never opened, or you were out of it for `REASONBOARD_AWAY_GRACE_MS`, if
   set), so the wait ended and the agent's chat is free. Questions and clicks in the view wait for its next
   `wait_decision`, which it calls when you say "continue". Until then each of its replies ends with a line
   saying the view is paused. Your decision in the chat: it asks before closing the view. The page shows
@@ -111,13 +111,13 @@ While a decision is open, the agent is in one of three states:
 | `src/schema.ts` | zod schemas: the decision request, submissions, developer messages, `continue_decision` input |
 | `src/blocks.ts` | The deep-dive block catalog: each kind's schema and the spec the agent is sent, the page structure, validation |
 | `src/common.ts` | Shared schema pieces: ids, change marks, graph checks, project paths |
-| `src/allow.ts` | The coding agents arqui can set up: how arqui is registered in each, and the "don't ask for arqui's tools" rule. `arqui allow` adds the rule. Only runs from the command line |
-| `src/setup.ts` | `arqui setup`: registers arqui and adds the rule in every agent found, after one question |
+| `src/allow.ts` | The coding agents reasonBoard can set up: how reasonBoard is registered in each, and the "don't ask for reasonBoard's tools" rule. `reasonboard allow` adds the rule. Only runs from the command line |
+| `src/setup.ts` | `reasonboard setup`: registers reasonBoard and adds the rule in every agent found, after one question |
 | `src/store.ts` | In-memory decisions, threads, outcomes, limits, waiting logic, revisions |
 | `src/handoff.ts` | Opens the decision, opens the browser, heartbeats, `continueDecision` rules |
 | `src/http.ts` | The local HTTP server: routes, security checks, serving the page |
 | `src/open.ts` | Opens the default browser without a shell |
-| `src/editor.ts` | Which editor project references open (picker, `ARQUI_EDITOR`, detection) |
+| `src/editor.ts` | Which editor project references open (picker, `REASONBOARD_EDITOR`, detection) |
 | `src/files.ts` | Read-only project access: the file tree, the current content of files a deep dive lists, and symbol definitions for editor links, with the safety checks |
 | `ui/index.html` | Decision page skeleton |
 | `ui/dive.html` | Deep-dive page skeleton |
@@ -138,7 +138,7 @@ While a decision is open, the agent is in one of three states:
 - **The tool call waits while the developer reads, but never for long.** The agent gets the answer as the
   tool result, so it can keep going in the same turn with no second message. Each call returns within about
   45 seconds (some clients end longer calls), and the agent calls again by itself. Esc frees its chat at
-  once; leaving the view doesn't, unless `ARQUI_AWAY_GRACE_MS` is set. Only plain tool calls are used: no background tasks or
+  once; leaving the view doesn't, unless `REASONBOARD_AWAY_GRACE_MS` is set. Only plain tool calls are used: no background tasks or
   subagents, which not every client has.
 - **The page polls every 2 seconds** instead of using WebSockets. It sends the version it already has
   (`?v=`), so an unchanged decision costs a tiny `{ unchanged: true }` answer.

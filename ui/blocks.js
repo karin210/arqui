@@ -1,4 +1,4 @@
-// arqui block renderers, shared by the decision page (app.js: its overview) and the deep-dive
+// reasonBoard block renderers, shared by the decision page (app.js: its overview) and the deep-dive
 // pages (dive.js). One renderer per block kind of src/blocks.ts: render(kind, data, block) -> element.
 // SECURITY: all data was written by an LLM: text nodes only, never HTML, never style attributes
 // (sizes are set through the CSSOM, which the CSP allows).

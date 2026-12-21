@@ -1,19 +1,19 @@
 # MCP tools
 
-arqui exposes five tools. `request_decision`, `continue_decision` and `wait_decision` **wait** while the
+reasonBoard exposes five tools. `request_decision`, `continue_decision` and `wait_decision` **wait** while the
 developer is in the view, and all three return the same kinds of result. `close_decision` records an answer
 the developer gave in the agent's chat. `get_block_catalog` returns the block formats right away.
 
 A wait is short. It ends after about 45 seconds with "still waiting" (the agent calls `wait_decision` again,
 which keeps every call under a client's tool-call timeout: Codex's default is 60 seconds). Leaving the view
-doesn't end it (unless `ARQUI_AWAY_GRACE_MS` is set): to talk to the agent in its chat, the developer presses
+doesn't end it (unless `REASONBOARD_AWAY_GRACE_MS` is set): to talk to the agent in its chat, the developer presses
 Esc, which the agent tells them before it starts waiting. After that it answers in the chat, ending each
 reply with a line saying the view is paused, until they say "continue". See
 [Answering in the chat](discussion.md#answering-in-the-chat).
 
 Every tool is annotated as non-destructive and closed-world, and all but `close_decision` as read-only, for
 clients that decide by that whether to ask first. Many ask anyway: see
-[Allow arqui's tools once](configuration.md#allow-arquis-tools-once).
+[Allow reasonBoard's tools once](configuration.md#allow-reasonboards-tools-once).
 
 ## `get_block_catalog`
 
@@ -43,9 +43,9 @@ same. See [When the agent opens a view by itself](configuration.md#when-the-agen
 | `currentTopology` | no | | The diagram as it is today |
 | `overview` | no | ≤ 6 sections, ≤ 8 blocks | The decision page's visual sections, shown below the option cards, composed for this decision: see below |
 | `recommendation` | no | | `{ optionId, rationale (≤ 400) }`: shown, never preselected |
-| `projectRoot` | yes | absolute path, ≤ 500 chars | The project the agent researched: its working directory, or the folder the developer named if that's another repo. Deep dives read its file tree and current files, editor links open its files, and `files` paths are relative to it. It must be an existing folder, and not a drive root or the home folder itself. Required, so arqui and the agent always look at the same project |
+| `projectRoot` | yes | absolute path, ≤ 500 chars | The project the agent researched: its working directory, or the folder the developer named if that's another repo. Deep dives read its file tree and current files, editor links open its files, and `files` paths are relative to it. It must be an existing folder, and not a drive root or the home folder itself. Required, so reasonBoard and the agent always look at the same project |
 
-arqui works for any area of software engineering, not only web apps: the diagram can be services, a CI
+reasonBoard works for any area of software engineering, not only web apps: the diagram can be services, a CI
 pipeline, firmware tasks, a data pipeline… and the [deep dives](#deep-dives) are composed from generic blocks.
 
 **Option**
@@ -78,7 +78,7 @@ pipeline, firmware tasks, a data pipeline… and the [deep dives](#deep-dives) a
 | `removeNodes` | Ids of today's nodes that go away (their connections go with them) |
 | `removeEdges` | `{ from, to }` of today's connections that go away |
 
-arqui builds the full graph for the page and marks each node added, modified, removed or unchanged. Without
+reasonBoard builds the full graph for the page and marks each node added, modified, removed or unchanged. Without
 `currentTopology`, `nodes` and `edges` are the whole graph. Sending changes instead of a full copy of today's
 graph per option keeps the payload small: in a real session, the diagrams were 42% of the request.
 
@@ -233,11 +233,11 @@ and `..` is rejected. `from` is required for moved files. **Edited and moved-edi
 `{ startLine, endLine, label?, content }`, 1–3 per file, where lines `startLine..endLine` (1-based, inclusive)
 of the **current** file become `content` (≤ 60 lines; `""` deletes them). `endLine = startLine − 1` inserts
 without replacing. Hunks must be in file order and must not overlap. **New** files take `content`: only the
-main part, ≤ 80 lines. **Never send the current version:** arqui reads it from disk.
+main part, ≤ 80 lines. **Never send the current version:** reasonBoard reads it from disk.
 
 ## Token budget
 
-Every token in the tool schemas is in the agent's context on every turn while arqui is connected, so:
+Every token in the tool schemas is in the agent's context on every turn while reasonBoard is connected, so:
 
 - **Schema descriptions are one line.** Detailed guidance travels in the `question` results, only when it's
   needed.
@@ -269,11 +269,11 @@ Structured output and an ADR are planned.
 |---|---|
 | `question` | The questions (each with its `threadId` and topic, inside `<developer-question>` tags, followed by what its `Reference: #N` lines point at, in `<pointed ref="#N">` tags), the requested deep dives and/or the picks to suggest questions for (each with its `requestId`, inside `<pointed>` tags), plus instructions for answering with `continue_decision` |
 | `waiting` | The developer is still in the view: call `wait_decision`, unless they wrote in chat meanwhile (then the view is paused: see `away`) |
-| `away` | The developer never looked at the view (the result then carries the link), or left it with `ARQUI_AWAY_GRACE_MS` set. End the turn with the paused line; when they write: "continue" → `wait_decision`; their decision → ask before `close_decision`; anything else → answer it, end with the paused line, don't wait |
+| `away` | The developer never looked at the view (the result then carries the link), or left it with `REASONBOARD_AWAY_GRACE_MS` set. End the turn with the paused line; when they write: "continue" → `wait_decision`; their decision → ask before `close_decision`; anything else → answer it, end with the paused line, don't wait |
 | `decided` | The chosen option, the developer's rationale if they gave one in chat, and how many discussion topics were held. A choice made in the view: start the reply with one line saying it got it and the view is closed. A choice made in chat says so |
 | `cancelled` | The developer declined in chat (`close_decision` with `declined`). No decision was made: ask them how to proceed, do not assume an option |
 | `stopped` | Stop working on the task, do not make the changes, do not retry; say in one line that it stopped and the view is closed, then end the turn |
-| `timeout` | Only with `ARQUI_TIMEOUT_MS`: no decision was made |
+| `timeout` | Only with `REASONBOARD_TIMEOUT_MS`: no decision was made |
 
 Cancelling the agent's call (Esc) no longer ends the decision: the view stays open, and a click there is
 picked up by the next `wait_decision`.
@@ -283,7 +283,7 @@ Errors come back with `isError: true` and a message the agent can act on, for ex
 
 ## Progress notifications
 
-If the client sends a `progressToken`, arqui sends `notifications/progress`:
+If the client sends a `progressToken`, reasonBoard sends `notifications/progress`:
 
 - The first one contains the decision URL, as a fallback if the browser didn't open.
 - After that, a heartbeat every 15 seconds while the agent waits.

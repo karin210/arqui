@@ -447,7 +447,7 @@ export function archetypesText(): string {
 /** What get_block_catalog returns: everything needed to compose the decision page and the deep dives. */
 export function fullCatalogText(): string {
   return [
-    'arqui block catalog. Blocks are named after the SHAPE of their data, so any engineering area fits.',
+    'reasonBoard block catalog. Blocks are named after the SHAPE of their data, so any engineering area fits.',
     'DECISION PAGE (request_decision.overview, optional): sections shown below the option cards that best compare THESE options, ' +
       `most important first, max ${MAX_OVERVIEW_BLOCKS} blocks, 1-3 per section (2-3 shown side by side). ` +
       'A block is {"kind","title"?,"data"} (one for all options) or {"kind","title"?,"perOption":{"<optionId>"|"today":data}} (tabs). ' +

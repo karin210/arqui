@@ -1,4 +1,4 @@
-// arqui deep-dive page: /d/<decisionId>/options/<optionId>
+// reasonBoard deep-dive page: /d/<decisionId>/options/<optionId>
 // One tab per option. The page asks the agent for the deep dive on load, waits while it is
 // prepared, then renders it graphically. The decision bar at the bottom is the decision page's own
 // (ui/decision-bar.js): the developer can choose and confirm from here, and the choice follows them
@@ -81,7 +81,7 @@ function apply(data) {
   if (!opt) return showBanner('err', 'This option does not exist in the decision.', 'It may have been opened from an old link.');
 
   // header: always available, straight from the decision
-  document.title = `${opt.name} · deep dive · arqui`;
+  document.title = `${opt.name} · deep dive · reasonBoard`;
   $('eyebrow').textContent = `Deep dive · option ${idx + 1} of ${req.options.length}`;
   $('title').textContent = opt.name;
   $('decision-title').textContent = req.title;
@@ -246,7 +246,7 @@ const CLOSED = {
   stopped: ['The task was stopped.', 'The agent was told to stop working on it.'],
   timeout: ['The agent stopped waiting.', 'It timed out before a choice was made.'],
   expired: ['This deep dive is no longer available.', 'It expired, or the agent session that opened it has ended.'],
-  gone: ['arqui has stopped.', 'The agent session that opened this page ended, so nothing more can be sent from here. If you still need to decide, tell the agent in its chat.'],
+  gone: ['reasonBoard has stopped.', 'The agent session that opened this page ended, so nothing more can be sent from here. If you still need to decide, tell the agent in its chat.'],
 };
 // The page stops: no more polling, the discussion read-only, nothing left to choose.
 function stop(label = 'Closed') {

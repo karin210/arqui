@@ -1,6 +1,6 @@
 // Which editor "open in editor" links target. Resolution order:
 //   1. the choice made in the page's "Linked editor" picker (kept for this MCP process)
-//   2. ARQUI_EDITOR (set it in the MCP registration to make a choice permanent)
+//   2. REASONBOARD_EDITOR (set it in the MCP registration to make a choice permanent)
 //   3. detection from the environment (terminal inside VS Code, Cursor, Zed, JetBrains…)
 //   4. VS Code
 // The page builds the actual links (zed://file/…, vscode://file/…): see EDITORS in ui/shared.js.
@@ -18,7 +18,7 @@ export function setEditor(id: EditorId): void {
 
 export function currentEditor(): { id: EditorId; source: 'picker' | 'env' | 'detected' | 'default' } {
   if (chosen) return { id: chosen, source: 'picker' };
-  const env = process.env.ARQUI_EDITOR?.trim().toLowerCase();
+  const env = process.env.REASONBOARD_EDITOR?.trim().toLowerCase();
   if (isEditorId(env)) return { id: env, source: 'env' };
   const detected = detect();
   return detected ? { id: detected, source: 'detected' } : { id: 'vscode', source: 'default' };

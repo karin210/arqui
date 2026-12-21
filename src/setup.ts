@@ -1,11 +1,11 @@
-// `arqui setup`: register arqui in the coding agents on this machine and let them use its tools without
+// `reasonboard setup`: register reasonBoard in the coding agents on this machine and let them use its tools without
 // asking each time, after one question. What it knows about each agent is in allow.ts.
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { AGENT_IDS, AGENTS, allow, where, type AllowResult, type Launch, type Machine } from './allow.js';
 
-/** How the agents should start this copy of arqui: through npx when that is how it is running now. */
+/** How the agents should start this copy of reasonBoard: through npx when that is how it is running now. */
 export function launchCommand(entry = fileURLToPath(new URL('./index.js', import.meta.url)), platform = process.platform): Launch {
   if (!/[\\/]_npx[\\/]/.test(entry)) return { command: 'node', args: [entry] };
   // npx's folder is a cache: register the package, not the path. On Windows npx is a batch file.
@@ -62,15 +62,15 @@ export function setup(o: SetupOptions = {}): SetupResult[] {
   });
 }
 
-const HELP = `Usage: arqui setup [agent...] [--yes] [--dry-run] [--no-allow]
+const HELP = `Usage: reasonboard setup [agent...] [--yes] [--dry-run] [--no-allow]
 
-Registers arqui in the coding agents on this machine, for all your projects, and lets them use its tools
+Registers reasonBoard in the coding agents on this machine, for all your projects, and lets them use its tools
 without asking each time. It shows what it will change and asks first.
 
   agent...     only these: ${AGENT_IDS.join(', ')}
   --yes        don't ask
   --dry-run    show what it would change, and stop
-  --no-allow   only register: the agents keep asking before they use arqui's tools`;
+  --no-allow   only register: the agents keep asking before they use reasonBoard's tools`;
 
 type Ask = (question: string) => Promise<boolean>;
 /** `ask` stands in for the terminal in the tests. */
@@ -93,11 +93,11 @@ export async function setupCommand(args: string[], machine: SetupMachine = {}): 
   const o: SetupOptions = { ...rest, only, allowTools: !flags.includes('--no-allow') };
   const plan = planSetup(o);
   if (!plan.length) {
-    console.log(`None of the agents arqui can set up was found here (${AGENT_IDS.join(', ')}).\nTo register it by hand, see docs/configuration.md.`);
+    console.log(`None of the agents reasonBoard can set up was found here (${AGENT_IDS.join(', ')}).\nTo register it by hand, see docs/configuration.md.`);
     return 1;
   }
 
-  console.log('arqui can be set up in these agents:\n');
+  console.log('reasonboard can be set up in these agents:\n');
   const width = Math.max(...plan.map((p) => p.name.length)) + 2;
   for (const p of plan) console.log(`  ${p.name.padEnd(width)}${describePlan(p)}`);
   const changes = plan.some((p) => p.register || p.allow === 'added');
@@ -107,7 +107,7 @@ export async function setupCommand(args: string[], machine: SetupMachine = {}): 
     return plan.some((p) => p.allow === 'error') ? 1 : 0;
   }
   if (plan.some((p) => p.allow === 'added'))
-    console.log('\nWith its tools allowed, an agent opens and updates the decision view without asking you each time.\nThe rule covers only arqui: everything else your agents do is asked as before.');
+    console.log('\nWith its tools allowed, an agent opens and updates the decision view without asking you each time.\nThe rule covers only reasonBoard: everything else your agents do is asked as before.');
   if (flags.includes('--dry-run')) return 0;
 
   if (!flags.includes('--yes') && !flags.includes('-y')) {
@@ -122,7 +122,7 @@ export async function setupCommand(args: string[], machine: SetupMachine = {}): 
         console.log('Nothing was changed.');
         return 0;
       }
-      if (askCursor) o.cursorList = await ask('Cursor: allow arqui through ~/.cursor/permissions.json? Its list replaces the MCP allowlist in Cursor\'s settings, if you have one there.');
+      if (askCursor) o.cursorList = await ask('Cursor: allow reasonBoard through ~/.cursor/permissions.json? Its list replaces the MCP allowlist in Cursor\'s settings, if you have one there.');
     } finally {
       rl?.close();
     }
@@ -137,7 +137,7 @@ export async function setupCommand(args: string[], machine: SetupMachine = {}): 
 
 const describePlan = (p: PlanItem) =>
   [
-    p.register ? 'register arqui' : 'already registered',
+    p.register ? 'register reasonBoard' : 'already registered',
     p.allow === 'added' ? 'allow its tools' : p.allow === 'already' ? 'its tools are allowed' : p.allow === 'manual' ? `tools: ${p.detail}` : p.allow === 'error' ? `tools: can't, ${p.detail}` : 'keeps asking',
   ].join(', ');
 const describeDone = (r: SetupResult) =>

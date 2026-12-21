@@ -5,7 +5,7 @@ import { checkGraph, Id, Level } from './common.js';
 export { DeepDiveInput } from './blocks.js';
 
 // Everything the agent sends to `request_decision` and `continue_decision`.
-// The .describe() strings become the JSON Schema the agent sees on EVERY turn while arqui is
+// The .describe() strings become the JSON Schema the agent sees on EVERY turn while reasonBoard is
 // connected, so they stay short. Detailed guidance travels in the tool results, when it is needed.
 
 // ---------- Topology (the diagram on the decision page) ----------

@@ -1,4 +1,4 @@
-# Code tour: arqui, following the developer's journey
+# Code tour: reasonBoard, following the developer's journey
 
 A reading roadmap for the whole codebase, in the order things happen to a developer: install and connect
 the server, the agent calls it, the page opens, the first question, answers, deep dives, the choice, and
@@ -22,7 +22,7 @@ src/index.ts  ── tools ──►  src/handoff.ts ──► src/http.ts ─�
                                                                ui/export.js (sections as images)
                                                                ui/picker.js (point at the page, quote it)
                                                                ui/decision-bar.js (choose and confirm, every page)
-   command line: src/setup.ts, src/allow.ts (register arqui in the coding agents)
+   command line: src/setup.ts, src/allow.ts (register reasonBoard in the coding agents)
    validation: src/schema.ts, src/blocks.ts, src/common.ts
    project access: src/files.ts · editor choice: src/editor.ts · browser: src/open.ts
 ```
@@ -45,17 +45,17 @@ src/index.ts  ── tools ──►  src/handoff.ts ──► src/http.ts ─�
 | [`package.json`](../package.json) | Three dependencies only: the MCP server SDK, zod, and `jsonc-parser` (edits settings files without losing their comments). `build` runs `tsc`; `bin` points at `dist/index.js` |
 | [`tsconfig.json`](../tsconfig.json) | Compiles `src/` to `dist/` as ES modules |
 | [`src/index.ts:365`](../src/index.ts#L365) | The same file is the command line: `setup` and `allow` run and exit; with no argument, it's the server |
-| [`src/setup.ts:80`](../src/setup.ts#L80) | `setupCommand`: shows the plan (`planSetup`, L34), asks once, then `setup` (L50) registers and allows. `launchCommand` (L9) picks how agents start arqui: this copy's path, or `npx` when run from it |
-| [`src/allow.ts:150`](../src/allow.ts#L150) | `AGENTS`: for each of the eight agents, how to find it, register arqui in it and write the rule. `allow` (L282) applies the rule |
+| [`src/setup.ts:80`](../src/setup.ts#L80) | `setupCommand`: shows the plan (`planSetup`, L34), asks once, then `setup` (L50) registers and allows. `launchCommand` (L9) picks how agents start reasonBoard: this copy's path, or `npx` when run from it |
+| [`src/allow.ts:150`](../src/allow.ts#L150) | `AGENTS`: for each of the eight agents, how to find it, register reasonBoard in it and write the rule. `allow` (L282) applies the rule |
 | [Configuration](configuration.md) | The same by hand, e.g. `claude mcp add … node /abs/path/dist/index.js` |
-| [`src/index.ts:372`](../src/index.ts#L372) | `serveStdio(createServer)`: the agent starts arqui as a child process and talks JSON-RPC over stdin/stdout |
+| [`src/index.ts:372`](../src/index.ts#L372) | `serveStdio(createServer)`: the agent starts reasonBoard as a child process and talks JSON-RPC over stdin/stdout |
 | [`src/index.ts:12`](../src/index.ts#L12) | Why there's never a `console.log`: stdout **is** the protocol. Logs go to stderr |
 | [`src/index.ts:52`](../src/index.ts#L52) | `INSTRUCTIONS`: when the agent opens a view by itself, sent as the MCP server instructions; the start of `request_decision`'s description repeats it for clients that only show tools |
 | [`src/index.ts:74`](../src/index.ts#L74) | `createServer()` registers the five tools: `get_block_catalog` (L78), `request_decision` (L93), `continue_decision` (L135), `wait_decision` (L152), `close_decision` (L171) |
 | [`src/schema.ts:119`](../src/schema.ts#L119), [`src/schema.ts:222`](../src/schema.ts#L222) | The zod schemas passed as `inputSchema`. The SDK turns them into the JSON Schema the agent sees in `tools/list`, so their `.describe()` texts are instructions the agent reads on every turn |
 
 **Things to notice**
-- arqui never allows itself: only `setup` and `allow`, typed by the developer, touch an agent's settings.
+- reasonBoard never allows itself: only `setup` and `allow`, typed by the developer, touch an agent's settings.
 - Nothing listens on the network yet. The HTTP server starts only with the first decision (stage 3).
 - The tool descriptions are written to be short: see [Token budget](tools.md#token-budget).
 
@@ -115,7 +115,7 @@ If anything is wrong the SDK returns the zod issues to the agent and **nothing o
 | Read | What happens |
 |---|---|
 | [`src/handoff.ts:61`](../src/handoff.ts#L61) | `waitWithProgress`: a heartbeat every 15 s, then wait. The slice and grace periods are at the top of the file (`WAIT_SLICE_MS`, L27) |
-| [`src/store.ts:460`](../src/store.ts#L460) | `waitForNext`: returns queued questions right away, otherwise stores a `waiter` callback and returns a Promise. **The agent's tool call is that Promise.** A check every 250 ms ends it with `waiting` after the slice, or `away` if the view never got the developer's focus (or they left it, with `ARQUI_AWAY_GRACE_MS` set; off by default). Abort (Esc) → `away`, the decision stays open |
+| [`src/store.ts:460`](../src/store.ts#L460) | `waitForNext`: returns queued questions right away, otherwise stores a `waiter` callback and returns a Promise. **The agent's tool call is that Promise.** A check every 250 ms ends it with `waiting` after the slice, or `away` if the view never got the developer's focus (or they left it, with `REASONBOARD_AWAY_GRACE_MS` set; off by default). Abort (Esc) → `away`, the decision stays open |
 | [`src/store.ts:431`](../src/store.ts#L431), [`:447`](../src/store.ts#L447) | `expectCall` and `agentCalled`: if the agent's next call is late, its client may be asking for permission, so the page says to check the terminal |
 | [`src/store.ts:196`](../src/store.ts#L196), [`:206`](../src/store.ts#L206) | `reportPresence` and `isPresent`: each page reports whether it has the focus; the developer is in the view while one focused page keeps reporting |
 | [`src/store.ts:27`](../src/store.ts#L27), [`:35`](../src/store.ts#L35), [`:57`](../src/store.ts#L57) | What can end the wait: an `Outcome` (decided, cancelled, stopped, timeout), a `QuestionResult`, or `waiting` / `away` (with why: left, not-opened, detached) |
@@ -134,7 +134,7 @@ same `runDecision`, then a simulated agent.
 | [`src/http.ts:135`](../src/http.ts#L135) | `/d/<id>?t=<token>`: the page, only with the right token, with a strict CSP (L114) |
 | [`src/http.ts:97`](../src/http.ts#L97) | UI files are read **once** at startup (so the page always matches the server's code), and only by exact name (`ASSET_ROUTE`, L113) |
 | [`ui/index.html`](../ui/index.html) | The page skeleton: intro with the recommendation beside it, `#preface` (overview sections with placement "before"), the options, `#overview` (with the matrix and the diagram). The decision bar is added by `ui/decision-bar.js` |
-| [`ui/shared.js:33`](../ui/shared.js#L33) | `api()`: every request carries the token in the `x-arqui-token` header |
+| [`ui/shared.js:33`](../ui/shared.js#L33) | `api()`: every request carries the token in the `x-reasonboard-token` header |
 | [`ui/app.js:48`](../ui/app.js#L48) | `boot`: fetch the snapshot, mount the panel, render, start polling |
 | [`src/http.ts:160`](../src/http.ts#L160) → [`src/store.ts:669`](../src/store.ts#L669) | `GET /api/decisions/<id>` returns `snapshot()`. `?v=` returns `{ unchanged: true }` when nothing changed |
 | [`src/store.ts:702`](../src/store.ts#L702) → [`src/schema.ts:300`](../src/schema.ts#L300) | `pageRequest` expands each option's diagram changes into a full graph (`expandTopology`) and applies block defaults |
@@ -145,7 +145,7 @@ same `runDecision`, then a simulated agent.
 | [`ui/shared.js:241`](../ui/shared.js#L241), [`:373`](../ui/shared.js#L373) | `diagram` and `layout`: the in-house layered graph layout and the edge diff against today |
 | [`ui/app.js:582`](../ui/app.js#L582) | Diagram zoom: buttons, Ctrl+wheel, drag to pan |
 | [`ui/export.js:14`](../ui/export.js#L14) | `enableExport`: Copy as image / Download PNG on every section; `layout` (L125) measures a clone off screen, `render` (L97) draws it from an SVG `<foreignObject>` onto a canvas |
-| [`ui/app.js:674`](../ui/app.js#L674) | `startPolling`: every 2 s. Three failures in a row = the server is gone ("arqui has stopped") |
+| [`ui/app.js:674`](../ui/app.js#L674) | `startPolling`: every 2 s. Three failures in a row = the server is gone ("reasonBoard has stopped") |
 
 ### Links that open the developer's editor
 
@@ -154,7 +154,7 @@ same `runDecision`, then a simulated agent.
 | [`ui/shared.js:644`](../ui/shared.js#L644) | `enhanceRefs`: turns real file paths and defined symbols into editor links. Only **real** ones: checked against the file list |
 | [`src/http.ts:175`](../src/http.ts#L175) → [`src/files.ts:63`](../src/files.ts#L63) | `/tree`: the project's file names (skips `node_modules`, `.git`…) |
 | [`src/http.ts:229`](../src/http.ts#L229) → [`src/files.ts:156`](../src/files.ts#L156) | `/resolve`: where a symbol is **defined**, across languages |
-| [`src/editor.ts:19`](../src/editor.ts#L19) | Which editor: the picker, then `ARQUI_EDITOR`, then detection (L27), then VS Code |
+| [`src/editor.ts:19`](../src/editor.ts#L19) | Which editor: the picker, then `REASONBOARD_EDITOR`, then detection (L27), then VS Code |
 | [`ui/shared.js:704`](../ui/shared.js#L704) | The "Linked editor" picker, shown only while the page has a link to open |
 
 **Things to notice**
@@ -279,7 +279,7 @@ waiting". See [Discussion](discussion.md).
 | The developer leaves the view | [`ui/shared.js:47`](../ui/shared.js#L47) `watchPresence` → [`src/http.ts:165`](../src/http.ts#L165) → `waitForNext` → `away`; the agent ends its turn |
 | An answer in the chat | [`src/handoff.ts:193`](../src/handoff.ts#L193) `closeDecision` → [`src/store.ts:513`](../src/store.ts#L513) `closeFromChat` → `decided`/`cancelled` with `via: 'chat'` |
 | Esc in the agent | the abort signal in [`src/store.ts:460`](../src/store.ts#L460) → `away`; the decision stays open for the next `wait_decision` ([`src/handoff.ts:175`](../src/handoff.ts#L175)) |
-| `ARQUI_TIMEOUT_MS` | `d.deadline`, checked in `waitForNext` → `timeout` |
+| `REASONBOARD_TIMEOUT_MS` | `d.deadline`, checked in `waitForNext` → `timeout` |
 
 ---
 
@@ -287,7 +287,7 @@ waiting". See [Discussion](discussion.md).
 
 | Read | What happens |
 |---|---|
-| [`ui/app.js:747`](../ui/app.js#L747), [`:766`](../ui/app.js#L766) | The page closes: discussion read-only. After the developer's own click, the bar shows the answer (`receipt` in [`ui/decision-bar.js:121`](../ui/decision-bar.js#L121)); other endings show a banner (`showClosed`), including "Decided" when another page of the decision sent it, and "arqui has stopped" |
+| [`ui/app.js:747`](../ui/app.js#L747), [`:766`](../ui/app.js#L766) | The page closes: discussion read-only. After the developer's own click, the bar shows the answer (`receipt` in [`ui/decision-bar.js:121`](../ui/decision-bar.js#L121)); other endings show a banner (`showClosed`), including "Decided" when another page of the decision sent it, and "reasonBoard has stopped" |
 | [`src/store.ts:19`](../src/store.ts#L19) | A settled decision stays 10 minutes so open tabs can show the end state; an untouched open one is dropped after 2 hours |
 | [`src/store.ts:743`](../src/store.ts#L743) | `sweep`: expiry checked lazily on access, no timers keeping the process alive |
 | [`src/http.ts:40`](../src/http.ts#L40) | `maybeIdleShutdown`: the HTTP server stops 30 s after the last open decision settles |

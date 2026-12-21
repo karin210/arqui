@@ -134,7 +134,7 @@ Then, in the chat:
   it (what you did there reaches me then), or tell me your choice here.*
 
 The rule for that last line is in the server instructions (`INSTRUCTIONS`, `src/index.ts`), not only in a
-tool result: after Esc the agent gets no result from arqui, only your next message.
+tool result: after Esc the agent gets no result from reasonBoard, only your next message.
 
 While the agent isn't waiting on the view, its status pill turns amber, **Agent paused · not watching this
 page**, and a strip under the top bar says that what you do there waits for the agent until you say
@@ -143,13 +143,13 @@ with that reminder.
 
 When a wait returned "still waiting" and the agent didn't call again within 15 seconds, the pill says **Agent
 not responding · check its terminal** instead: either its client is asking for permission, or it ended its
-turn. arqui can't see which, so the strip covers both. It clears as soon as the agent calls again.
+turn. reasonBoard can't see which, so the strip covers both. It clears as soon as the agent calls again.
 
 The agent also stops waiting (`away`) in two cases, and then ends its turn with the same paused line.
 
 - **The view never got your focus** in its first 30 seconds (it may not have opened, or opened behind
   another window). The line gives you the link.
-- **You left the view**, only if `ARQUI_AWAY_GRACE_MS` is set: after that long out of the view, the chat is
+- **You left the view**, only if `REASONBOARD_AWAY_GRACE_MS` is set: after that long out of the view, the chat is
   free without Esc. It's off by default, so a trip to another app never pauses the agent.
 
 Pressing Esc while the agent waits only stops the wait: the view stays open, the same as **away**.

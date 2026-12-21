@@ -4,8 +4,8 @@
 import { request } from 'node:http';
 import { readFileSync } from 'node:fs';
 
-process.env.ARQUI_NO_OPEN = '1';
-delete process.env.ARQUI_TIMEOUT_MS;
+process.env.REASONBOARD_NO_OPEN = '1';
+delete process.env.REASONBOARD_TIMEOUT_MS;
 const { runDecision, continueDecision } = await import('../dist/handoff.js');
 const { getOrigin, stopServer } = await import('../dist/http.js');
 const { MAX_QUESTIONS, MAX_TOPICS } = await import('../dist/store.js');
@@ -18,7 +18,7 @@ const { port } = new URL(await getOrigin());
 function http(method, path, { token, body } = {}) {
   return new Promise((resolve, reject) => {
     const headers = { Host: `127.0.0.1:${port}`, 'content-type': 'application/json' };
-    if (token) headers['x-arqui-token'] = token;
+    if (token) headers['x-reasonboard-token'] = token;
     const r = request({ host: '127.0.0.1', port, path, method, headers }, (res) => {
       let text = '';
       res.on('data', (c) => (text += c));
@@ -407,7 +407,7 @@ const check = (name, ok, extra = '') => {
   check('tree without token -> 404', (await http('GET', `/api/decisions/${info.id}/tree`)).status === 404);
   const fileGet = (p, token = info.token) => http('GET', `/api/decisions/${info.id}/file?path=${encodeURIComponent(p)}`, { token });
   const pkg = await fileGet('package.json');
-  check('listed file -> its CURRENT content from disk', pkg.status === 200 && pkg.json.content.includes('"name": "arqui"'));
+  check('listed file -> its CURRENT content from disk', pkg.status === 200 && pkg.json.content.includes('"name": "reasonboard"'));
   check('file not listed in any deep dive -> 404', (await fileGet('tsconfig.json')).status === 404);
   check('a new file has no "today" version -> 404', (await fileGet('src/new-thing.ts')).status === 404);
   check('listed secrets file (.env) -> 403, never read', (await fileGet('.env')).status === 403);

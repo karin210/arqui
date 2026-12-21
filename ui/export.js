@@ -1,4 +1,4 @@
-// arqui image export: every section of the decision page and of the deep dives (tables, charts,
+// reasonBoard image export: every section of the decision page and of the deep dives (tables, charts,
 // diagrams...) gets "Copy as image" and "Download PNG" buttons. No library: the section is cloned,
 // laid out off screen with the page's own stylesheet to measure it, then drawn from an SVG
 // <foreignObject> (the clone + the stylesheet) onto a canvas.
@@ -53,7 +53,7 @@ async function act(b, kind, run) {
     await run();
     flash(b, kind, 'done', kind === 'copy' ? 'Copied' : 'Downloaded');
   } catch (err) {
-    console.error('arqui: image export failed', err);
+    console.error('reasonboard: image export failed', err);
     flash(b, kind, 'fail', kind === 'copy' ? 'Could not copy the image' : 'Could not export the image');
   } finally {
     b.disabled = false;
@@ -90,7 +90,7 @@ async function downloadImage(el, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
 
-const slug = (t) => (t ?? '').toLowerCase().normalize('NFKD').replace(/[^\w]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'arqui';
+const slug = (t) => (t ?? '').toLowerCase().normalize('NFKD').replace(/[^\w]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'reasonboard';
 
 // ---------- rendering ----------
 /** el -> { png: Blob | null, svg: string }. */

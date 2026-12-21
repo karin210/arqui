@@ -1,4 +1,4 @@
-// arqui shared UI module: used by the decision page (app.js) and the deep-dive pages (dive.js).
+// reasonBoard shared UI module: used by the decision page (app.js) and the deep-dive pages (dive.js).
 // SECURITY: every string from the server was written by an LLM that read arbitrary code.
 // It is rendered with text nodes / textContent ONLY. Never innerHTML, never style attributes
 // (the CSP forbids inline styles; use classes or the CSSOM).
@@ -31,7 +31,7 @@ function build(el, attrs, kids) {
 export const decisionId = location.pathname.split('/')[2];
 export const token = new URLSearchParams(location.search).get('t') ?? '';
 export function api(path = '', init = {}) {
-  const headers = { 'x-arqui-token': token, 'x-arqui-presence': presence() };
+  const headers = { 'x-reasonboard-token': token, 'x-reasonboard-presence': presence() };
   if (init.body) headers['content-type'] = 'application/json';
   return fetch(`/api/decisions/${decisionId}${path}`, { ...init, headers });
 }
@@ -55,7 +55,7 @@ export function watchPresence(report) {
   window.addEventListener('blur', changed);
   document.addEventListener('visibilitychange', changed);
   window.addEventListener('pagehide', () => {
-    fetch(`/api/decisions/${decisionId}?ping`, { headers: { 'x-arqui-token': token, 'x-arqui-presence': `${tabId}:0` }, keepalive: true }).catch(() => {});
+    fetch(`/api/decisions/${decisionId}?ping`, { headers: { 'x-reasonboard-token': token, 'x-reasonboard-presence': `${tabId}:0` }, keepalive: true }).catch(() => {});
   });
 }
 export const pageUrl = (optionId) => `/d/${decisionId}${optionId ? `/options/${encodeURIComponent(optionId)}` : ''}?t=${encodeURIComponent(token)}`;
@@ -170,7 +170,7 @@ export const WAITING_TIP = 'The agent is waiting for your answer on this page. T
 const PAUSED_TIP = 'You pressed Esc or wrote to the agent in its chat, so it stopped watching this page. Say “continue” to it in your terminal to bring it back.';
 
 // What the strip under the top bar says. The agent's client may ask for permission before each tool call,
-// in its own window: arqui only sees that the call doesn't come, so these say where to look, not what it is.
+// in its own window: reasonBoard only sees that the call doesn't come, so these say where to look, not what it is.
 const NOTES = {
   paused: () => [
     h('strong', {}, 'The agent isn’t watching this page.'),

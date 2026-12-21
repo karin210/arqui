@@ -48,14 +48,14 @@ check('index.html not served as asset', (await get('/assets/index.html')).status
 check('page is no-store', page.headers['cache-control'] === 'no-store');
 check('page has no CORS header', page.headers['access-control-allow-origin'] === undefined);
 
-const api = await get(`/api/decisions/${d.id}`, { 'x-arqui-token': d.token });
+const api = await get(`/api/decisions/${d.id}`, { 'x-reasonboard-token': d.token });
 check('api with valid token -> 200 json', api.status === 200 && JSON.parse(api.body).request.title === payload.title);
 
 check('page without token -> 404', (await get(`/d/${d.id}`)).status === 404);
 check('page with wrong token -> 404', (await get(`/d/${d.id}?t=${'x'.repeat(d.token.length)}`)).status === 404);
 check('page with short token -> 404', (await get(`/d/${d.id}?t=abc`)).status === 404);
 check('api without token -> 404', (await get(`/api/decisions/${d.id}`)).status === 404);
-check('api with wrong token -> 404', (await get(`/api/decisions/${d.id}`, { 'x-arqui-token': 'nope' })).status === 404);
+check('api with wrong token -> 404', (await get(`/api/decisions/${d.id}`, { 'x-reasonboard-token': 'nope' })).status === 404);
 check('unknown id -> 404', (await get(`/d/${'0'.repeat(16)}?t=${d.token}`)).status === 404);
 check('unknown vs wrong-token bodies identical (no oracle)',
   (await get(`/d/${'0'.repeat(16)}?t=${d.token}`)).body === (await get(`/d/${d.id}?t=wrong`)).body);
@@ -79,7 +79,7 @@ check('bound to 127.0.0.1 only', origin.startsWith('http://127.0.0.1:'));
   const { tmpdir, homedir } = await import('node:os');
   const { join, parse } = await import('node:path');
   const { resolveProjectRoot, DEFAULT_ROOT } = await import('../dist/files.js');
-  const other = mkdtempSync(join(tmpdir(), 'arqui-other-'));
+  const other = mkdtempSync(join(tmpdir(), 'reasonboard-other-'));
   mkdirSync(join(other, 'server'));
   writeFileSync(join(other, 'server', 'db.ts'), 'export const db = 1;\n');
   writeFileSync(join(other, '.env'), 'SECRET=1\n');
@@ -93,14 +93,14 @@ check('bound to 127.0.0.1 only', origin.startsWith('http://127.0.0.1:'));
   check('projectRoot: home folder -> error', !(await resolveProjectRoot(homedir())).ok);
 
   const od = createPending(payload, undefined, other);
-  const tok = { 'x-arqui-token': od.token };
+  const tok = { 'x-reasonboard-token': od.token };
   const json = async (path, headers) => JSON.parse((await get(path, headers)).body);
   const ws = (await json(`/api/decisions/${od.id}`, tok)).workspace;
   check('the page gets the decision\'s own project as workspace root', ws?.root === other.replace(/\\/g, '/'), JSON.stringify(ws));
   const tree = await json(`/api/decisions/${od.id}/tree`, tok);
   check('the file tree is the other project\'s', tree?.files?.includes('server/db.ts') && !tree.files.includes('package.json'), JSON.stringify(tree));
   const sd = createPending(payload); // no projectRoot: the session's project
-  const own = await json(`/api/decisions/${sd.id}/tree`, { 'x-arqui-token': sd.token });
+  const own = await json(`/api/decisions/${sd.id}/tree`, { 'x-reasonboard-token': sd.token });
   removePending(sd.id);
   check('another decision keeps the session\'s project', own?.files?.includes('package.json'));
   removePending(od.id);

@@ -1,4 +1,4 @@
-// arqui decision view.
+// reasonBoard decision view.
 import { $, h, s, api, pageUrl, decisionId, markdown, LEVEL, badge, fit, diagram, showBanner, showConnection, showAway, WAITING_TIP, setWorkspace, enhanceRefs, wireEditorPicker, watchPresence } from './shared.js';
 import { renderBlock } from './blocks.js';
 import { createPanel } from './panel.js';
@@ -46,7 +46,7 @@ let bar; // the decision bar (ui/decision-bar.js), the same on the deep-dive pag
 boot();
 
 async function boot() {
-  window.name = `arqui-decision-${decisionId}`; // links from the deep dives ("open it") come back to this tab
+  window.name = `reasonboard-decision-${decisionId}`; // links from the deep dives ("open it") come back to this tab
   let data;
   try {
     const r = await api();
@@ -76,7 +76,7 @@ async function boot() {
     return showBanner(
       'err',
       'This page could not be displayed.',
-      'The page and the running arqui server may be different versions. Restart the server (in Claude Code: /mcp, reconnect arqui) and ask again. ' +
+      'The page and the running reasonBoard server may be different versions. Restart the server (in Claude Code: /mcp, reconnect reasonboard) and ask again. ' +
         `Details: ${e.message ?? e}`
     );
   }
@@ -123,7 +123,7 @@ function applySnapshot(data) {
 
 function renderIntro() {
   const req = state.req;
-  document.title = `${req.title} · arqui`;
+  document.title = `${req.title} · reasonBoard`;
   $('title').textContent = req.title;
   $('context').replaceChildren(...markdown(req.context));
   collapseContext();
@@ -244,7 +244,7 @@ function renderOptions() {
               class: 'btn-dive',
               href: pageUrl(o.id),
               // one named tab per option: clicking again brings that tab back instead of opening a duplicate
-              target: `arqui-dive-${decisionId}-${o.id}`,
+              target: `reasonboard-dive-${decisionId}-${o.id}`,
               title: 'Open a deep dive of this option in its own tab',
             },
             'Dive into',
@@ -727,7 +727,7 @@ function wireStop() {
       if (r.status === 404) return showClosed('expired');
       throw new Error(j.error ?? `HTTP ${r.status}`);
     } catch (e) {
-      if (e instanceof TypeError) return showClosed('gone'); // fetch found no server: arqui has stopped
+      if (e instanceof TypeError) return showClosed('gone'); // fetch found no server: reasonBoard has stopped
       btn.disabled = false;
       $('stop-label').textContent = 'Stop task';
       showBanner('err', 'Could not stop the task.', String(e.message ?? e));
@@ -761,7 +761,7 @@ const CLOSED = {
   stopped: ['This task was stopped.', 'The agent was told to stop working on it.'],
   timeout: ['The agent stopped waiting.', 'It timed out before a choice was made. Ask it again to reopen the decision.'],
   expired: ['This decision is no longer available.', 'It expired, or the agent session that opened it has ended.'],
-  gone: ['arqui has stopped.', 'The agent session that opened this page ended, so nothing more can be sent from here. If you still need to decide, tell the agent in its chat.'],
+  gone: ['reasonBoard has stopped.', 'The agent session that opened this page ended, so nothing more can be sent from here. If you still need to decide, tell the agent in its chat.'],
 };
 function showClosed(status) {
   close(status === 'decided' ? 'Decided' : 'Closed');

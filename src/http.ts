@@ -28,7 +28,7 @@ import {
 let port = 0;
 let starting: Promise<{ server: Server; origin: string }> | undefined;
 let idleTimer: NodeJS.Timeout | undefined;
-const IDLE_SHUTDOWN_MS = Number(process.env.ARQUI_IDLE_SHUTDOWN_MS) || 30_000;
+const IDLE_SHUTDOWN_MS = Number(process.env.REASONBOARD_IDLE_SHUTDOWN_MS) || 30_000;
 
 export function ensureServer(): Promise<{ server: Server; origin: string }> {
   clearTimeout(idleTimer);
@@ -42,7 +42,7 @@ export function maybeIdleShutdown(): void {
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
     if (hasOpenDecisions()) return;
-    console.error('arqui http: no open decisions, shutting down');
+    console.error('reasonboard http: no open decisions, shutting down');
     void stopServer();
   }, IDLE_SHUTDOWN_MS);
   idleTimer.unref();
@@ -65,7 +65,7 @@ export async function stopServer(): Promise<void> {
 async function start(): Promise<{ server: Server; origin: string }> {
   const server = createServer((req, res) => {
     handle(req, res).catch((err) => {
-      console.error('arqui http error:', err);
+      console.error('reasonboard http error:', err);
       if (!res.headersSent) sendJson(res, 500, { error: 'internal error' });
       else res.end();
     });
@@ -76,7 +76,7 @@ async function start(): Promise<{ server: Server; origin: string }> {
   });
   server.unref(); // never keep the process alive once stdio closes
   port = (server.address() as AddressInfo).port;
-  console.error(`arqui http listening on http://127.0.0.1:${port}`);
+  console.error(`reasonboard http listening on http://127.0.0.1:${port}`);
   return { server, origin: `http://127.0.0.1:${port}` };
 }
 
@@ -93,9 +93,9 @@ const PRESENCE = /^([A-Za-z0-9_-]{8,40}):([01])$/;
 // The view lives in ui/ (package root, next to dist/). Only these exact names are served: no path
 // handling at all. The files are loaded ONCE, when this module loads, so a running server always
 // serves the UI that matches its own code (a newer app.js against an older server breaks the page).
-// ARQUI_UI_LIVE=1 (set by `npm run preview`) re-reads them per request for UI development.
+// REASONBOARD_UI_LIVE=1 (set by `npm run preview`) re-reads them per request for UI development.
 const UI_DIR = new URL('../ui/', import.meta.url);
-const UI_LIVE = !!process.env.ARQUI_UI_LIVE;
+const UI_LIVE = !!process.env.REASONBOARD_UI_LIVE;
 const ASSETS: Record<string, string> = {
   'app.js': 'text/javascript; charset=utf-8',
   'blocks.js': 'text/javascript; charset=utf-8',
@@ -162,7 +162,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const d = getAuthorized(api[1]!, tokenHeader(req));
     if (!d) return notFound(res);
     // Every request of a page says whether it has the developer's focus: "<tab id>:<1|0>".
-    const presence = PRESENCE.exec(String(req.headers['x-arqui-presence'] ?? ''));
+    const presence = PRESENCE.exec(String(req.headers['x-reasonboard-presence'] ?? ''));
     if (presence) reportPresence(d, presence[1]!, presence[2] === '1');
     if (url.searchParams.has('ping')) return sendJson(res, 200, { ok: true }); // a closing tab's last report
     // Pages poll every 2 s: if they already have this version, skip the (possibly large) snapshot.
@@ -318,7 +318,7 @@ function readJson(req: IncomingMessage): Promise<{ ok: true; value: unknown } | 
   });
 }
 
-const tokenHeader = (req: IncomingMessage) => String(req.headers['x-arqui-token'] ?? '');
+const tokenHeader = (req: IncomingMessage) => String(req.headers['x-reasonboard-token'] ?? '');
 
 // Same response for "unknown id" and "wrong token": no oracle for probing.
 function notFound(res: ServerResponse): void {

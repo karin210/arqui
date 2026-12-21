@@ -4,9 +4,9 @@
 import { request } from 'node:http';
 import { readFileSync } from 'node:fs';
 
-process.env.ARQUI_NO_OPEN = '1';
-process.env.ARQUI_REWAIT_MS = '300'; // how long the agent's next call may take before the page says so
-process.env.ARQUI_BUSY_MS = '300';
+process.env.REASONBOARD_NO_OPEN = '1';
+process.env.REASONBOARD_REWAIT_MS = '300'; // how long the agent's next call may take before the page says so
+process.env.REASONBOARD_BUSY_MS = '300';
 const { runDecision, continueDecision, waitDecision, closeDecision } = await import('../dist/handoff.js');
 const { getOrigin, stopServer } = await import('../dist/http.js');
 
@@ -16,7 +16,7 @@ const { port } = new URL(await getOrigin());
 function http(method, path, { token, headers = {}, body } = {}) {
   return new Promise((resolve, reject) => {
     const h = { Host: `127.0.0.1:${port}`, ...headers };
-    if (token) h['x-arqui-token'] = token;
+    if (token) h['x-reasonboard-token'] = token;
     const r = request({ host: '127.0.0.1', port, path, method, headers: h }, (res) => {
       let text = '';
       res.on('data', (c) => (text += c));
@@ -143,7 +143,7 @@ const check = (name, ok, extra = '') => {
 }
 
 // 8. Short waits: "still waiting" after a slice, then the agent calls again
-const presence = (info, tab, focused) => http('GET', `/api/decisions/${info.id}?ping`, { token: info.token, headers: { 'x-arqui-presence': `${tab}:${focused ? 1 : 0}` } });
+const presence = (info, tab, focused) => http('GET', `/api/decisions/${info.id}?ping`, { token: info.token, headers: { 'x-reasonboard-presence': `${tab}:${focused ? 1 : 0}` } });
 {
   const s = start({ sliceMs: 120, openMs: 10_000 });
   const info = await s.ready;
@@ -212,8 +212,8 @@ const presence = (info, tab, focused) => http('GET', `/api/decisions/${info.id}?
 {
   const s = start({ sliceMs: 10_000, graceMs: 100, openMs: 10_000 });
   const info = await s.ready;
-  check('bad presence header is ignored', (await http('GET', `/api/decisions/${info.id}?ping`, { token: info.token, headers: { 'x-arqui-presence': 'x:1' } })).status === 200);
-  check('presence without token -> 404', (await http('GET', `/api/decisions/${info.id}?ping`, { headers: { 'x-arqui-presence': 'tabDDDDDDDD:1' } })).status === 404);
+  check('bad presence header is ignored', (await http('GET', `/api/decisions/${info.id}?ping`, { token: info.token, headers: { 'x-reasonboard-presence': 'x:1' } })).status === 200);
+  check('presence without token -> 404', (await http('GET', `/api/decisions/${info.id}?ping`, { headers: { 'x-reasonboard-presence': 'tabDDDDDDDD:1' } })).status === 404);
   await presence(info, 'tabDDDDDDDD', true);
   const click = await post(info, 'submit', { optionId: 'stay-zustand' });
   check('a click while the agent waits says it is listening', click.json?.agentListening === true);

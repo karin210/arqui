@@ -1,6 +1,6 @@
 # Security
 
-arqui opens a local web server on the developer's machine and renders text written by an AI agent that has
+reasonBoard opens a local web server on the developer's machine and renders text written by an AI agent that has
 read arbitrary code. Both deserve care. These are the measures and the threat each one addresses.
 
 ## Who can reach the server
@@ -20,7 +20,7 @@ read arbitrary code. Both deserve care. These are the measures and the threat ea
 | Measure | Protects against |
 |---|---|
 | No CORS headers at all | Other origins reading the API |
-| The token travels in a custom header (`x-arqui-token`) | Simple cross-site requests, which can't set custom headers |
+| The token travels in a custom header (`x-reasonboard-token`) | Simple cross-site requests, which can't set custom headers |
 | `Origin` check on every `POST` | Cross-site request forgery |
 | POST bodies must be `application/json` (`415` otherwise) | Form-based CSRF |
 | 64 KB body limit (`413`) | Oversized payloads |
@@ -30,7 +30,7 @@ read arbitrary code. Both deserve care. These are the measures and the threat ea
 ## Reading project files
 
 The deep dive shows the project tree and the **current** version of files the agent says it changes, read
-from disk by arqui so that "today" is always real code.
+from disk by reasonBoard so that "today" is always real code.
 
 The project is the folder the agent names for the decision (`projectRoot`, required): its working directory,
 or the repo the developer pointed it at. That must be an absolute path to an existing folder; a drive root or
@@ -45,7 +45,7 @@ it. Every measure below then applies to that folder.
 | Files over 300 KB and binary files are refused | Huge or unreadable payloads |
 | The tree lists names only, from `git ls-files` (or a bounded walk that skips `node_modules`, `dist`…) | Leaking ignored or vendored content |
 | Symbol lookup ("where is `ensureReady` defined?") searches source files inside the project and returns only a **path and line number**, never content. Names must be plain identifiers | Using the lookup to read files |
-| Editor links are built by arqui only for files that exist in the project tree, never from agent text | Links that point outside the project or run something unexpected |
+| Editor links are built by reasonBoard only for files that exist in the project tree, never from agent text | Links that point outside the project or run something unexpected |
 
 ## What the page does with agent text
 
@@ -58,17 +58,17 @@ Every string in a decision was written by an LLM, which can be influenced by wha
 | `frame-ancestors 'none'`, `X-Frame-Options: DENY` | Clickjacking (the page embedded in another site) |
 | `Referrer-Policy: no-referrer`, `Cache-Control: no-store` | The tokenised URL leaking through referrers or caches |
 | **Image export** (`ui/export.js`) copies a section and draws it only as an **image**: an SVG `<foreignObject>` loaded into an `<img>` and painted onto a canvas. Styles are set through the CSSOM, and the page's stylesheet is added only to the copy after it has left the page, so the CSP stays as it is | Agent text in an exported section running as script: no script runs in an image, and nothing is ever parsed as HTML in the page |
-| **Presence**: each page request carries `x-arqui-presence: <random tab id>:<0 or 1>`, whether that tab has the focus. It's read only on the token-checked status route, and only ever ends a wait early | A page faking presence: at worst the agent stops waiting (`away`) or keeps waiting until the next 45-second slice; it can't make or block a decision |
+| **Presence**: each page request carries `x-reasonboard-presence: <random tab id>:<0 or 1>`, whether that tab has the focus. It's read only on the token-checked status route, and only ever ends a wait early | A page faking presence: at worst the agent stops waiting (`away`) or keeps waiting until the next 45-second slice; it can't make or block a decision |
 | **Context picker** (`ui/picker.js`) only reads the page (`textContent`, `innerText`) and shows what it read with text nodes. While it runs it takes clicks in the capture phase, before the page sees them | Agent text acting through the picker's labels; a click meant for pointing selecting an option or following a link |
 
 ## Agent settings
 
-`arqui setup` and `arqui allow` (`src/setup.ts`, `src/allow.ts`) edit the settings of your coding agents: they
-register arqui, and add the rule that stops the agents asking before arqui's tools. It's the only code in arqui
+`reasonboard setup` and `reasonboard allow` (`src/setup.ts`, `src/allow.ts`) edit the settings of your coding agents: they
+register reasonBoard, and add the rule that stops the agents asking before reasonBoard's tools. It's the only code in reasonBoard
 that writes outside its own folder, and it runs only when someone types the command. `setup` shows the changes
 and asks first: the MCP server never does it, no tool can trigger it, and no agent-sent text reaches it. The rule names
-arqui's tools and nothing else. A file that doesn't parse is left as it is. What the rule gives up is described in
-[Allow arqui's tools once](configuration.md#allow-arquis-tools-once).
+reasonBoard's tools and nothing else. A file that doesn't parse is left as it is. What the rule gives up is described in
+[Allow reasonBoard's tools once](configuration.md#allow-reasonboards-tools-once).
 
 ## What the agent receives from the page
 
@@ -81,7 +81,7 @@ UI the developer asks for; it grants nothing. The agent can't make a
 decision from the view: only the developer's click produces one there.
 
 `close_decision` records a decision the developer gave in the agent's chat. That is a real change of trust:
-arqui can't see the chat, so it relies on the agent asking "Close the decision view and go with *X*?" and
+reasonBoard can't see the chat, so it relies on the agent asking "Close the decision view and go with *X*?" and
 waiting for a yes, as its description and the `away` result require. To keep it visible and checkable, the
 call must quote the developer's words (`developerWords`, kept with the outcome), the option must exist,
 the first outcome wins (a click in the view can't be overwritten), and the view says **Decided in the
@@ -101,4 +101,4 @@ is sent without **Send**. Picks are limited to 20 per decision.
 - The decision URL (with its token) is sent to the MCP client in a progress message, and ends up in your
   browser history. Anyone with access to your user session could open a decision while it's alive. Decisions only
   live in the memory of the running process.
-- arqui trusts the MCP client that started it. Anything that can write to its stdin can call the tools.
+- reasonBoard trusts the MCP client that started it. Anything that can write to its stdin can call the tools.

@@ -45,12 +45,12 @@ let catalogFetchedAt = 0;
 //   lists tool names and reads a tool's description from disk when it considers using it).
 // While a view is open but the agent isn't waiting on it, every reply ends with this (adapted), so the
 // developer always knows the view is paused and how to go on. In the server instructions too: after
-// Esc the agent gets no result from arqui, only the developer's next message.
+// Esc the agent gets no result from reasonBoard, only the developer's next message.
 const PAUSED_LINE =
   'The decision view is paused: I\'m not watching it. Say "continue" to go back to it (what you did there reaches me then), or tell me your choice here.';
 
 export const INSTRUCTIONS =
-  "arqui shows engineering comparisons as an interactive view in the developer's browser, easier to read " +
+  "reasonBoard shows engineering comparisons as an interactive view in the developer's browser, easier to read " +
   'than a long chat answer. Call request_decision yourself, unasked, whenever your answer would contrast 2+ ' +
   'engineering paths (libraries, architectures, data models, APIs, infra, migrations, designs) beyond a few ' +
   "short paragraphs. Rule of thumb: if you'd write a table or pros/cons per option, open the view instead. " +
@@ -62,7 +62,7 @@ export const INSTRUCTIONS =
   'While a decision view is open and you are not waiting on it (the developer pressed Esc, or wrote to you in chat, or a ' +
   `result said "away"), end EVERY reply with one line saying so, e.g. "${PAUSED_LINE}" Call wait_decision only when ` +
   'they say continue or ask you to go back to the view.\n\n' +
-  'If an arqui tool call fails because the server stopped or disconnected while a decision is open, tell the developer ' +
+  'If a reasonBoard tool call fails because the server stopped or disconnected while a decision is open, tell the developer ' +
   'in the chat that the decision view has stopped and ask for their choice there; never assume one.';
 
 // What the tools do, for clients that decide by it whether to ask the developer first. Left out, the
@@ -72,13 +72,13 @@ const SAFE = { destructiveHint: false, openWorldHint: false };
 const VIEW_ONLY = { ...SAFE, readOnlyHint: true };
 
 function createServer(): McpServer {
-  const server = new McpServer({ name: 'arqui', version: '0.1.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'reasonboard', version: '0.1.0' }, { instructions: INSTRUCTIONS });
 
   server.registerTool(
     'get_block_catalog',
     {
       description:
-        'The block formats for composing arqui pages: the decision page overview (request_decision.overview) and the deep dives. ' +
+        'The block formats for composing reasonBoard pages: the decision page overview (request_decision.overview) and the deep dives. ' +
         'Call it once before request_decision when the decision is worth more than the option cards, the criteria matrix and the diagram.',
       inputSchema: z.object({}),
       annotations: VIEW_ONLY,
@@ -135,7 +135,7 @@ function createServer(): McpServer {
     'continue_decision',
     {
       description:
-        'Answer the questions and deliver the deep dives requested in an open arqui decision view, optionally revising ' +
+        'Answer the questions and deliver the deep dives requested in an open reasonBoard decision view, optionally revising ' +
         'options (patch existing ones, add new ones, never remove), then keep waiting. Call it only after a result with status ' +
         '"question"; that result says what to send. Returns the next result. You can never choose an option for the developer.',
       inputSchema: ContinueDecision,
@@ -152,7 +152,7 @@ function createServer(): McpServer {
     'wait_decision',
     {
       description:
-        'Keep waiting on an open arqui decision view: after a "still waiting" result, or when the developer says "continue" ' +
+        'Keep waiting on an open reasonBoard decision view: after a "still waiting" result, or when the developer says "continue" ' +
         '(or asks you to go back to the view) after they pressed Esc, wrote to you in chat, or after "away". Anything else ' +
         'they write in chat: answer it and end your reply with the line saying the view is paused (see the server ' +
         'instructions), without waiting. If it is their decision, ask "Close the decision view and go with <option>?" and ' +
@@ -370,5 +370,5 @@ if (process.argv[2] === 'setup') {
   process.exitCode = allowCommand(process.argv.slice(3));
 } else {
   void serveStdio(createServer);
-  console.error('arqui MCP server running on stdio');
+  console.error('reasonboard MCP server running on stdio');
 }

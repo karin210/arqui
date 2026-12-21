@@ -8,7 +8,7 @@
 | `npm run dev` | Compile on every change (`tsc --watch`) |
 | `npm run preview -- [payload.json] [--no-open] [--layout=a\|b]` | Open the decision view without an agent (see below) |
 | `npm test` | Run the four smoke suites |
-| `node dist/index.js setup --dry-run` | Show what `arqui setup` would change on this machine, without changing it |
+| `node dist/index.js setup --dry-run` | Show what `reasonboard setup` would change on this machine, without changing it |
 | `node scripts/call.mjs <payload.json> [tool]` | Start the server, call one tool, print the result |
 | `node scripts/call.mjs --list` | Print the tools and their generated JSON Schemas |
 
@@ -34,7 +34,7 @@ This opens the decision view for a payload, with a **simulated agent**:
   which between them use every block kind, so you can see that options get different pages. Force one for
   every option with `--layout=a` or `--layout=b`. In layout `a`, the first option leaves the wireframes out,
   as an option with no visible change would.
-- With `ARQUI_AWAY_GRACE_MS=3000 npm run preview`, leaving the page (another app, another tab) for 3 seconds
+- With `REASONBOARD_AWAY_GRACE_MS=3000 npm run preview`, leaving the page (another app, another tab) for 3 seconds
   makes the agent stop waiting, as a real one would with that setting. The terminal then plays its chat: type `continue`, `pick <optionId>` (answering in the chat, which closes the view
   with **Decided in the terminal**) or `decline`.
 - When you click, the outcome is printed in the terminal, and the preview stays up a few seconds so the
@@ -50,7 +50,7 @@ page**. Changes to `src/` need `npm run build` and a restart of the preview.
 | Suite | Covers |
 |---|---|
 | `scripts/smoke-http.mjs` | Tokens, Host check, CSP, assets, path traversal, expiry, no HTML assignment in the page code |
-| `scripts/smoke-setup.mjs` | `arqui setup` and `arqui allow` on a throwaway home folder: each agent's registration and rule, existing settings and comments kept, broken files left alone |
+| `scripts/smoke-setup.mjs` | `reasonboard setup` and `reasonboard allow` on a throwaway home folder: each agent's registration and rule, existing settings and comments kept, broken files left alone |
 | `scripts/smoke-handoff.mjs` | Choose, stop, timeout, a cancelled call leaving the view open, progress heartbeats, CSRF checks, first-outcome-wins, short waits ("still waiting"), presence (leaving the view, never looking at it), `close_decision` |
 | `scripts/smoke-threads.mjs` | The discussion: queueing, reminders, revisions and their guardrails, limits, auto-named topics, cancelling messages, stop, deep dives (per-option pages, every block kind, files, sent in parts), the decision page overview, patches, option diagrams built from changes, suggested questions, references, and UI on demand (the page a question was asked on, additions to a deep dive or the overview) |
 
@@ -64,11 +64,11 @@ Each agent is one entry in `AGENTS` (`src/allow.ts`):
 | Field | What it says |
 |---|---|
 | `installed` | Whether the agent is on this machine: its command (`onPath`) or its settings folder |
-| `registered` | Whether arqui is already one of its servers |
+| `registered` | Whether reasonBoard is already one of its servers |
 | `register` | How to add it. `addServer` covers JSON settings; use the agent's own command if it rewrites its file while running, as Claude Code does |
-| `file`, `edit` | Where the "allow arqui's tools" rule goes, and the file's new text. Return the same text when the rule is there, or `{ manual }` when the developer has to do it |
+| `file`, `edit` | Where the "allow reasonBoard's tools" rule goes, and the file's new text. Return the same text when the rule is there, or `{ manual }` when the developer has to do it |
 
-Use the formats in the agent's own documentation, and allow only arqui: never turn on a global auto-approve.
+Use the formats in the agent's own documentation, and allow only reasonBoard: never turn on a global auto-approve.
 Then add a case to `scripts/smoke-setup.mjs`, and the agent to the lists in
 [Configuration](configuration.md#set-up-your-agents). The tests never touch your own settings; when trying
 `setup` by hand, use `--dry-run`.
@@ -98,30 +98,30 @@ For a graphical client, use the MCP Inspector: `npx @modelcontextprotocol/inspec
 
 ## Logs
 
-Everything arqui writes to stderr (decisions opened, outcomes, HTTP errors) ends up in Claude Code's MCP logs.
+Everything reasonBoard writes to stderr (decisions opened, outcomes, HTTP errors) ends up in Claude Code's MCP logs.
 On Windows they're under:
 
 ```
-%LOCALAPPDATA%\claude-cli-nodejs\Cache\<project>\mcp-logs-arqui\
+%LOCALAPPDATA%\claude-cli-nodejs\Cache\<project>\mcp-logs-reasonboard\
 ```
 
 Those logs also record every tool call (`Calling MCP tool: request_decision`), which is the quickest way to
-tell whether the agent actually called arqui.
+tell whether the agent actually called reasonBoard.
 
 ## Troubleshooting
 
 | Symptom | Likely cause and fix |
 |---|---|
-| The agent answers in text and no browser opens | The agent didn't call the tool (check the logs). Name it in your prompt: "use the arqui request_decision tool" |
+| The agent answers in text and no browser opens | The agent didn't call the tool (check the logs). Name it in your prompt: "use the reasonBoard request_decision tool" |
 | The page loads but shows an error, or no option cards | The running server is older than the page. Reconnect it with `/mcp` |
-| The browser doesn't open | Headless machine, or `ARQUI_NO_OPEN` is set. Open the URL from the first progress message |
+| The browser doesn't open | Headless machine, or `REASONBOARD_NO_OPEN` is set. Open the URL from the first progress message |
 | A tool that exists isn't listed | Claude Code cached the tool list. Reconnect with `/mcp` |
-| The agent stops waiting while you're away from the page | `ARQUI_AWAY_GRACE_MS` is set: that frees its chat for your answer. Write to it when you're back (even "continue"), or unset it |
-| The view says "Agent not responding", or the client asks for permission again and again | The client asks before each arqui call. [Allow the tools once](configuration.md#allow-arquis-tools-once) |
+| The agent stops waiting while you're away from the page | `REASONBOARD_AWAY_GRACE_MS` is set: that frees its chat for your answer. Write to it when you're back (even "continue"), or unset it |
+| The view says "Agent not responding", or the client asks for permission again and again | The client asks before each reasonBoard call. [Allow the tools once](configuration.md#allow-reasonboards-tools-once) |
 | `setup` doesn't find an agent | Its command isn't on the PATH and it has no settings folder yet. Start the agent once, or name it: `setup codex` |
-| `setup` says a file is not valid JSON | Fix the file first: arqui leaves it alone rather than risk your settings |
+| `setup` says a file is not valid JSON | Fix the file first: reasonBoard leaves it alone rather than risk your settings |
 | The agent still asks after `setup` | Start a new session. If it still asks, one of your own `ask` or `deny` rules, or a company policy, comes first |
-| Your client ends arqui's tool calls with a timeout | Its tool-call limit is below 45 s. Lower `ARQUI_WAIT_SLICE_MS` under it |
+| Your client ends reasonBoard's tool calls with a timeout | Its tool-call limit is below 45 s. Lower `REASONBOARD_WAIT_SLICE_MS` under it |
 | `npm run preview` fails with a module or import error | Run `npm run build`: the preview runs the compiled code in `dist/` |
 | **Download PNG** saves an `.svg` file instead | The browser refuses to read back a canvas drawn from a `<foreignObject>` (older Safari). The SVG is the same picture: open it in a browser, or use Chrome, Edge or Firefox for PNGs |
 | **Copy as image** shows a red icon | The browser can't put images on the clipboard (no `ClipboardItem`), or the page isn't on `127.0.0.1`/`localhost`. **Download PNG** still works. The cause is in the browser console |

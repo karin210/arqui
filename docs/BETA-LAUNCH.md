@@ -1,14 +1,14 @@
 # Beta launch checklist
 
-What's left before arqui can ship as a public beta. It must work on Linux, macOS and Windows, and for
-projects in any programming language or tooling (arqui is TypeScript, but only Node is needed to run it).
+What's left before reasonBoard can ship as a public beta. It must work on Linux, macOS and Windows, and for
+projects in any programming language or tooling (reasonBoard is TypeScript, but only Node is needed to run it).
 
 **Minimum for the beta:** steps 1, 2, 6, and a quick pass of step 3 on a Mac and a Linux machine (or in CI).
 Steps 4, 5 and 7 can follow during the beta.
 
 ## 1. Installable with one command (the main blocker)
 
-- [ ] **Publish to npm**, so every client starts it with `npx -y arqui`: nobody clones or builds anything.
+- [ ] **Publish to npm**, so every client starts it with `npx -y reasonboard`: nobody clones or builds anything.
 - [ ] **Fix `package.json`:**
   - [ ] add `"files": ["dist", "ui"]` (the page files must ship with the package);
   - [ ] add `"engines": { "node": ">=20" }`;
@@ -17,14 +17,15 @@ Steps 4, 5 and 7 can follow during the beta.
   - [ ] remove `"main": "index.js"` (it points to a file that doesn't exist);
   - [ ] set `"version": "0.1.0-beta.1"`.
   - The shebang in `src/index.ts` is already there.
-- [ ] **Check the package name** on npm: if `arqui` is taken, use a scope such as `@karin210/arqui`.
+- [x] **Check the package name** on npm: `reasonboard` is free (checked December 2026). The product is written reasonBoard;
+  the package, command, MCP server id and settings use `reasonboard` (npm names are lowercase).
 - **Node 20+ is the only requirement for users**, whatever language their project is in: it's just the
   runtime for the server, and most developers have it. Later, if needed: single-file binaries per OS
   (Node SEA or `bun build --compile`) on GitHub Releases, for users without Node. Not needed for the beta.
 
 ## 2. Install docs per client, using `npx`
 
-- [ ] Make `npx arqui setup` the main instruction (`docs/README.md`, `docs/configuration.md`): the command exists,
+- [ ] Make `npx reasonboard setup` the main instruction (`docs/README.md`, `docs/configuration.md`): the command exists,
       today they show it with the path to `dist/index.js`. Run from npx, it registers `npx -y <package name>`.
 - [ ] Snippets for Claude Code, Codex, OpenCode and Antigravity.
 - [ ] Snippets for Cursor, VS Code and Windsurf (the same JSON shape).
@@ -48,7 +49,7 @@ Steps 4, 5 and 7 can follow during the beta.
       (`bin/` and `obj/` for .NET, `.gradle`, `Pods`, `.dart_tool`, `vendor/bundle`).
 - [ ] Symbol lookup already covers about 20 languages: test it on a Python, a Go and a Java repo.
 - [ ] Add one or two examples outside JavaScript (e.g. a Postgres vs Mongo choice, or a Go service split).
-      The current examples are JS-only; they're only used in the docs and the preview, but they show arqui
+      The current examples are JS-only; they're only used in the docs and the preview, but they show reasonBoard
       is language-neutral.
 
 ## 5. Test with real agents
@@ -59,7 +60,7 @@ Steps 4, 5 and 7 can follow during the beta.
   - [ ] passes `projectRoot`;
   - [ ] sends deep dives in parts;
   - [ ] puts UI on demand on the right page.
-- [ ] Run `arqui setup` and check in each agent that the view opens and no permission prompt appears. So far only
+- [ ] Run `reasonboard setup` and check in each agent that the view opens and no permission prompt appears. So far only
       Antigravity CLI's rule has been checked in the agent itself; the others follow each agent's documentation.
 - [ ] Codex: check the 60-second tool timeout. Antigravity: check the `"eager": true` setting.
 

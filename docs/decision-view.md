@@ -1,10 +1,10 @@
 # The decision view
 
-The page arqui opens in the browser. It follows your system's light or dark theme.
+The page reasonBoard opens in the browser. It follows your system's light or dark theme.
 
 ## Top bar
 
-- **Project**: next to the arqui logo, the name of the folder the agent researched for this decision (hover
+- **Project**: next to the reasonBoard logo, the name of the folder the agent researched for this decision (hover
   for the full path). Deep dives and editor links use that folder's files. If it isn't the repo you meant,
   tell the agent.
 - **Status pill**: the agent's connection to the page, with a coloured dot.
@@ -18,13 +18,13 @@ The page arqui opens in the browser. It follows your system's light or dark them
     it in your terminal. See [Answering in the chat](discussion.md#answering-in-the-chat).
   - Amber, "Agent not responding · check its terminal": the agent should have called again and didn't. Its
     client may be **asking for your approval** there. The strip says so; if there's no prompt, say **continue**.
-    To avoid these prompts, see [Allow arqui's tools once](configuration.md#allow-arquis-tools-once).
+    To avoid these prompts, see [Allow reasonBoard's tools once](configuration.md#allow-reasonboards-tools-once).
   - If the agent works on something for over a minute, the pill stays blue and the strip suggests looking at its
     terminal, for the same reason.
   - Green with a check, "Decided · you can close this tab" (or "Stopped", "Closed"), once the
     decision is closed.
   - A countdown after "waiting for you", only if a timeout is configured.
-- **Linked editor**: the editor that project references open (Zed, VS Code, Cursor, JetBrains IDEs…). The choice applies to every open arqui tab. It only appears when the page has a reference that can be opened, and shows up as soon as one does (for example when a deep dive's files or an answer with a file path arrive).
+- **Linked editor**: the editor that project references open (Zed, VS Code, Cursor, JetBrains IDEs…). The choice applies to every open reasonBoard tab. It only appears when the page has a reference that can be opened, and shows up as soon as one does (for example when a deep dive's files or an answer with a file path arrive).
 - **Stop task**: tells the agent to stop working on the whole task. It needs two clicks: the first turns it
   red ("Click again to stop"), and it resets by itself after 4 seconds.
 
@@ -44,7 +44,7 @@ Files, functions and types the agent mentions are clickable when they're real:
 
 - **Files** (`app/stores/auth.ts`, `auth.ts:42`) open in your editor, at the line when one is given.
   Partial paths work when they match exactly one file in the project.
-- **Functions and types** (`ensureReady()`, `RequireUid`) open where they are **defined**. arqui looks up
+- **Functions and types** (`ensureReady()`, `RequireUid`) open where they are **defined**. reasonBoard looks up
   the definition in the project's source files.
 - **Folders** (`app/stores/`) copy their path when clicked. Opening a folder in an editor would open a new
   workspace window.
@@ -104,7 +104,7 @@ It only appears when the agent sent criteria and scores.
 
 The agent names this section after what the diagram shows (*Service topology*, *CI pipeline*, *Module
 dependencies*…); it's *Architecture* by default. Tabs for **Today** and each option that has a topology. The
-agent sends each option's diagram as changes to today's, and arqui draws the full graph.
+agent sends each option's diagram as changes to today's, and reasonBoard draws the full graph.
 
 | In the diagram | Meaning |
 |---|---|
@@ -192,7 +192,7 @@ it stopped), before it carries on.
 
 Other endings show a banner at the top: **Task stopped**; **Decided in the terminal: *option*** (or
 **Dismissed in the terminal**) if you answered in the chat, with the card showing which option it was; and
-**arqui has stopped** if the agent session that opened the page ended. The page notices that within a few
+**reasonBoard has stopped** if the agent session that opened the page ended. The page notices that within a few
 seconds, or as soon as you try to send something, and tells you to give your answer in the agent's chat
-instead. The agent is told the same: if an arqui call fails because the server stopped, it says so in the
+instead. The agent is told the same: if a reasonBoard call fails because the server stopped, it says so in the
 chat and asks for your choice there.

@@ -1,7 +1,7 @@
-// The coding agents arqui knows how to set up: where each keeps its settings, how arqui is registered
-// there, and the rule that lets it use arqui's tools without asking before every call. `arqui allow` writes
-// the rule where arqui is registered already; `arqui setup` (setup.ts) does both. The developer runs them: a
-// server must not approve itself, so nothing here runs when arqui serves a client.
+// The coding agents reasonBoard knows how to set up: where each keeps its settings, how reasonBoard is registered
+// there, and the rule that lets it use reasonBoard's tools without asking before every call. `reasonboard allow` writes
+// the rule where reasonBoard is registered already; `reasonboard setup` (setup.ts) does both. The developer runs them: a
+// server must not approve itself, so nothing here runs when reasonBoard serves a client.
 // Edits keep the file's comments and everything else in it. A file that doesn't parse is left alone.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -18,13 +18,13 @@ export interface Machine {
   run?: Run;
 }
 export interface AllowOptions extends Machine {
-  only?: string[]; // agent ids; naming one also skips the "is arqui registered there?" check
+  only?: string[]; // agent ids; naming one also skips the "is reasonBoard registered there?" check
   dryRun?: boolean;
   startCursorList?: boolean; // create Cursor's allowlist file (default: when cursor is named)
 }
 /** Run a command found on the PATH. */
 export type Run = (bin: string, args: string[]) => { ok: boolean; out: string };
-/** The command that starts the arqui server, for the registration. */
+/** The command that starts the reasonBoard server, for the registration. */
 export type Launch = { command: string; args: string[] };
 export interface AllowResult {
   id: string;
@@ -52,9 +52,9 @@ interface Agent {
   name: string;
   /** Is the agent on this machine? */
   installed: (w: Where) => boolean;
-  /** Register arqui for the user. Called only when it isn't registered; throws when it can't. */
+  /** Register reasonBoard for the user. Called only when it isn't registered; throws when it can't. */
   register: (w: Where, l: Launch) => void;
-  /** Is arqui registered for the user? Project-level registrations aren't searched. */
+  /** Is reasonBoard registered for the user? Project-level registrations aren't searched. */
   registered: (w: Where) => boolean;
   file: (w: Where) => string;
   /** The file's new text (the same text: the rule is already there), or why it takes a manual step. */
@@ -122,12 +122,12 @@ function write(file: string, text: string): void {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, text);
 }
-/** Add arqui's entry to the servers at `path` of a JSON settings file. */
+/** Add reasonBoard's entry to the servers at `path` of a JSON settings file. */
 function addServer(file: string, path: JSONPath, entry: unknown): void {
   const text = read(file);
   const servers = at(parseJson(text), path);
   if (servers !== undefined && (typeof servers !== 'object' || servers === null || Array.isArray(servers))) throw new Error(`"${path.join('.')}" is not an object, so the file was left as it is`);
-  write(file, set(text || '{}\n', [...path, 'arqui'], entry));
+  write(file, set(text || '{}\n', [...path, 'reasonboard'], entry));
 }
 
 // ---------- the agents ----------
@@ -144,19 +144,19 @@ const clineFile = (w: Where) => w.env.CLINE_MCP_SETTINGS_PATH || join(w.home, '.
 const zedFile = (w: Where) =>
   w.platform === 'win32' ? join(w.env.APPDATA || join(w.home, 'AppData', 'Roaming'), 'Zed', 'settings.json') : join(w.home, '.config', 'zed', 'settings.json');
 const codexFile = (w: Where) => join(w.env.CODEX_HOME || join(w.home, '.codex'), 'config.toml');
-const CODEX_TABLE = /^[ \t]*\[[ \t]*mcp_servers[ \t]*\.[ \t]*(?:arqui|"arqui"|'arqui')[ \t]*\][ \t]*(?:#.*)?$/m;
-const NOT_IN_FILE = 'arqui is not registered in this file: register it first';
+const CODEX_TABLE = /^[ \t]*\[[ \t]*mcp_servers[ \t]*\.[ \t]*(?:reasonboard|"reasonboard"|'reasonboard')[ \t]*\][ \t]*(?:#.*)?$/m;
+const NOT_IN_FILE = 'reasonBoard is not registered in this file: register it first';
 
 const AGENTS: Agent[] = [
   {
     id: 'antigravity',
     name: 'Antigravity CLI',
     installed: (w) => onPath(w, 'agy') || existsSync(join(w.home, '.gemini', 'antigravity-cli')),
-    registered: (w) => has(antigravityMcp(w), ['mcpServers', 'arqui']),
+    registered: (w) => has(antigravityMcp(w), ['mcpServers', 'reasonboard']),
     // eager: otherwise the model sees only the tool's name, not when to use it
     register: (w, l) => addServer(antigravityMcp(w), ['mcpServers'], { ...l, tools: { request_decision: { eager: true } } }),
     file: (w) => join(w.home, '.gemini', 'antigravity-cli', 'settings.json'),
-    edit: (t) => addToList(t, ['permissions', 'allow'], ['mcp(arqui/*)']),
+    edit: (t) => addToList(t, ['permissions', 'allow'], ['mcp(reasonboard/*)']),
   },
   {
     id: 'claude',
@@ -164,20 +164,20 @@ const AGENTS: Agent[] = [
     installed: (w) => onPath(w, 'claude'),
     // Its own command: ~/.claude.json is rewritten all the time by running sessions, so editing it could lose data.
     register: (w, l) => {
-      const r = w.run('claude', ['mcp', 'add', '--scope', 'user', 'arqui', '--', l.command, ...l.args]);
+      const r = w.run('claude', ['mcp', 'add', '--scope', 'user', 'reasonboard', '--', l.command, ...l.args]);
       if (!r.ok) throw new Error(`"claude mcp add" failed: ${r.out.slice(0, 300)}`);
     },
     registered: (w) => {
       const file = w.env.CLAUDE_CONFIG_DIR ? join(w.env.CLAUDE_CONFIG_DIR, '.claude.json') : join(w.home, '.claude.json');
       try {
         const c = parseJson(read(file));
-        return !!c.mcpServers?.arqui || Object.values<any>(c.projects ?? {}).some((p) => p?.mcpServers?.arqui);
+        return !!c.mcpServers?.reasonboard || Object.values<any>(c.projects ?? {}).some((p) => p?.mcpServers?.reasonboard);
       } catch {
         return false;
       }
     },
     file: (w) => join(claudeDir(w), 'settings.json'),
-    edit: (t) => addToList(t, ['permissions', 'allow'], ['mcp__arqui__*']),
+    edit: (t) => addToList(t, ['permissions', 'allow'], ['mcp__reasonboard__*']),
   },
   {
     id: 'codex',
@@ -186,14 +186,14 @@ const AGENTS: Agent[] = [
     register: (w, l) => {
       const file = codexFile(w);
       const text = read(file);
-      if (/^[ \t]*(?:\[[ \t]*mcp_servers[ \t]*\]|mcp_servers[ \t]*[.=])/m.test(text)) throw new Error('it writes mcp_servers in a form arqui does not edit: run "codex mcp add" instead');
+      if (/^[ \t]*(?:\[[ \t]*mcp_servers[ \t]*\]|mcp_servers[ \t]*[.=])/m.test(text)) throw new Error('it writes mcp_servers in a form reasonBoard does not edit: run "codex mcp add" instead');
       const eol = text.includes('\r\n') ? '\r\n' : '\n';
-      const table = ['[mcp_servers.arqui]', `command = ${JSON.stringify(l.command)}`, `args = [${l.args.map((a) => JSON.stringify(a)).join(', ')}]`, ''].join(eol);
+      const table = ['[mcp_servers.reasonboard]', `command = ${JSON.stringify(l.command)}`, `args = [${l.args.map((a) => JSON.stringify(a)).join(', ')}]`, ''].join(eol);
       write(file, text.trim() ? `${text.replace(/\s*$/, '')}${eol}${eol}${table}` : table);
     },
     registered: (w) => CODEX_TABLE.test(read(codexFile(w))),
     file: codexFile,
-    // TOML: one line in arqui's own table. No parser needed, and the rest of the file isn't touched.
+    // TOML: one line in reasonBoard's own table. No parser needed, and the rest of the file isn't touched.
     edit: (t) => {
       const head = CODEX_TABLE.exec(t);
       if (!head) return { manual: NOT_IN_FILE };
@@ -210,26 +210,26 @@ const AGENTS: Agent[] = [
     id: 'cursor',
     name: 'Cursor',
     installed: (w) => onPath(w, 'cursor', 'cursor-agent') || existsSync(join(w.home, '.cursor')),
-    registered: (w) => has(cursorMcp(w), ['mcpServers', 'arqui']),
+    registered: (w) => has(cursorMcp(w), ['mcpServers', 'reasonboard']),
     register: (w, l) => addServer(cursorMcp(w), ['mcpServers'], l),
     file: (w) => join(w.home, '.cursor', 'permissions.json'),
     // The list in this file REPLACES the one kept in Cursor's settings: starting it could undo approvals.
     edit: (t, w) =>
       w.startCursorList || parseJson(t).mcpAllowlist !== undefined
-        ? addToList(t, ['mcpAllowlist'], ['arqui:*'])
-        : { manual: 'add "arqui:*" to the MCP allowlist in its settings, or run "arqui allow cursor" to start a list in ~/.cursor/permissions.json, which replaces that one' },
+        ? addToList(t, ['mcpAllowlist'], ['reasonboard:*'])
+        : { manual: 'add "reasonboard:*" to the MCP allowlist in its settings, or run "reasonboard allow cursor" to start a list in ~/.cursor/permissions.json, which replaces that one' },
   },
   {
     id: 'gemini',
     name: 'Gemini CLI',
     installed: (w) => onPath(w, 'gemini'), // ~/.gemini alone may be Antigravity's
     register: (w, l) => addServer(geminiFile(w), ['mcpServers'], l),
-    registered: (w) => has(geminiFile(w), ['mcpServers', 'arqui']),
+    registered: (w) => has(geminiFile(w), ['mcpServers', 'reasonboard']),
     file: geminiFile,
     edit: (t) => {
-      const server = at(parseJson(t), ['mcpServers', 'arqui']);
+      const server = at(parseJson(t), ['mcpServers', 'reasonboard']);
       if (!server) return { manual: NOT_IN_FILE };
-      return server.trust === true ? t : set(t, ['mcpServers', 'arqui', 'trust'], true);
+      return server.trust === true ? t : set(t, ['mcpServers', 'reasonboard', 'trust'], true);
     },
   },
   {
@@ -237,20 +237,20 @@ const AGENTS: Agent[] = [
     name: 'Cline CLI',
     installed: (w) => onPath(w, 'cline') || existsSync(clineFile(w)),
     register: (w, l) => addServer(clineFile(w), ['mcpServers'], l),
-    registered: (w) => has(clineFile(w), ['mcpServers', 'arqui']),
+    registered: (w) => has(clineFile(w), ['mcpServers', 'reasonboard']),
     file: clineFile,
-    edit: (t) => (at(parseJson(t), ['mcpServers', 'arqui']) ? addToList(t, ['mcpServers', 'arqui', 'autoApprove'], TOOLS) : { manual: NOT_IN_FILE }),
+    edit: (t) => (at(parseJson(t), ['mcpServers', 'reasonboard']) ? addToList(t, ['mcpServers', 'reasonboard', 'autoApprove'], TOOLS) : { manual: NOT_IN_FILE }),
   },
   {
     id: 'zed',
     name: 'Zed',
     installed: (w) => onPath(w, 'zed', 'zeditor') || existsSync(zedFile(w)),
     register: (w, l) => addServer(zedFile(w), ['context_servers'], { ...l, env: {} }),
-    registered: (w) => has(zedFile(w), ['context_servers', 'arqui']),
+    registered: (w) => has(zedFile(w), ['context_servers', 'reasonboard']),
     file: zedFile,
     edit: (t) => {
       for (const tool of TOOLS) {
-        const path = ['agent', 'tool_permissions', 'tools', `mcp:arqui:${tool}`, 'default'];
+        const path = ['agent', 'tool_permissions', 'tools', `mcp:reasonboard:${tool}`, 'default'];
         if (at(parseJson(t), path) !== 'allow') t = set(t || '{}\n', path, 'allow');
       }
       return t;
@@ -260,7 +260,7 @@ const AGENTS: Agent[] = [
     id: 'opencode',
     name: 'OpenCode',
     installed: (w) => onPath(w, 'opencode') || existsSync(openCodeFile(w)),
-    registered: (w) => has(openCodeFile(w), ['mcp', 'arqui']) || has(openCodeFile(w), ['mcp', 'servers', 'arqui']),
+    registered: (w) => has(openCodeFile(w), ['mcp', 'reasonboard']) || has(openCodeFile(w), ['mcp', 'servers', 'reasonboard']),
     // Version 2 moved the servers from "mcp" to "mcp.servers".
     register: (w, l) => {
       const file = openCodeFile(w);
@@ -272,7 +272,7 @@ const AGENTS: Agent[] = [
     // It allows tools by default, so there is no rule to add.
     edit: (t) => {
       const c = parseJson(t);
-      return c.permission === undefined && c.permissions === undefined ? t : { manual: 'it allows tools by default, but this file has permission rules of your own: check that they allow "arqui_*"' };
+      return c.permission === undefined && c.permissions === undefined ? t : { manual: 'it allows tools by default, but this file has permission rules of your own: check that they allow "reasonboard_*"' };
     },
   },
 ];
@@ -300,10 +300,10 @@ export function allow(o: AllowOptions = {}): AllowResult[] {
   });
 }
 
-const HELP = `Usage: arqui allow [agent...] [--dry-run]
+const HELP = `Usage: reasonboard allow [agent...] [--dry-run]
 
-Lets your coding agents use arqui's tools without asking each time, by adding a rule to their user settings.
-Without names: every agent below that has arqui registered. Agents: ${AGENT_IDS.join(', ')}`;
+Lets your coding agents use reasonBoard's tools without asking each time, by adding a rule to their user settings.
+Without names: every agent below that has reasonBoard registered. Agents: ${AGENT_IDS.join(', ')}`;
 
 /** The command line. Returns the exit code. */
 export function allowCommand(args: string[]): number {
@@ -318,7 +318,7 @@ export function allowCommand(args: string[]): number {
   const label = { added: dryRun ? 'would be added' : 'allowed', already: 'already allowed', manual: 'needs you', error: 'not changed', 'not-registered': '' };
   for (const r of results) if (r.status !== 'not-registered') console.log(`${r.name}: ${label[r.status]}${r.detail ? `: ${r.detail}` : ''}\n  ${r.file}`);
   const skipped = results.filter((r) => r.status === 'not-registered').map((r) => r.name);
-  if (skipped.length) console.log(`\nSkipped, arqui is not registered there: ${skipped.join(', ')}`);
+  if (skipped.length) console.log(`\nSkipped, reasonBoard is not registered there: ${skipped.join(', ')}`);
   if (results.some((r) => r.status === 'added') && !dryRun) console.log('\nStart a new session in each agent for it to apply.');
   return results.some((r) => r.status === 'error') ? 1 : 0;
 }
