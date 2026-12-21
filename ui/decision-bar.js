@@ -25,7 +25,7 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onClosed }) {
   let sending = false;
 
   const choice = h('select', { id: 'choice', class: 'choice-select', 'aria-labelledby': 'choice-label' });
-  const why = h('textarea', { id: 'why', rows: 2, maxlength: 2000, placeholder: 'Why this option? Optional, recorded in the ADR.' });
+  const why = h('textarea', { id: 'why', rows: 2, maxlength: 2000, placeholder: 'Why this option? (optional)' });
   const later = h('button', { type: 'button', id: 'later', class: 'btn btn-ghost' }, 'Not now');
   const confirm = h('button', { type: 'submit', id: 'confirm', class: 'btn btn-primary', disabled: true }, 'Confirm decision');
   const error = h('p', { id: 'bar-error', class: 'bar-error', role: 'alert', hidden: true });

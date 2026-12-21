@@ -11,7 +11,7 @@
   --accent: #3b5bdb;
   --accent-ink: #ffffff;
   --accent-soft: #edf0fc;
-  --rec-head: #1b2a6b; /* recommendation header: deep in both themes, with white text */
+  --rec-head: #1b2a6b; /* recommendation header and the bar's chosen option: deep in both themes, with white text */
   --rec-label: #d3dbff;
   --rec-bg: #ffffff;
   --rec-ink: #111114;
@@ -293,7 +293,7 @@ h2 { font-size: 18px; letter-spacing: -0.01em; }
   border-top: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); box-shadow: 0 -8px 30px rgb(0 0 0 / 0.08);
 }
 .bar .bar-label { color: var(--accent); }
-.bar-inner { max-width: 1180px; margin: 0 auto; padding: 14px 24px; display: grid; grid-template-columns: minmax(180px, 260px) 1fr auto; gap: 16px; align-items: center; }
+.bar-inner { max-width: 1180px; margin: 0 auto; padding: 14px 24px; display: grid; grid-template-columns: minmax(min(310px, 40%), 1fr) minmax(0, 1.3fr) auto; gap: 16px; align-items: center; }
 .bar-choice { margin: 0; display: grid; min-width: 0; }
 .bar-label { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); }
 .choice-select {
@@ -301,6 +301,11 @@ h2 { font-size: 18px; letter-spacing: -0.01em; }
   background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; text-overflow: ellipsis;
 }
 .choice-select:has(option[value=""]:checked) { color: var(--muted); font-weight: 500; }
+/* An option is chosen: it reads as the answer, in the recommendation card's colors. */
+.choice-select:not(:has(option[value=""]:checked)) { padding: 11px 14px; font-size: 17px; font-weight: 700; color: #ffffff; background: var(--rec-head); border: 2px solid var(--rec-line); box-shadow: 0 4px 14px rgb(0 0 0 / 0.2); }
+.choice-select option { background: var(--panel); color: var(--ink); font-size: 14px; font-weight: 500; } /* the open list keeps the page's colors */
+.bar-choice:not(:has(option[value=""]:checked)) .bar-label { font-size: 12px; color: var(--ink); }
+.bar-choice:not(:has(option[value=""]:checked)) .bar-label::before { content: "✓ " / ""; }
 .choice-select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
 .bar-why textarea {
   width: 100%; resize: vertical; min-height: 44px; max-height: 160px; padding: 9px 12px;
