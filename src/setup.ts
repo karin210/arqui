@@ -97,7 +97,7 @@ export async function setupCommand(args: string[], machine: SetupMachine = {}): 
     return 1;
   }
 
-  console.log('reasonboard can be set up in these agents:\n');
+  console.log('reasonBoard can be set up in these agents:\n');
   const width = Math.max(...plan.map((p) => p.name.length)) + 2;
   for (const p of plan) console.log(`  ${p.name.padEnd(width)}${describePlan(p)}`);
   const changes = plan.some((p) => p.register || p.allow === 'added');
