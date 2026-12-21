@@ -24,6 +24,8 @@ Steps 4, 5 and 7 can follow during the beta.
 
 ## 2. Install docs per client, using `npx`
 
+- [ ] Make `npx arqui setup` the main instruction (`docs/README.md`, `docs/configuration.md`): the command exists,
+      today they show it with the path to `dist/index.js`. Run from npx, it registers `npx -y <package name>`.
 - [ ] Snippets for Claude Code, Codex, OpenCode and Antigravity.
 - [ ] Snippets for Cursor, VS Code and Windsurf (the same JSON shape).
 - [ ] A root `README.md`: today there's only `docs/README.md`, and GitHub and npm show the root one.
@@ -57,6 +59,8 @@ Steps 4, 5 and 7 can follow during the beta.
   - [ ] passes `projectRoot`;
   - [ ] sends deep dives in parts;
   - [ ] puts UI on demand on the right page.
+- [ ] Run `arqui setup` and check in each agent that the view opens and no permission prompt appears. So far only
+      Antigravity CLI's rule has been checked in the agent itself; the others follow each agent's documentation.
 - [ ] Codex: check the 60-second tool timeout. Antigravity: check the `"eager": true` setting.
 
 ## 6. Clean up before release

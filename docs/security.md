@@ -61,6 +61,15 @@ Every string in a decision was written by an LLM, which can be influenced by wha
 | **Presence**: each page request carries `x-arqui-presence: <random tab id>:<0 or 1>`, whether that tab has the focus. It's read only on the token-checked status route, and only ever ends a wait early | A page faking presence: at worst the agent stops waiting (`away`) or keeps waiting until the next 45-second slice; it can't make or block a decision |
 | **Context picker** (`ui/picker.js`) only reads the page (`textContent`, `innerText`) and shows what it read with text nodes. While it runs it takes clicks in the capture phase, before the page sees them | Agent text acting through the picker's labels; a click meant for pointing selecting an option or following a link |
 
+## Agent settings
+
+`arqui setup` and `arqui allow` (`src/setup.ts`, `src/allow.ts`) edit the settings of your coding agents: they
+register arqui, and add the rule that stops the agents asking before arqui's tools. It's the only code in arqui
+that writes outside its own folder, and it runs only when someone types the command. `setup` shows the changes
+and asks first: the MCP server never does it, no tool can trigger it, and no agent-sent text reaches it. The rule names
+arqui's tools and nothing else. A file that doesn't parse is left as it is. What the rule gives up is described in
+[Allow arqui's tools once](configuration.md#allow-arquis-tools-once).
+
 ## What the agent receives from the page
 
 Questions typed in the browser are passed to the agent inside `<developer-question>` tags, with an explicit

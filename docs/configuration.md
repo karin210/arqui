@@ -12,6 +12,52 @@ npm install
 npm run build        # compiles src/ to dist/
 ```
 
+## Set up your agents
+
+```bash
+node /absolute/path/to/arqui/dist/index.js setup
+```
+
+It finds the coding agents on this machine, shows what it would change, asks once, and then for each one:
+
+1. **registers arqui** for all your projects (an existing registration is kept as it is);
+2. **allows arqui's tools**, so the agent doesn't ask before every call. See [why that matters](#allow-arquis-tools-once).
+
+It covers Antigravity CLI, Claude Code, Codex, Cursor, Gemini CLI, Cline CLI, Zed and OpenCode. Comments and
+other settings in their files are kept, a file that doesn't parse is left alone, and running it again changes
+nothing. Then start a new session in each agent.
+
+```
+arqui can be set up in these agents:
+
+  Claude Code  already registered, allow its tools
+  Codex        register arqui, allow its tools
+  OpenCode     already registered, its tools are allowed
+
+With its tools allowed, an agent opens and updates the decision view without asking you each time.
+The rule covers only arqui: everything else your agents do is asked as before.
+
+Go ahead? [y/N]
+```
+
+| Option | Effect |
+|---|---|
+| `setup codex zed` | Only the agents you name: `antigravity`, `claude`, `codex`, `cursor`, `gemini`, `cline`, `zed`, `opencode` |
+| `--dry-run` | Show the changes and stop |
+| `--yes` | Don't ask (for scripts) |
+| `--no-allow` | Only register: the agents keep asking before each tool |
+
+Cursor gets a question of its own: the rule goes in a file whose list replaces the one in Cursor's settings.
+
+An agent counts as installed when its command is on the PATH or its settings folder exists. arqui is registered
+as `node <this copy's dist/index.js>`: if you move the folder, remove the old entry and run `setup` again.
+
+**To undo it**, remove the `arqui` server from the agent (`claude mcp remove --scope user arqui` in Claude Code,
+its entry in the settings file elsewhere) and the rule from [the table below](#allow-arquis-tools-once). arqui
+has no command for it, and changes nothing else.
+
+The sections below do the same by hand.
+
 ## Register with Claude Code
 
 ```bash
@@ -72,6 +118,71 @@ Codex ends a tool call after 60 seconds by default (`tool_timeout_sec`). arqui's
 reads a tool's description from disk when it thinks of using it. With it, `request_decision`'s description
 (which says when to open a view) is in front of the model all the time, as in the other clients.
 
+**Cursor** (`~/.cursor/mcp.json`), **Gemini CLI** (`~/.gemini/settings.json`) and **Cline CLI**
+(`~/.cline/data/settings/cline_mcp_settings.json`) use the same shape:
+
+```json
+{
+  "mcpServers": {
+    "arqui": { "command": "node", "args": ["/absolute/path/to/arqui/dist/index.js"] }
+  }
+}
+```
+
+**Zed** calls them `context_servers`, in its `settings.json` (`~/.config/zed/`, or `%APPDATA%\Zed\` on Windows):
+
+```json
+{
+  "context_servers": {
+    "arqui": { "command": "node", "args": ["/absolute/path/to/arqui/dist/index.js"], "env": {} }
+  }
+}
+```
+
+## Allow arqui's tools once
+
+Many clients ask before each MCP tool call. With arqui that is a lot of prompts: while you're in the view, the
+agent calls `wait_decision` again every 45 seconds, and every answer or deep dive is a call too. The prompt
+appears in the client, not in the view, so the agent looks stuck until you go and approve it.
+
+Only you can allow the tools: a server can't do it for itself. `setup` does it, after asking. If you registered
+arqui by hand, this adds only the rule, wherever arqui is registered in your user settings:
+
+```bash
+node /absolute/path/to/arqui/dist/index.js allow
+```
+
+`--dry-run` shows what it would do. Name the agents when arqui is registered only inside a project
+(`allow antigravity claude`).
+
+To do it by hand, this is what it writes:
+
+| Agent | File | Rule |
+|---|---|---|
+| Antigravity CLI | `~/.gemini/antigravity-cli/settings.json` | `"permissions": { "allow": ["mcp(arqui/*)"] }` |
+| Claude Code | `~/.claude/settings.json` | `"permissions": { "allow": ["mcp__arqui__*"] }` |
+| Codex | `~/.codex/config.toml` | `default_tools_approval_mode = "approve"` under `[mcp_servers.arqui]` |
+| Cursor | `~/.cursor/permissions.json` | `"mcpAllowlist": ["arqui:*"]`. This list **replaces** the one in Cursor's settings, so `setup` asks about it separately, and `allow` only starts it when you name `cursor` |
+| Gemini CLI | `~/.gemini/settings.json` | `"trust": true` in `mcpServers.arqui` |
+| Cline CLI | `~/.cline/data/settings/cline_mcp_settings.json` | The five tool names in `autoApprove`, in `mcpServers.arqui` |
+| Zed | `settings.json` | `"mcp:arqui:<tool>": { "default": "allow" }` for each tool, in `agent.tool_permissions.tools` |
+
+Agents the command doesn't cover:
+
+- **OpenCode** allows tools by default: nothing to do, unless your own rules ask.
+- **VS Code, Copilot CLI, the Antigravity app** and others: when the prompt appears, choose the option that
+  remembers the approval instead of allowing it once. It may cover only the tool being asked about, so expect it
+  up to five times.
+
+On a machine managed by a company, an admin policy can override these rules.
+
+The rules use the name `arqui`: if you registered the server under another name, add them by hand.
+
+**What you're allowing:** arqui's tools show a page on your machine and read files of the project; they don't
+write files or run commands. `close_decision` records a choice you made in the chat: with the rule, only the
+agent's own question ("Close the decision view and go with *X*?") stands before it. To keep a prompt there,
+allow the other four by name instead.
+
 ## When the agent opens a view by itself
 
 You don't have to ask for arqui. The agent opens a view when its answer would compare two or more
@@ -116,6 +227,8 @@ claude mcp add --scope user arqui -e ARQUI_TIMEOUT_MS=900000 -- node /absolute/p
 | Progress heartbeat while the agent waits | every 15 s |
 | One wait, at most | 45 s (configurable) |
 | The developer out of the view before the agent stops waiting | never (configurable) |
+| The agent's next call is overdue after "still waiting" (the page says to check its terminal) | 15 s |
+| The agent has been working on a question this long (the page suggests the same) | 60 s |
 | Page status poll | every 2 s |
 | An open decision with no activity and no waiting agent is dropped | after 2 h |
 | A settled decision stays viewable | 10 min |

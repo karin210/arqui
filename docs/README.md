@@ -28,6 +28,7 @@ developer ──asks──▶ agent ──request_decision──▶ arqui ──
 | **The developer decides** | The agent's recommendation is shown but never preselected. Only you decide: with a click in the browser, or by answering in the agent's chat, which it confirms with you before closing the view. |
 | **Answer in the view or the chat** | The agent waits on the view while you decide, wherever you go meanwhile. To talk to it in its chat, press Esc (it tells you so before waiting). In the chat, your decision is confirmed before the view closes; anything else is answered, each reply ending with a line saying the view is paused, and the agent goes back to it when you say "continue". No call waits longer than 45 seconds, under any client's tool-call limit. |
 | **Stop task** | One button tells the agent to stop working on the task entirely. |
+| **One-command setup** | `arqui setup` registers arqui in the coding agents on your machine and lets them use its tools without asking each time, after one question. See [Configuration](configuration.md#set-up-your-agents). |
 | **Local and private** | Everything runs on `127.0.0.1`, behind a per-decision secret token and a strict security policy. |
 
 ## Documentation
@@ -41,7 +42,7 @@ developer ──asks──▶ agent ──request_decision──▶ arqui ──
 | [Discussion](discussion.md) | How questions, answers, revisions and cancelling work |
 | [Deep dive](deep-dive.md) | The per-option deep-dive pages and what they show |
 | [Security](security.md) | The security model and why each measure exists |
-| [Configuration](configuration.md) | Installing, registering with Claude Code, environment variables, limits |
+| [Configuration](configuration.md) | Installing, setting up your agents, allowing arqui's tools, environment variables, limits |
 | [Development](development.md) | Scripts, tests, the preview mode, debugging and troubleshooting |
 
 ## Quick start
@@ -49,10 +50,10 @@ developer ──asks──▶ agent ──request_decision──▶ arqui ──
 ```bash
 npm install
 npm run build
-claude mcp add --scope user arqui -- node /absolute/path/to/arqui/dist/index.js
+node dist/index.js setup   # registers arqui in your coding agents and allows its tools, after asking
 ```
 
-Then, in a new Claude Code session inside one of your projects:
+Then, in a new session of your agent (Claude Code, Codex, Antigravity, Cursor…) inside one of your projects:
 
 > I'm not sure whether to keep X or move to Y. What do you think?
 
@@ -69,4 +70,5 @@ See [Development](development.md#preview-mode).
 | Decision schema, local server, browser handoff, view, discussion, deep dives | Done |
 | ADR generation and structured tool output | Planned: tool results are plain text for now |
 | The agent opens a view by itself when its answer compares engineering paths | Done (server instructions and the tool description; see [Configuration](configuration.md#when-the-agent-opens-a-view-by-itself)) |
+| Setup in eight coding agents with one command (`arqui setup`) | Done |
 | Packaging for `npx` | Planned |

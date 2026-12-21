@@ -7,7 +7,8 @@
 | `npm run build` | Compile `src/` to `dist/` |
 | `npm run dev` | Compile on every change (`tsc --watch`) |
 | `npm run preview -- [payload.json] [--no-open] [--layout=a\|b]` | Open the decision view without an agent (see below) |
-| `npm test` | Run the three smoke suites |
+| `npm test` | Run the four smoke suites |
+| `node dist/index.js setup --dry-run` | Show what `arqui setup` would change on this machine, without changing it |
 | `node scripts/call.mjs <payload.json> [tool]` | Start the server, call one tool, print the result |
 | `node scripts/call.mjs --list` | Print the tools and their generated JSON Schemas |
 
@@ -44,16 +45,33 @@ page**. Changes to `src/` need `npm run build` and a restart of the preview.
 
 ## Tests
 
-`npm test` runs three suites against the built code. Build first.
+`npm test` runs four suites against the built code. Build first.
 
 | Suite | Covers |
 |---|---|
 | `scripts/smoke-http.mjs` | Tokens, Host check, CSP, assets, path traversal, expiry, no HTML assignment in the page code |
+| `scripts/smoke-setup.mjs` | `arqui setup` and `arqui allow` on a throwaway home folder: each agent's registration and rule, existing settings and comments kept, broken files left alone |
 | `scripts/smoke-handoff.mjs` | Choose, cancel, timeout, a cancelled call leaving the view open, progress heartbeats, CSRF checks, first-outcome-wins, short waits ("still waiting"), presence (leaving the view, never looking at it), `close_decision` |
 | `scripts/smoke-threads.mjs` | The discussion: queueing, reminders, revisions and their guardrails, limits, auto-named topics, cancelling messages, stop, deep dives (per-option pages, every block kind, files, sent in parts), the decision page overview, patches, option diagrams built from changes, suggested questions, references, and UI on demand (the page a question was asked on, additions to a deep dive or the overview) |
 
 They play both sides: the developer with raw HTTP requests, like the page, and the agent through the same
 functions the MCP tools use.
+
+## Adding a coding agent to `setup`
+
+Each agent is one entry in `AGENTS` (`src/allow.ts`):
+
+| Field | What it says |
+|---|---|
+| `installed` | Whether the agent is on this machine: its command (`onPath`) or its settings folder |
+| `registered` | Whether arqui is already one of its servers |
+| `register` | How to add it. `addServer` covers JSON settings; use the agent's own command if it rewrites its file while running, as Claude Code does |
+| `file`, `edit` | Where the "allow arqui's tools" rule goes, and the file's new text. Return the same text when the rule is there, or `{ manual }` when the developer has to do it |
+
+Use the formats in the agent's own documentation, and allow only arqui: never turn on a global auto-approve.
+Then add a case to `scripts/smoke-setup.mjs`, and the agent to the lists in
+[Configuration](configuration.md#set-up-your-agents). The tests never touch your own settings; when trying
+`setup` by hand, use `--dry-run`.
 
 ## Talking to the server by hand
 
@@ -99,6 +117,10 @@ tell whether the agent actually called arqui.
 | The browser doesn't open | Headless machine, or `ARQUI_NO_OPEN` is set. Open the URL from the first progress message |
 | A tool that exists isn't listed | Claude Code cached the tool list. Reconnect with `/mcp` |
 | The agent stops waiting while you're away from the page | `ARQUI_AWAY_GRACE_MS` is set: that frees its chat for your answer. Write to it when you're back (even "continue"), or unset it |
+| The view says "Agent not responding", or the client asks for permission again and again | The client asks before each arqui call. [Allow the tools once](configuration.md#allow-arquis-tools-once) |
+| `setup` doesn't find an agent | Its command isn't on the PATH and it has no settings folder yet. Start the agent once, or name it: `setup codex` |
+| `setup` says a file is not valid JSON | Fix the file first: arqui leaves it alone rather than risk your settings |
+| The agent still asks after `setup` | Start a new session. If it still asks, one of your own `ask` or `deny` rules, or a company policy, comes first |
 | Your client ends arqui's tool calls with a timeout | Its tool-call limit is below 45 s. Lower `ARQUI_WAIT_SLICE_MS` under it |
 | `npm run preview` fails with a module or import error | Run `npm run build`: the preview runs the compiled code in `dist/` |
 | **Download PNG** saves an `.svg` file instead | The browser refuses to read back a canvas drawn from a `<foreignObject>` (older Safari). The SVG is the same picture: open it in a browser, or use Chrome, Edge or Firefox for PNGs |

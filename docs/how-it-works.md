@@ -100,7 +100,8 @@ While a decision is open, the agent is in one of three states:
   set), so the wait ended and the agent's chat is free. Questions and clicks in the view wait for its next
   `wait_decision`, which it calls when you say "continue". Until then each of its replies ends with a line
   saying the view is paused. Your decision in the chat: it asks before closing the view. The page shows
-  the agent away too when a wait returned "still waiting" and it didn't call again within 15 seconds.
+  the agent as not responding when a wait returned "still waiting" and it didn't call again within 15 seconds:
+  its client may be asking for permission (`expectCall`, `src/store.ts`).
 
 ## Source map
 
@@ -110,6 +111,8 @@ While a decision is open, the agent is in one of three states:
 | `src/schema.ts` | zod schemas: the decision request, submissions, developer messages, `continue_decision` input |
 | `src/blocks.ts` | The deep-dive block catalog: each kind's schema and the spec the agent is sent, the page structure, validation |
 | `src/common.ts` | Shared schema pieces: ids, change marks, graph checks, project paths |
+| `src/allow.ts` | The coding agents arqui can set up: how arqui is registered in each, and the "don't ask for arqui's tools" rule. `arqui allow` adds the rule. Only runs from the command line |
+| `src/setup.ts` | `arqui setup`: registers arqui and adds the rule in every agent found, after one question |
 | `src/store.ts` | In-memory decisions, threads, outcomes, limits, waiting logic, revisions |
 | `src/handoff.ts` | Opens the decision, opens the browser, heartbeats, `continueDecision` rules |
 | `src/http.ts` | The local HTTP server: routes, security checks, serving the page |

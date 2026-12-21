@@ -1,0 +1,324 @@
+// The coding agents arqui knows how to set up: where each keeps its settings, how arqui is registered
+// there, and the rule that lets it use arqui's tools without asking before every call. `arqui allow` writes
+// the rule where arqui is registered already; `arqui setup` (setup.ts) does both. The developer runs them: a
+// server must not approve itself, so nothing here runs when arqui serves a client.
+// Edits keep the file's comments and everything else in it. A file that doesn't parse is left alone.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { delimiter, dirname, join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { applyEdits, modify, parse, type JSONPath, type ParseError } from 'jsonc-parser';
+
+const TOOLS = ['get_block_catalog', 'request_decision', 'continue_decision', 'wait_decision', 'close_decision'];
+
+export interface Machine {
+  home?: string;
+  env?: NodeJS.ProcessEnv;
+  platform?: NodeJS.Platform;
+  run?: Run;
+}
+export interface AllowOptions extends Machine {
+  only?: string[]; // agent ids; naming one also skips the "is arqui registered there?" check
+  dryRun?: boolean;
+  startCursorList?: boolean; // create Cursor's allowlist file (default: when cursor is named)
+}
+/** Run a command found on the PATH. */
+export type Run = (bin: string, args: string[]) => { ok: boolean; out: string };
+/** The command that starts the arqui server, for the registration. */
+export type Launch = { command: string; args: string[] };
+export interface AllowResult {
+  id: string;
+  name: string;
+  status: 'added' | 'already' | 'not-registered' | 'manual' | 'error';
+  file?: string;
+  detail?: string;
+}
+
+export interface Where {
+  home: string;
+  env: NodeJS.ProcessEnv;
+  platform: NodeJS.Platform;
+  run: Run;
+  startCursorList: boolean;
+}
+export function where(m: Machine, startCursorList = false): Where {
+  const env = m.env ?? process.env;
+  const platform = m.platform ?? process.platform;
+  return { home: m.home ?? homedir(), env, platform, startCursorList, run: m.run ?? ((bin, args) => runCommand(bin, args, env, platform)) };
+}
+
+interface Agent {
+  id: string;
+  name: string;
+  /** Is the agent on this machine? */
+  installed: (w: Where) => boolean;
+  /** Register arqui for the user. Called only when it isn't registered; throws when it can't. */
+  register: (w: Where, l: Launch) => void;
+  /** Is arqui registered for the user? Project-level registrations aren't searched. */
+  registered: (w: Where) => boolean;
+  file: (w: Where) => string;
+  /** The file's new text (the same text: the rule is already there), or why it takes a manual step. */
+  edit: (text: string, w: Where) => string | { manual: string };
+}
+
+// ---------- commands ----------
+function findCommand(bin: string, env: NodeJS.ProcessEnv, platform: NodeJS.Platform): string | undefined {
+  const exts = platform === 'win32' ? ['.exe', '.cmd', '.bat'] : [''];
+  for (const dir of (env.PATH ?? env.Path ?? '').split(delimiter))
+    for (const ext of exts) if (dir && existsSync(join(dir, bin + ext))) return join(dir, bin + ext);
+  return undefined;
+}
+function runCommand(bin: string, args: string[], env: NodeJS.ProcessEnv, platform: NodeJS.Platform): { ok: boolean; out: string } {
+  const full = findCommand(bin, env, platform);
+  if (!full) return { ok: false, out: `${bin} is not on the PATH` };
+  const opts = { env, encoding: 'utf8' as const, timeout: 30_000, windowsHide: true };
+  let r;
+  if (/\.(cmd|bat)$/i.test(full)) {
+    // Batch files only run through cmd.exe: quote every part, and refuse what quotes don't protect.
+    if ([full, ...args].some((a) => /["%!\r\n]/.test(a))) return { ok: false, out: `a path has a character cmd.exe can't take safely` };
+    r = spawnSync([full, ...args].map((a) => `"${a}"`).join(' '), { ...opts, shell: true });
+  } else r = spawnSync(full, args, opts);
+  return { ok: r.status === 0, out: `${r.stdout ?? ''}${r.stderr ?? ''}`.trim() || (r.error?.message ?? '') };
+}
+const onPath = (w: Where, ...bins: string[]) => bins.some((b) => findCommand(b, w.env, w.platform));
+
+// ---------- JSON with comments ----------
+const PARSE = { allowTrailingComma: true, allowEmptyContent: true };
+function parseJson(text: string): any {
+  const errors: ParseError[] = [];
+  const value = parse(text, errors, PARSE);
+  if (errors.length || (value !== undefined && (typeof value !== 'object' || value === null || Array.isArray(value))))
+    throw new Error('the file is not valid JSON, so it was left as it is');
+  return value ?? {};
+}
+function set(text: string, path: JSONPath, value: unknown, isArrayInsertion = false): string {
+  const formattingOptions = { insertSpaces: !/^\t/m.test(text), tabSize: /^ {4}\S/m.test(text) && !/^ {2}\S/m.test(text) ? 4 : 2, eol: text.includes('\r\n') ? '\r\n' : '\n' };
+  return applyEdits(text, modify(text, path, value, { formattingOptions, isArrayInsertion }));
+}
+const at = (o: any, path: JSONPath) => path.reduce<any>((v, k) => v?.[k], o);
+
+/** Add values to the list at `path`, creating it if needed. */
+function addToList(text: string, path: JSONPath, values: string[]): string {
+  for (const v of values) {
+    const list = at(parseJson(text), path);
+    if (list !== undefined && !Array.isArray(list)) throw new Error(`"${path.join('.')}" is not a list, so the file was left as it is`);
+    if (list?.includes(v)) continue;
+    text = list ? set(text, [...path, list.length], v, true) : set(text || '{}\n', path, [v]);
+  }
+  return text;
+}
+
+const read = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8').replace(/^\uFEFF/, '') : '');
+function has(file: string, path: JSONPath): boolean {
+  try {
+    return at(parseJson(read(file)), path) !== undefined;
+  } catch {
+    return false;
+  }
+}
+
+function write(file: string, text: string): void {
+  if (!file.endsWith('.toml')) parseJson(text); // never write a file its agent couldn't read
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, text);
+}
+/** Add arqui's entry to the servers at `path` of a JSON settings file. */
+function addServer(file: string, path: JSONPath, entry: unknown): void {
+  const text = read(file);
+  const servers = at(parseJson(text), path);
+  if (servers !== undefined && (typeof servers !== 'object' || servers === null || Array.isArray(servers))) throw new Error(`"${path.join('.')}" is not an object, so the file was left as it is`);
+  write(file, set(text || '{}\n', [...path, 'arqui'], entry));
+}
+
+// ---------- the agents ----------
+const antigravityMcp = (w: Where) => join(w.home, '.gemini', 'config', 'mcp_config.json');
+const cursorMcp = (w: Where) => join(w.home, '.cursor', 'mcp.json');
+function openCodeFile(w: Where): string {
+  const dir = join(w.env.XDG_CONFIG_HOME || join(w.home, '.config'), 'opencode');
+  const jsonc = join(dir, 'opencode.jsonc');
+  return existsSync(jsonc) ? jsonc : join(dir, 'opencode.json');
+}
+const claudeDir = (w: Where) => w.env.CLAUDE_CONFIG_DIR || join(w.home, '.claude');
+const geminiFile = (w: Where) => join(w.home, '.gemini', 'settings.json');
+const clineFile = (w: Where) => w.env.CLINE_MCP_SETTINGS_PATH || join(w.home, '.cline', 'data', 'settings', 'cline_mcp_settings.json');
+const zedFile = (w: Where) =>
+  w.platform === 'win32' ? join(w.env.APPDATA || join(w.home, 'AppData', 'Roaming'), 'Zed', 'settings.json') : join(w.home, '.config', 'zed', 'settings.json');
+const codexFile = (w: Where) => join(w.env.CODEX_HOME || join(w.home, '.codex'), 'config.toml');
+const CODEX_TABLE = /^[ \t]*\[[ \t]*mcp_servers[ \t]*\.[ \t]*(?:arqui|"arqui"|'arqui')[ \t]*\][ \t]*(?:#.*)?$/m;
+const NOT_IN_FILE = 'arqui is not registered in this file: register it first';
+
+const AGENTS: Agent[] = [
+  {
+    id: 'antigravity',
+    name: 'Antigravity CLI',
+    installed: (w) => onPath(w, 'agy') || existsSync(join(w.home, '.gemini', 'antigravity-cli')),
+    registered: (w) => has(antigravityMcp(w), ['mcpServers', 'arqui']),
+    // eager: otherwise the model sees only the tool's name, not when to use it
+    register: (w, l) => addServer(antigravityMcp(w), ['mcpServers'], { ...l, tools: { request_decision: { eager: true } } }),
+    file: (w) => join(w.home, '.gemini', 'antigravity-cli', 'settings.json'),
+    edit: (t) => addToList(t, ['permissions', 'allow'], ['mcp(arqui/*)']),
+  },
+  {
+    id: 'claude',
+    name: 'Claude Code',
+    installed: (w) => onPath(w, 'claude'),
+    // Its own command: ~/.claude.json is rewritten all the time by running sessions, so editing it could lose data.
+    register: (w, l) => {
+      const r = w.run('claude', ['mcp', 'add', '--scope', 'user', 'arqui', '--', l.command, ...l.args]);
+      if (!r.ok) throw new Error(`"claude mcp add" failed: ${r.out.slice(0, 300)}`);
+    },
+    registered: (w) => {
+      const file = w.env.CLAUDE_CONFIG_DIR ? join(w.env.CLAUDE_CONFIG_DIR, '.claude.json') : join(w.home, '.claude.json');
+      try {
+        const c = parseJson(read(file));
+        return !!c.mcpServers?.arqui || Object.values<any>(c.projects ?? {}).some((p) => p?.mcpServers?.arqui);
+      } catch {
+        return false;
+      }
+    },
+    file: (w) => join(claudeDir(w), 'settings.json'),
+    edit: (t) => addToList(t, ['permissions', 'allow'], ['mcp__arqui__*']),
+  },
+  {
+    id: 'codex',
+    name: 'Codex',
+    installed: (w) => onPath(w, 'codex') || existsSync(codexFile(w)),
+    register: (w, l) => {
+      const file = codexFile(w);
+      const text = read(file);
+      if (/^[ \t]*(?:\[[ \t]*mcp_servers[ \t]*\]|mcp_servers[ \t]*[.=])/m.test(text)) throw new Error('it writes mcp_servers in a form arqui does not edit: run "codex mcp add" instead');
+      const eol = text.includes('\r\n') ? '\r\n' : '\n';
+      const table = ['[mcp_servers.arqui]', `command = ${JSON.stringify(l.command)}`, `args = [${l.args.map((a) => JSON.stringify(a)).join(', ')}]`, ''].join(eol);
+      write(file, text.trim() ? `${text.replace(/\s*$/, '')}${eol}${eol}${table}` : table);
+    },
+    registered: (w) => CODEX_TABLE.test(read(codexFile(w))),
+    file: codexFile,
+    // TOML: one line in arqui's own table. No parser needed, and the rest of the file isn't touched.
+    edit: (t) => {
+      const head = CODEX_TABLE.exec(t);
+      if (!head) return { manual: NOT_IN_FILE };
+      const start = head.index + head[0].length;
+      const next = /^[ \t]*\[/m.exec(t.slice(start));
+      const end = next ? start + next.index : t.length;
+      const body = t.slice(start, end);
+      const key = /^([ \t]*default_tools_approval_mode[ \t]*=[ \t]*)(?:"[^"\r\n]*"|'[^'\r\n]*')/m;
+      if (key.test(body)) return t.slice(0, start) + body.replace(key, '$1"approve"') + t.slice(end);
+      return `${t.slice(0, start)}${t.includes('\r\n') ? '\r\n' : '\n'}default_tools_approval_mode = "approve"${t.slice(start)}`;
+    },
+  },
+  {
+    id: 'cursor',
+    name: 'Cursor',
+    installed: (w) => onPath(w, 'cursor', 'cursor-agent') || existsSync(join(w.home, '.cursor')),
+    registered: (w) => has(cursorMcp(w), ['mcpServers', 'arqui']),
+    register: (w, l) => addServer(cursorMcp(w), ['mcpServers'], l),
+    file: (w) => join(w.home, '.cursor', 'permissions.json'),
+    // The list in this file REPLACES the one kept in Cursor's settings: starting it could undo approvals.
+    edit: (t, w) =>
+      w.startCursorList || parseJson(t).mcpAllowlist !== undefined
+        ? addToList(t, ['mcpAllowlist'], ['arqui:*'])
+        : { manual: 'add "arqui:*" to the MCP allowlist in its settings, or run "arqui allow cursor" to start a list in ~/.cursor/permissions.json, which replaces that one' },
+  },
+  {
+    id: 'gemini',
+    name: 'Gemini CLI',
+    installed: (w) => onPath(w, 'gemini'), // ~/.gemini alone may be Antigravity's
+    register: (w, l) => addServer(geminiFile(w), ['mcpServers'], l),
+    registered: (w) => has(geminiFile(w), ['mcpServers', 'arqui']),
+    file: geminiFile,
+    edit: (t) => {
+      const server = at(parseJson(t), ['mcpServers', 'arqui']);
+      if (!server) return { manual: NOT_IN_FILE };
+      return server.trust === true ? t : set(t, ['mcpServers', 'arqui', 'trust'], true);
+    },
+  },
+  {
+    id: 'cline',
+    name: 'Cline CLI',
+    installed: (w) => onPath(w, 'cline') || existsSync(clineFile(w)),
+    register: (w, l) => addServer(clineFile(w), ['mcpServers'], l),
+    registered: (w) => has(clineFile(w), ['mcpServers', 'arqui']),
+    file: clineFile,
+    edit: (t) => (at(parseJson(t), ['mcpServers', 'arqui']) ? addToList(t, ['mcpServers', 'arqui', 'autoApprove'], TOOLS) : { manual: NOT_IN_FILE }),
+  },
+  {
+    id: 'zed',
+    name: 'Zed',
+    installed: (w) => onPath(w, 'zed', 'zeditor') || existsSync(zedFile(w)),
+    register: (w, l) => addServer(zedFile(w), ['context_servers'], { ...l, env: {} }),
+    registered: (w) => has(zedFile(w), ['context_servers', 'arqui']),
+    file: zedFile,
+    edit: (t) => {
+      for (const tool of TOOLS) {
+        const path = ['agent', 'tool_permissions', 'tools', `mcp:arqui:${tool}`, 'default'];
+        if (at(parseJson(t), path) !== 'allow') t = set(t || '{}\n', path, 'allow');
+      }
+      return t;
+    },
+  },
+  {
+    id: 'opencode',
+    name: 'OpenCode',
+    installed: (w) => onPath(w, 'opencode') || existsSync(openCodeFile(w)),
+    registered: (w) => has(openCodeFile(w), ['mcp', 'arqui']) || has(openCodeFile(w), ['mcp', 'servers', 'arqui']),
+    // Version 2 moved the servers from "mcp" to "mcp.servers".
+    register: (w, l) => {
+      const file = openCodeFile(w);
+      const v2 = has(file, ['mcp', 'servers']) || Number(/(\d+)\.\d+\.\d+/.exec(w.run('opencode', ['--version']).out)?.[1] ?? 1) >= 2;
+      const entry = { type: 'local', command: [l.command, ...l.args] };
+      addServer(file, v2 ? ['mcp', 'servers'] : ['mcp'], v2 ? entry : { ...entry, enabled: true });
+    },
+    file: openCodeFile,
+    // It allows tools by default, so there is no rule to add.
+    edit: (t) => {
+      const c = parseJson(t);
+      return c.permission === undefined && c.permissions === undefined ? t : { manual: 'it allows tools by default, but this file has permission rules of your own: check that they allow "arqui_*"' };
+    },
+  },
+];
+export { AGENTS };
+export const AGENT_IDS = AGENTS.map((a) => a.id);
+
+export function allow(o: AllowOptions = {}): AllowResult[] {
+  const only = o.only ?? [];
+  return AGENTS.filter((a) => !only.length || only.includes(a.id)).map((a): AllowResult => {
+    const named = only.includes(a.id);
+    const w = where(o, o.startCursorList ?? named);
+    const file = a.file(w);
+    const base = { id: a.id, name: a.name, file };
+    if (!named && !a.registered(w)) return { ...base, status: 'not-registered' };
+    try {
+      const before = read(file);
+      const after = a.edit(before, w);
+      if (typeof after !== 'string') return { ...base, status: 'manual', detail: after.manual };
+      if (after === before) return { ...base, status: 'already' };
+      if (!o.dryRun) write(file, after);
+      return { ...base, status: 'added' };
+    } catch (e) {
+      return { ...base, status: 'error', detail: e instanceof Error ? e.message : String(e) };
+    }
+  });
+}
+
+const HELP = `Usage: arqui allow [agent...] [--dry-run]
+
+Lets your coding agents use arqui's tools without asking each time, by adding a rule to their user settings.
+Without names: every agent below that has arqui registered. Agents: ${AGENT_IDS.join(', ')}`;
+
+/** The command line. Returns the exit code. */
+export function allowCommand(args: string[]): number {
+  const only = args.filter((a) => !a.startsWith('-'));
+  const unknown = [...only.filter((a) => !AGENT_IDS.includes(a)), ...args.filter((a) => a.startsWith('-') && !['--dry-run', '--help', '-h'].includes(a))];
+  if (unknown.length || args.includes('--help') || args.includes('-h')) {
+    console.log(unknown.length ? `Unknown: ${unknown.join(', ')}\n\n${HELP}` : HELP);
+    return unknown.length ? 1 : 0;
+  }
+  const dryRun = args.includes('--dry-run');
+  const results = allow({ only, dryRun });
+  const label = { added: dryRun ? 'would be added' : 'allowed', already: 'already allowed', manual: 'needs you', error: 'not changed', 'not-registered': '' };
+  for (const r of results) if (r.status !== 'not-registered') console.log(`${r.name}: ${label[r.status]}${r.detail ? `: ${r.detail}` : ''}\n  ${r.file}`);
+  const skipped = results.filter((r) => r.status === 'not-registered').map((r) => r.name);
+  if (skipped.length) console.log(`\nSkipped, arqui is not registered there: ${skipped.join(', ')}`);
+  if (results.some((r) => r.status === 'added') && !dryRun) console.log('\nStart a new session in each agent for it to apply.');
+  return results.some((r) => r.status === 'error') ? 1 : 0;
+}
