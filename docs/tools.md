@@ -11,6 +11,10 @@ Esc, which the agent tells them before it starts waiting. After that it answers 
 reply with a line saying the view is paused, until they say "continue". See
 [Answering in the chat](discussion.md#answering-in-the-chat).
 
+Every tool is annotated as non-destructive and closed-world, and all but `close_decision` as read-only, for
+clients that decide by that whether to ask first. Many ask anyway: see
+[Allow arqui's tools once](configuration.md#allow-arquis-tools-once).
+
 ## `get_block_catalog`
 
 No input. Returns the formats of every block kind, hints on which blocks suit which kind of decision, and how

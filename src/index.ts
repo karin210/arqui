@@ -65,6 +65,12 @@ export const INSTRUCTIONS =
   'If an arqui tool call fails because the server stopped or disconnected while a decision is open, tell the developer ' +
   'in the chat that the decision view has stopped and ask for their choice there; never assume one.';
 
+// What the tools do, for clients that decide by it whether to ask the developer first. Left out, the
+// protocol's defaults say the worst (destructive, open world). They only show and update a page served on
+// this machine: no files written, nothing sent anywhere. close_decision isn't read-only: it records a decision.
+const SAFE = { destructiveHint: false, openWorldHint: false };
+const VIEW_ONLY = { ...SAFE, readOnlyHint: true };
+
 function createServer(): McpServer {
   const server = new McpServer({ name: 'arqui', version: '0.1.0' }, { instructions: INSTRUCTIONS });
 
@@ -75,6 +81,7 @@ function createServer(): McpServer {
         'The block formats for composing arqui pages: the decision page overview (request_decision.overview) and the deep dives. ' +
         'Call it once before request_decision when the decision is worth more than the option cards, the criteria matrix and the diagram.',
       inputSchema: z.object({}),
+      annotations: VIEW_ONLY,
     },
     async () => {
       catalogFetchedAt = Date.now();
@@ -104,6 +111,7 @@ function createServer(): McpServer {
         'THESE options: trees, sequences, metrics, data models...) with the formats from get_block_catalog; what applies whatever is chosen (prerequisites, setup) goes above the cards with placement "before". ' +
         NO_TIME_ESTIMATES,
       inputSchema: DecisionRequest,
+      annotations: VIEW_ONLY,
     },
     async (req, ctx) => {
       // The project the agent researched: deep dives read, and editor links open, that folder's files.
@@ -131,6 +139,7 @@ function createServer(): McpServer {
         'options (patch existing ones, add new ones, never remove), then keep waiting. Call it only after a result with status ' +
         '"question"; that result says what to send. Returns the next result. You can never choose an option for the developer.',
       inputSchema: ContinueDecision,
+      annotations: VIEW_ONLY,
     },
     async (input, ctx) => {
       const r = await continueDecision(input, waitOptions(ctx as unknown as Ctx));
@@ -149,6 +158,7 @@ function createServer(): McpServer {
         'instructions), without waiting. If it is their decision, ask "Close the decision view and go with <option>?" and ' +
         'call close_decision after a yes instead. Returns the same results as request_decision.',
       inputSchema: WaitDecision,
+      annotations: VIEW_ONLY,
     },
     async (input, ctx) => {
       const r = await waitDecision(input.decisionId, waitOptions(ctx as unknown as Ctx));
@@ -165,6 +175,7 @@ function createServer(): McpServer {
         '"Close the decision view and go with <option>?" and they said yes. optionId for their choice, or declined: true if ' +
         'they decline to choose. Never on your own judgment: only the developer decides.',
       inputSchema: CloseDecision,
+      annotations: { ...SAFE, readOnlyHint: false },
     },
     async (input) => {
       const r = closeDecision(input);
