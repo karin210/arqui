@@ -43,6 +43,8 @@ This is a beta: the tools and settings may still change between versions.
 - Over plain SSH, or without a desktop, the page doesn't open by itself: see
   [Remote machines](docs/configuration.md#macos-linux-wsl-and-remote-machines).
 - On WSL, links to project files don't open an editor on Windows yet.
+- On macOS and on a Linux desktop, only the automated tests have run: opening the browser and the editor links haven't been
+  checked by hand there yet. If the page doesn't open, the agent has its link.
 
 ## Reporting a problem
 

@@ -42,7 +42,7 @@ Steps 4, 5 and 7 can follow during the beta.
       read from the parent processes.
 - [x] `projectRoot`: the home folder check ignores case only on Windows and macOS.
 - [x] Remote and headless machines: documented in `docs/configuration.md`.
-- [ ] **By hand, on a Mac and on a Linux desktop:**
+- [ ] **By hand, on a Mac and on a Linux desktop** (after the launch; the README lists it as a known limitation):
   - [ ] the browser opens;
   - [ ] a project file link opens the editor at the right line;
   - [ ] the editor is detected when the agent runs in its terminal.
