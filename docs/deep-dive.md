@@ -106,11 +106,11 @@ See [Asking for new UI](discussion.md#asking-for-new-ui).
 
 ## Deciding from a deep dive
 
-The decision bar at the bottom is the same as on the decision page: pick an option, write why, then
+The decision bar at the bottom is the same as on the decision page: pick an option, then
 **Confirm decision** or **Not now**, without going back to the decision page. **Choose this option**, under
 the badges, picks the option this deep dive is about.
 
-The choice and the rationale follow you between tabs: pick on a deep dive and the decision page checks that
+The choice follows you between tabs: pick on a deep dive and the decision page checks that
 card (briefly highlighted), and the other way round. Once you confirm, the bar shows the answer where you
 clicked, and the other tabs of the decision show **Decided: *option***.
 

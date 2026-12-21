@@ -55,11 +55,11 @@ const check = (name, ok, extra = '') => {
   const info = await s.ready;
   const st = await http('GET', `/api/decisions/${info.id}`, { token: info.token });
   check('status is pending before the click', st.json?.status === 'pending');
-  const r = await post(info, 'submit', { optionId: 'jotai', rationale: '  because atoms  ' });
+  const r = await post(info, 'submit', { optionId: 'jotai' });
   check('submit -> 200', r.status === 200, r.text);
   const { outcome } = await s.run;
-  check('outcome decided with option + trimmed rationale',
-    outcome.status === 'decided' && outcome.optionId === 'jotai' && outcome.rationale === 'because atoms', JSON.stringify(outcome));
+  check('outcome decided with the option, from the view',
+    outcome.status === 'decided' && outcome.optionId === 'jotai' && outcome.via === 'view', JSON.stringify(outcome));
   check('status is decided afterwards', (await http('GET', `/api/decisions/${info.id}`, { token: info.token })).json?.status === 'decided');
   const again = await post(info, 'submit', { optionId: 'stay-zustand' });
   check('second submit -> 409 (first outcome wins)', again.status === 409);
@@ -86,7 +86,7 @@ const check = (name, ok, extra = '') => {
   check('foreign Origin -> 403', (await post(info, 'submit', { optionId: 'jotai' }, { Origin: 'http://evil.example' })).status === 403);
   check('own Origin accepted for cancel-less probe', (await post(info, 'submit', { optionId: 'redux' }, { Origin: `http://127.0.0.1:${port}` })).status === 400);
   check('text/plain -> 415 (no simple-form CSRF)', (await http('POST', `/api/decisions/${info.id}/submit`, { token: info.token, headers: { 'content-type': 'text/plain' }, body: '{"optionId":"jotai"}' })).status === 415);
-  check('oversized body -> 413', (await post(info, 'submit', { optionId: 'jotai', rationale: 'x'.repeat(70_000) })).status === 413);
+  check('oversized body -> 413', (await post(info, 'submit', { optionId: 'jotai', padding: 'x'.repeat(70_000) })).status === 413);
   check('GET on submit route -> 405', (await http('GET', `/api/decisions/${info.id}/submit`, { token: info.token })).status === 405);
   check('still pending after all the bad requests', (await http('GET', `/api/decisions/${info.id}`, { token: info.token })).json?.status === 'pending');
   check('valid submit still works afterwards', (await post(info, 'submit', { optionId: 'stay-zustand' })).status === 200);

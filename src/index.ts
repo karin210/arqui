@@ -318,7 +318,7 @@ function describeChoice(d: PendingDecision, outcome: Extract<Outcome, { status: 
     outcome.via === 'chat'
       ? `Recorded: the developer chose ${name} in chat. The decision view is closed.`
       : `The developer chose ${name} in the decision view, which is now closed. Start your reply with one short line saying you got it, e.g. "Got your decision: ${opt?.name ?? outcome.optionId}. The decision view is closed.", then carry on.`,
-    outcome.rationale ? `Their rationale: ${outcome.rationale}` : 'They gave no rationale.',
+    outcome.rationale ? `Their rationale: ${outcome.rationale}` : '',
     d.threads.length ? `${d.threads.length} discussion topic(s) were held; they will be part of the ADR.` : '',
     '(ADR generation arrives in the next step.)',
   ]

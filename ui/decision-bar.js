@@ -1,7 +1,7 @@
 // arqui decision bar: the same at the bottom of every page of a decision (the decision page and each
-// deep dive). The developer picks an option, adds an optional rationale, and confirms or skips from
-// whichever page they are on. The choice and the rationale are shared by the decision's tabs
-// (localStorage, per decision), so picking on one page shows on the others.
+// deep dive). The developer picks an option and confirms or skips from whichever page they are on.
+// The choice is shared by the decision's tabs (localStorage, per decision), so picking on one page
+// shows on the others.
 // SECURITY: option names were written by an LLM: text nodes only (h()), never HTML.
 import { h, api, decisionId } from './shared.js';
 
@@ -25,7 +25,6 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onClosed }) {
   let sending = false;
 
   const choice = h('select', { id: 'choice', class: 'choice-select', 'aria-labelledby': 'choice-label' });
-  const why = h('textarea', { id: 'why', rows: 2, maxlength: 2000, placeholder: 'Why this option? (optional)' });
   const later = h('button', { type: 'button', id: 'later', class: 'btn btn-ghost' }, 'Not now');
   const confirm = h('button', { type: 'submit', id: 'confirm', class: 'btn btn-primary', disabled: true }, 'Confirm decision');
   const error = h('p', { id: 'bar-error', class: 'bar-error', role: 'alert', hidden: true });
@@ -33,7 +32,6 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onClosed }) {
     'div',
     { class: 'bar-inner' },
     h('div', { class: 'bar-choice' }, h('span', { class: 'bar-label', id: 'choice-label' }, 'Your choice'), choice),
-    h('label', { class: 'bar-why' }, h('span', { class: 'visually-hidden' }, 'Why this option?'), why),
     h('div', { class: 'bar-actions' }, later, confirm),
     error
   );
@@ -52,7 +50,7 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onClosed }) {
   };
   const save = () => {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ optionId: selected, why: why.value }));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ optionId: selected }));
     } catch {
       /* private mode or full: the choice just stays on this page */
     }
@@ -60,7 +58,6 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onClosed }) {
   window.addEventListener('storage', (e) => {
     if (e.key !== STORE_KEY || e.newValue == null || closed) return;
     const s = load();
-    if (document.activeElement !== why) why.value = s.why ?? '';
     if ((s.optionId ?? null) === selected) return;
     set(s.optionId ?? null);
     onSelect(selected, { remote: true });
@@ -77,7 +74,6 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onClosed }) {
     save();
     onSelect(selected, { remote: false });
   });
-  why.addEventListener('input', save);
   el.addEventListener('submit', (e) => {
     e.preventDefault();
     if (selected) send('submit');
@@ -89,7 +85,7 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onClosed }) {
     if (closed || sending) return;
     setBusy(true);
     error.hidden = true;
-    const body = kind === 'submit' ? { optionId: selected, rationale: why.value } : {};
+    const body = kind === 'submit' ? { optionId: selected } : {};
     try {
       const r = await api(`/${kind}`, { method: 'POST', body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({}));
@@ -167,9 +163,7 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onClosed }) {
       options = opts;
       choice.replaceChildren(h('option', { value: '' }, 'Select an option'), ...opts.map((o, i) => h('option', { value: o.id }, `${i + 1}. ${o.name}`)));
       if (first) {
-        const s = load();
-        why.value = s.why ?? '';
-        set(s.optionId ?? null);
+        set(load().optionId ?? null);
       } else set(selected);
       if (!closed) el.hidden = false;
     },

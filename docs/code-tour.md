@@ -52,7 +52,7 @@ src/index.ts  ── tools ──►  src/handoff.ts ──► src/http.ts ─�
 | [`src/index.ts:12`](../src/index.ts#L12) | Why there's never a `console.log`: stdout **is** the protocol. Logs go to stderr |
 | [`src/index.ts:52`](../src/index.ts#L52) | `INSTRUCTIONS`: when the agent opens a view by itself, sent as the MCP server instructions; the start of `request_decision`'s description repeats it for clients that only show tools |
 | [`src/index.ts:74`](../src/index.ts#L74) | `createServer()` registers the five tools: `get_block_catalog` (L78), `request_decision` (L93), `continue_decision` (L135), `wait_decision` (L152), `close_decision` (L171) |
-| [`src/schema.ts:119`](../src/schema.ts#L119), [`src/schema.ts:225`](../src/schema.ts#L225) | The zod schemas passed as `inputSchema`. The SDK turns them into the JSON Schema the agent sees in `tools/list`, so their `.describe()` texts are instructions the agent reads on every turn |
+| [`src/schema.ts:119`](../src/schema.ts#L119), [`src/schema.ts:222`](../src/schema.ts#L222) | The zod schemas passed as `inputSchema`. The SDK turns them into the JSON Schema the agent sees in `tools/list`, so their `.describe()` texts are instructions the agent reads on every turn |
 
 **Things to notice**
 - arqui never allows itself: only `setup` and `allow`, typed by the developer, touch an agent's settings.
@@ -137,7 +137,7 @@ same `runDecision`, then a simulated agent.
 | [`ui/shared.js:33`](../ui/shared.js#L33) | `api()`: every request carries the token in the `x-arqui-token` header |
 | [`ui/app.js:48`](../ui/app.js#L48) | `boot`: fetch the snapshot, mount the panel, render, start polling |
 | [`src/http.ts:160`](../src/http.ts#L160) → [`src/store.ts:669`](../src/store.ts#L669) | `GET /api/decisions/<id>` returns `snapshot()`. `?v=` returns `{ unchanged: true }` when nothing changed |
-| [`src/store.ts:702`](../src/store.ts#L702) → [`src/schema.ts:303`](../src/schema.ts#L303) | `pageRequest` expands each option's diagram changes into a full graph (`expandTopology`) and applies block defaults |
+| [`src/store.ts:702`](../src/store.ts#L702) → [`src/schema.ts:300`](../src/schema.ts#L300) | `pageRequest` expands each option's diagram changes into a full graph (`expandTopology`) and applies block defaults |
 | [`ui/app.js:92`](../ui/app.js#L92) | `applySnapshot`: re-renders only what changed |
 | [`ui/app.js:133`](../ui/app.js#L133) | `renderDecision`: recommendation (L162), cards (L183), overview (L378), matrix (L322), diagram tabs (L474) |
 | [`ui/app.js:378`](../ui/app.js#L378), [`:439`](../ui/app.js#L439) | The composed overview: the agent's sections, per-option tabs, and the matrix and diagram moved into place |
@@ -195,7 +195,7 @@ arrive about 2.5 s later.
 | Read | What happens |
 |---|---|
 | [`src/index.ts:135`](../src/index.ts#L135) | The `continue_decision` handler |
-| [`src/schema.ts:225`](../src/schema.ts#L225) | `ContinueDecision`: `answers`, `revise` (patches, new options, recommendation, overview), `deepDives` |
+| [`src/schema.ts:222`](../src/schema.ts#L222) | `ContinueDecision`: `answers`, `revise` (patches, new options, recommendation, overview), `deepDives` |
 | [`src/handoff.ts:119`](../src/handoff.ts#L119) | `continueDecision`: apply, then either remind (something still open) or wait again |
 | [`src/store.ts:535`](../src/store.ts#L535) | `applyAgentReply`: **all or nothing**. Answers to cancelled questions are dropped; option patches are merged and the whole request is re-validated; deep dives are validated block by block. A deep-dive part (`more: true`) is appended to the page already started, with the limits counted for the whole page |
 | [`ui/app.js:305`](../ui/app.js#L305), [`ui/panel.js:627`](../ui/panel.js#L627) | The page marks *New* / *Updated* options and shows a note in the thread |
@@ -244,7 +244,7 @@ waiting". See [Discussion](discussion.md).
 | Read | What happens |
 |---|---|
 | [`ui/dive.js:234`](../ui/dive.js#L234) | **Choose this option** picks the deep dive's option in the decision bar |
-| [`ui/decision-bar.js:60`](../ui/decision-bar.js#L60) | The choice and the rationale live in `localStorage`, per decision: the `storage` event makes the other tabs follow (the decision page checks the card and flashes it) |
+| [`ui/decision-bar.js:58`](../ui/decision-bar.js#L58) | The choice lives in `localStorage`, per decision: the `storage` event makes the other tabs follow (the decision page checks the card and flashes it) |
 
 ---
 
@@ -260,22 +260,22 @@ waiting". See [Discussion](discussion.md).
 
 ## Stage 9: the decision
 
-**The developer** selects a card (or picks from the bar's list, on any page), optionally writes why, and clicks **Confirm decision**.
+**The developer** selects a card (or picks from the bar's list, on any page) and clicks **Confirm decision**.
 
 | Read | What happens |
 |---|---|
 | [`ui/app.js:272`](../ui/app.js#L272), [`:291`](../ui/app.js#L291) | `select` and `applySelection`: card, matrix column, diagram and overview tabs follow, and so does the decision bar |
-| [`ui/decision-bar.js:20`](../ui/decision-bar.js#L20) | `createDecisionBar`: the same bar on every page (choice list, rationale, **Not now**, **Confirm decision**), so the decision can be sent from a deep dive too |
-| [`ui/decision-bar.js:88`](../ui/decision-bar.js#L88) | `send('submit')`; on success `finish` (L116) and `receipt` (L130) turn the bar into the answer |
+| [`ui/decision-bar.js:20`](../ui/decision-bar.js#L20) | `createDecisionBar`: the same bar on every page (choice list, **Not now**, **Confirm decision**), so the decision can be sent from a deep dive too |
+| [`ui/decision-bar.js:84`](../ui/decision-bar.js#L84) | `send('submit')`; on success `finish` (L112) and `receipt` (L126) turn the bar into the answer |
 | [`src/http.ts:281`](../src/http.ts#L281) | Validates the option id, then settles |
 | [`src/store.ts:212`](../src/store.ts#L212) | `settle`: **the first outcome wins**; calls the agent's `waiter` |
-| [`src/index.ts:329`](../src/index.ts#L329) | `describe`: *The developer chose …, their rationale …*. Other outcomes tell the agent to ask in chat (cancelled) or to stop (stopped) |
+| [`src/index.ts:329`](../src/index.ts#L329) | `describe`: *The developer chose …*. Other outcomes tell the agent to ask in chat (cancelled) or to stop (stopped) |
 
 **Other endings**
 
 | Ending | Read |
 |---|---|
-| **Not now** | [`ui/decision-bar.js:88`](../ui/decision-bar.js#L88) `send('cancel')` → [`src/http.ts:241`](../src/http.ts#L241) |
+| **Not now** | [`ui/decision-bar.js:84`](../ui/decision-bar.js#L84) `send('cancel')` → [`src/http.ts:241`](../src/http.ts#L241) |
 | **Stop task** (two clicks) | [`ui/app.js:702`](../ui/app.js#L702) → [`src/http.ts:241`](../src/http.ts#L241) |
 | The developer leaves the view | [`ui/shared.js:47`](../ui/shared.js#L47) `watchPresence` → [`src/http.ts:165`](../src/http.ts#L165) → `waitForNext` → `away`; the agent ends its turn |
 | An answer in the chat | [`src/handoff.ts:193`](../src/handoff.ts#L193) `closeDecision` → [`src/store.ts:513`](../src/store.ts#L513) `closeFromChat` → `decided`/`cancelled` with `via: 'chat'` |
@@ -288,7 +288,7 @@ waiting". See [Discussion](discussion.md).
 
 | Read | What happens |
 |---|---|
-| [`ui/app.js:747`](../ui/app.js#L747), [`:766`](../ui/app.js#L766) | The page closes: discussion read-only. After the developer's own click, the bar shows the answer (`receipt` in [`ui/decision-bar.js:130`](../ui/decision-bar.js#L130)); other endings show a banner (`showClosed`), including "Decided" when another page of the decision sent it, and "arqui has stopped" |
+| [`ui/app.js:747`](../ui/app.js#L747), [`:766`](../ui/app.js#L766) | The page closes: discussion read-only. After the developer's own click, the bar shows the answer (`receipt` in [`ui/decision-bar.js:126`](../ui/decision-bar.js#L126)); other endings show a banner (`showClosed`), including "Decided" when another page of the decision sent it, and "arqui has stopped" |
 | [`src/store.ts:19`](../src/store.ts#L19) | A settled decision stays 10 minutes so open tabs can show the end state; an untouched open one is dropped after 2 hours |
 | [`src/store.ts:743`](../src/store.ts#L743) | `sweep`: expiry checked lazily on access, no timers keeping the process alive |
 | [`src/http.ts:40`](../src/http.ts#L40) | `maybeIdleShutdown`: the HTTP server stops 30 s after the last open decision settles |

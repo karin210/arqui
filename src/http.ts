@@ -282,7 +282,7 @@ async function handleAction(req: IncomingMessage, res: ServerResponse, d: Pendin
   if (!d.request.options.some((o) => o.id === parsed.data.optionId))
     return sendJson(res, 400, { error: `unknown optionId "${parsed.data.optionId}"` });
 
-  settle(d, { status: 'decided', optionId: parsed.data.optionId, rationale: parsed.data.rationale.trim(), decidedAt: Date.now(), via: 'view' });
+  settle(d, { status: 'decided', optionId: parsed.data.optionId, decidedAt: Date.now(), via: 'view' });
   maybeIdleShutdown();
   return sendJson(res, 200, { ok: true, agentListening });
 }

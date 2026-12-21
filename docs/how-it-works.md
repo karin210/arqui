@@ -49,7 +49,7 @@ sequenceDiagram
     M-->>A: result: status "waiting"
     A->>M: wait_decision
     B->>M: developer clicks an option
-    M-->>A: result: status "decided" + rationale
+    M-->>A: result: status "decided" + the chosen option
 ```
 
 The agent keeps waiting wherever the developer is. To answer in its chat instead, they press Esc: the wait
@@ -123,7 +123,7 @@ While a decision is open, the agent is in one of three states:
 | `ui/dive.html` | Deep-dive page skeleton |
 | `ui/shared.js` | Shared by both pages: DOM helpers, API client, Markdown, the graph renderer and layout |
 | `ui/app.js` | The decision page: cards, overview, matrix, diagram |
-| `ui/decision-bar.js` | The decision bar, the same on every page: choice, rationale, **Not now**, **Confirm decision**; the choice follows you between tabs |
+| `ui/decision-bar.js` | The decision bar, the same on every page: choice, **Not now**, **Confirm decision**; the choice follows you between tabs |
 | `ui/panel.js` | The discussion panel, the same on every page; keeps your place across pages and tabs |
 | `ui/picker.js` | The panel's context picker: point at the page like the browser inspector, and a line saying where and what lands in the message |
 | `ui/export.js` | Copy or download any section (or block) as a PNG image |

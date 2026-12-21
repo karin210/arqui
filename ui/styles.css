@@ -287,13 +287,13 @@ h2 { font-size: 18px; letter-spacing: -0.01em; }
 
 /* ---------- decision bar ---------- */
 /* Tinted with the accent, unlike the discussion panel's composer (plain --panel) beside it: the two
-   bottom areas both hold a text box and a primary button, and must not be mistaken for each other. */
+   bottom areas both have a primary button, and must not be mistaken for each other. */
 .bar {
   position: fixed; inset: auto 0 0 0; z-index: 10; background: var(--accent-soft);
   border-top: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); box-shadow: 0 -8px 30px rgb(0 0 0 / 0.08);
 }
 .bar .bar-label { color: var(--accent); }
-.bar-inner { max-width: 1180px; margin: 0 auto; padding: 14px 24px; display: grid; grid-template-columns: minmax(min(310px, 40%), 1fr) minmax(0, 1.3fr) auto; gap: 16px; align-items: center; }
+.bar-inner { max-width: 1180px; margin: 0 auto; padding: 14px 24px; display: grid; grid-template-columns: minmax(0, 620px) auto; justify-content: space-between; gap: 16px; align-items: center; }
 .bar-choice { margin: 0; display: grid; min-width: 0; }
 .bar-label { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); }
 .choice-select {
@@ -307,11 +307,6 @@ h2 { font-size: 18px; letter-spacing: -0.01em; }
 .bar-choice:not(:has(option[value=""]:checked)) .bar-label { font-size: 12px; color: var(--ink); }
 .bar-choice:not(:has(option[value=""]:checked)) .bar-label::before { content: "✓ " / ""; }
 .choice-select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
-.bar-why textarea {
-  width: 100%; resize: vertical; min-height: 44px; max-height: 160px; padding: 9px 12px;
-  border-radius: 10px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--ink); font: inherit; font-size: 14px;
-}
-.bar-why textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
 .bar-actions { display: flex; gap: 8px; }
 .bar-error { grid-column: 1 / -1; margin: 0; color: var(--bad); font-size: 13px; }
 /* After sending the decision: the bar turns into what happened (ui/app.js receipt). */
