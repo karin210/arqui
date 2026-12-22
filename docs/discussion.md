@@ -104,7 +104,7 @@ headers, a diagram node's name. The text is cut at 300 characters.
 ## The loop
 
 1. The developer asks a question in the panel.
-2. The agent's waiting call (`request_decision`, `continue_decision` or `wait_decision`) returns with status
+2. The agent's waiting call (`wait_decision` or `continue_decision`) returns with status
    `question`.
 3. The agent researches (reads files, checks docs), then calls `continue_decision` with its answers.
 4. The answer appears in the thread, and the agent waits again until the next question, a choice, or a stop.

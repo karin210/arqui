@@ -121,6 +121,7 @@ export interface PendingDecision {
   version: number; // bumped on every change; the page re-renders when it moves
   waiter?: (r: WaitResult) => void; // the agent's blocked tool call, if any
   url?: string; // the page's address, for results that hand it to the developer
+  linkGiven?: boolean; // the agent was told to write that address in its chat
   // Presence: is the developer in the view? Each open page (decision or deep dive) reports its focus.
   tabs: Map<string, { focused: boolean; at: number }>;
   presentAt?: number; // the last time a page of this decision had the developer's focus

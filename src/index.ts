@@ -49,6 +49,7 @@ let catalogFetchedAt = 0;
 // Esc the agent gets no result from reasonBoard, only the developer's next message.
 const PAUSED_LINE =
   'The decision view is paused: I\'m not watching it. Say "continue" to go back to it (what you did there reaches me then), or tell me your choice here.';
+const pausedLine = (d: PendingDecision) => (d.url ? `${PAUSED_LINE} Reopen it: ${d.url}` : PAUSED_LINE);
 
 export const INSTRUCTIONS =
   "reasonBoard shows engineering comparisons as an interactive view in the developer's browser, easier to read " +
@@ -61,7 +62,7 @@ export const INSTRUCTIONS =
   "the choice is small and easy to change (naming, a local refactor), the codebase's own patterns already " +
   'settle it, the developer already chose or left it to you, or you already showed that comparison in this task.\n\n' +
   'While a decision view is open and you are not waiting on it (the developer pressed Esc, or wrote to you in chat, or a ' +
-  `result said "away"), end EVERY reply with one line saying so, e.g. "${PAUSED_LINE}" Call wait_decision only when ` +
+  `result said "away"), end EVERY reply with one line saying so, e.g. "${PAUSED_LINE}" Add the view's link to that line. Call wait_decision only when ` +
   'they say continue or ask you to go back to the view.\n\n' +
   'If a reasonBoard tool call fails because the server stopped or disconnected while a decision is open, tell the developer ' +
   'in the chat that the decision view has stopped and ask for their choice there; never assume one.';
@@ -104,8 +105,9 @@ function createServer(): McpServer {
         'something the codebase\'s patterns already settle, a choice the developer already made or left to you, or one ' +
         'already shown in this task. Just before calling it, ' +
         'tell the developer in one short line that you will wait for their answer in the view and that they can press Esc to ' +
-        'talk to you here first. Waits at most ~45 s per call. The result is their choice, a dismissal, QUESTIONS/deep-dive ' +
-        'requests from the view (answer with continue_decision; the view stays open), "still waiting" (call wait_decision), or ' +
+        'talk to you here first. It opens the view and returns its link at once: write the link in the chat, then call wait_decision ' +
+        'in the same turn (at most ~45 s per call). That returns their choice, a dismissal, QUESTIONS/deep-dive ' +
+        'requests from the view (answer with continue_decision; the view stays open), "still waiting" (call it again), or ' +
         '"away": they never opened the view (or left it, if so configured) and may answer in chat. Research narrowly first, in the project the decision is about (pass its absolute path as projectRoot: your working directory, or the folder the developer named): grep and read only the code the decision touches, ' +
         'not whole docs or journals; at most one or two web lookups. If the developer writes to you in another language than English, set language and write the view in it. Diagram: currentTopology is today; each option.topology ' +
         'lists only what changes (new/changed nodes, new edges, removeNodes, removeEdges). Compose overview (shown below the option cards, comparing ' +
@@ -122,6 +124,7 @@ function createServer(): McpServer {
       const fresh = Date.now() - catalogFetchedAt < CATALOG_FRESH_MS;
       const { outcome, decision } = await runDecision(req, {
         ...waitOptions(ctx as unknown as Ctx),
+        sliceMs: 0, // don't wait yet: the agent writes the link in its chat first (see `waiting` in describe)
         projectRoot: project.root,
         onReady: ({ id }) => {
           const d = getById(id);
@@ -153,7 +156,7 @@ function createServer(): McpServer {
     'wait_decision',
     {
       description:
-        'Keep waiting on an open reasonBoard decision view: after a "still waiting" result, or when the developer says "continue" ' +
+        'Wait on an open reasonBoard decision view: right after request_decision opened it, after a "still waiting" result, or when the developer says "continue" ' +
         '(or asks you to go back to the view) after they pressed Esc, wrote to you in chat, or after "away". Anything else ' +
         'they write in chat: answer it and end your reply with the line saying the view is paused (see the server ' +
         'instructions), without waiting. If it is their decision, ask "Close the decision view and go with <option>?" and ' +
@@ -305,7 +308,7 @@ function describeQuestion(d: PendingDecision, outcome: QuestionResult): string {
 // The agent isn't waiting on the view: its chat is where the developer may answer now.
 function inChat(d: PendingDecision): string {
   return [
-    `Do not call wait_decision until they ask you to. Until then, end EVERY reply with one line like: "${PAUSED_LINE}" When they write:`,
+    `Do not call wait_decision until they ask you to. Until then, end EVERY reply with one line like: "${pausedLine(d)}" When they write:`,
     `- "continue", or go back to the view: call wait_decision (decisionId "${d.id}"); a click or questions from the view meanwhile come back at once`,
     `- they choose an option or decline: ask "Close the decision view and go with <option>?" and call close_decision (decisionId "${d.id}") only after they say yes; a no is like any other message`,
     '- anything else (a question, a task): answer it or do it, end with that line, and do not wait',
@@ -331,10 +334,18 @@ function describe(d: PendingDecision, outcome: WaitResult): string {
     case 'question':
       return describeQuestion(d, outcome);
     case 'waiting':
+      if (!d.linkGiven && d.url) {
+        d.linkGiven = true;
+        return (
+          `The decision view is open (decisionId: ${d.id}). Write this line in the chat now, with the whole link as it is, so the ` +
+          `developer can get back to the page if they close its tab:\nDecision view: ${d.url}\n` +
+          'Then call wait_decision in this same turn: do not end your turn, or nobody is listening to the view.'
+        );
+      }
       return (
         `Still waiting (decisionId: ${d.id}): the developer is in the view. Call wait_decision now, unless they wrote to you ` +
         'in chat meanwhile: then the view is paused. Their decision: ask before close_decision. "continue": call wait_decision. ' +
-        `Anything else: answer it, end with one line like "${PAUSED_LINE}", and do not wait.`
+        `Anything else: answer it, end with one line like "${pausedLine(d)}", and do not wait.`
       );
     case 'away':
       if (outcome.reason === 'not-opened')
@@ -344,7 +355,7 @@ function describe(d: PendingDecision, outcome: WaitResult): string {
         );
       return (
         `The developer left the decision view without deciding (decisionId: ${d.id}), probably to answer here. End your turn now ` +
-        `with one short line: "${PAUSED_LINE}"\n${inChat(d)}`
+        `with one short line: "${pausedLine(d)}"\n${inChat(d)}`
       );
     case 'decided':
       return describeChoice(d, outcome);

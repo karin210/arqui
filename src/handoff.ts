@@ -62,7 +62,7 @@ async function waitWithProgress(d: PendingDecision, opts: WaitOptions): Promise<
   const progress = safeProgress(opts);
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   if (timeoutMs) d.deadline ??= Date.now() + timeoutMs; // kept across "still waiting" and "away"
-  const heartbeat = setInterval(() => void progress('Waiting for the developer...'), opts.heartbeatMs ?? DEFAULT_HEARTBEAT_MS);
+  const heartbeat = setInterval(() => void progress(`Waiting for the developer in the decision view${d.url ? `: ${d.url}` : '...'}`), opts.heartbeatMs ?? DEFAULT_HEARTBEAT_MS);
   heartbeat.unref();
   try {
     const r = await waitForNext(d, {

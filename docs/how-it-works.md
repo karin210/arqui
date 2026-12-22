@@ -39,6 +39,9 @@ sequenceDiagram
     A->>M: request_decision(options, pros/cons, topology…)
     M->>M: validate, create decision (id + secret token)
     M->>B: open http://127.0.0.1:port/d/<id>?t=<token>
+    M-->>A: result: the view's link
+    A->>A: writes the link in its chat
+    A->>M: wait_decision
     Note over A,M: the tool call waits (progress heartbeat every 15 s)
     B->>M: developer asks a question
     M-->>A: result: status "question"

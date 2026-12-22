@@ -2,7 +2,9 @@
 // Plays the "browser" with raw HTTP so no real browser opens.
 // Usage: node scripts/smoke-handoff.mjs
 import { request } from 'node:http';
+import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 process.env.REASONBOARD_NO_OPEN = '1';
 process.env.REASONBOARD_REWAIT_MS = '300'; // how long the agent's next call may take before the page says so
@@ -131,6 +133,33 @@ const check = (name, ok, extra = '') => {
   await s.run;
   check('first progress message contains the URL', s.progress[0]?.includes(info.url) === true, s.progress[0]);
   check('heartbeats were sent while waiting', s.progress.length >= 3, `${s.progress.length} messages`);
+}
+
+// 6b. The agent gets the link before it waits, to write it in its chat; and again whenever the view is paused
+{
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../dist/index.js', import.meta.url))], { stdio: ['pipe', 'pipe', 'ignore'], env: { ...process.env, REASONBOARD_NO_OPEN: '1', REASONBOARD_WAIT_SLICE_MS: '200' } });
+  const replies = new Map();
+  let buf = '';
+  child.stdout.on('data', (b) => {
+    buf += b;
+    for (let i; (i = buf.indexOf('\n')) >= 0; buf = buf.slice(i + 1)) {
+      const m = JSON.parse(buf.slice(0, i));
+      replies.get(m.id)?.(m);
+    }
+  });
+  const send = (m) => child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`);
+  let id = 0;
+  const rpc = (method, params) => new Promise((resolve) => (replies.set(++id, resolve), send({ id, method, params })));
+  const call = async (name, args) => (await rpc('tools/call', { name, arguments: args })).result.content[0].text;
+  await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'smoke', version: '0' } });
+  send({ method: 'notifications/initialized' });
+  const opened = await call('request_decision', { ...payload, projectRoot: process.cwd() });
+  const link = opened.match(/^Decision view: (http:\/\/127\.0\.0\.1:\d+\/d\/([a-f0-9]{16})\?t=\S+)$/m);
+  check('request_decision returns the link to write in the chat, then says to wait', !!link && opened.includes('call wait_decision'), opened);
+  check('the link opens the page, as often as needed', link && (await fetch(link[1])).status === 200 && (await fetch(link[1])).status === 200);
+  const waited = await call('wait_decision', { decisionId: link?.[2] });
+  check('the next wait does not ask to write it again, but the paused line has it', waited.startsWith('Still waiting') && waited.includes(link?.[1]), waited);
+  child.kill();
 }
 
 // 7. A throwing progress callback must not break the decision

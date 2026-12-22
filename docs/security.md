@@ -106,7 +106,7 @@ is sent without **Send**. Picks are limited to 20 per decision.
 
 ## Not covered
 
-- The decision URL (with its token) is sent to the MCP client in a progress message, and ends up in your
-  browser history. Anyone with access to your user session could open a decision while it's alive. Decisions only
+- The decision URL (with its token) is sent to the MCP client, in progress messages and tool results. The agent writes it in its chat, so
+  it's in that conversation (and reaches its model provider) and in your browser history. It only works on this machine. Anyone with access to your user session could open a decision while it's alive. Decisions only
   live in the memory of the running process.
 - reasonBoard trusts the MCP client that started it. Anything that can write to its stdin can call the tools.

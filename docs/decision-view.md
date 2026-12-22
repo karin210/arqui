@@ -2,6 +2,9 @@
 
 The page reasonBoard opens in the browser. It follows your system's light or dark theme.
 
+**Closed the tab by accident?** The agent writes the page's link in its chat when it opens ("Decision view: http://127.0.0.1…").
+Open it again: everything is still there. It works while the decision is open and the agent's session is running.
+
 ## Language
 
 The view is in the language you write to the agent in. The page's own text (buttons, labels, messages) is available in

@@ -1,7 +1,8 @@
 # MCP tools
 
-reasonBoard exposes five tools. `request_decision`, `continue_decision` and `wait_decision` **wait** while the
-developer is in the view, and all three return the same kinds of result. `close_decision` records an answer
+reasonBoard exposes five tools. `request_decision` opens the view and returns its link at once, for the agent to write
+in its chat. `wait_decision` and `continue_decision` **wait** while the developer is in the view, and all three return
+the same kinds of result. `close_decision` records an answer
 the developer gave in the agent's chat. `get_block_catalog` returns the block formats right away.
 
 A wait is short. It ends after about 45 seconds with "still waiting" (the agent calls `wait_decision` again,
@@ -271,7 +272,7 @@ Structured output and an ADR are planned.
 | Status | What the agent is told |
 |---|---|
 | `question` | The questions (each with its `threadId` and topic, inside `<developer-question>` tags, followed by what its `Reference: #N` lines point at, in `<pointed ref="#N">` tags), the requested deep dives and/or the picks to suggest questions for (each with its `requestId`, inside `<pointed>` tags), plus instructions for answering with `continue_decision` |
-| `waiting` | The developer is still in the view: call `wait_decision`, unless they wrote in chat meanwhile (then the view is paused: see `away`) |
+| `waiting` | From `request_decision`, always first unless something already happened: the view is open; write its link in the chat, then call `wait_decision`. After that: the developer is still in the view: call `wait_decision`, unless they wrote in chat meanwhile (then the view is paused: see `away`) |
 | `away` | The developer never looked at the view (the result then carries the link), or left it with `REASONBOARD_AWAY_GRACE_MS` set. End the turn with the paused line; when they write: "continue" → `wait_decision`; their decision → ask before `close_decision`; anything else → answer it, end with the paused line, don't wait |
 | `decided` | The chosen option, the developer's rationale if they gave one in chat, and how many discussion topics were held. A choice made in the view: start the reply with one line saying it got it and the view is closed. A choice made in chat says so |
 | `cancelled` | The developer declined in chat (`close_decision` with `declined`). No decision was made: ask them how to proceed, do not assume an option |
@@ -289,4 +290,4 @@ Errors come back with `isError: true` and a message the agent can act on, for ex
 If the client sends a `progressToken`, reasonBoard sends `notifications/progress`:
 
 - The first one contains the decision URL, as a fallback if the browser didn't open.
-- After that, a heartbeat every 15 seconds while the agent waits.
+- After that, a heartbeat every 15 seconds while the agent waits, with the URL too.

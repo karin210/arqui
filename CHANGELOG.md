@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Link in the chat:** the agent writes the decision view's link in its chat as soon as it opens, so you can get back to
+  the page if you close its tab.
 - **Deep dives start sooner:** the page opens with the option's pros, cons and criteria scores, under **From previous
   reasoning**, and the agent is asked for one short section first, before it reads more code for the rest.
 - **Fixed:** picking something on the page to add to a discussion message failed, and nothing was added.
