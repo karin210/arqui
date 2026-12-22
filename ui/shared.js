@@ -164,6 +164,18 @@ export function fit(option, criteria) {
   return max ? Math.round((100 * got) / max) : null;
 }
 
+/** The pros and cons of an option, as on its card. */
+export function prosCons(option) {
+  const list = (cls, title, items) => h('section', { class: cls, 'aria-label': title }, h('h4', {}, title), h('ul', {}, items.map((x) => h('li', {}, x))));
+  return [list('pros', tr('card.pros'), option.pros), list('cons', tr('card.cons'), option.cons)];
+}
+
+/** A criterion's importance, as dots. */
+export const weightDots = (weight) =>
+  h('span', { class: 'weight', role: 'img', title: tr('matrix.importance', { weight }), 'aria-label': tr('matrix.importance', { weight }) }, '●'.repeat(weight) + '○'.repeat(5 - weight));
+
+export const scoreChip = (score) => h('span', { class: `score s${score}`, title: tr('matrix.score', { score }) }, String(score));
+
 // ---------- help: the "?" next to a control opens its part of the guide on the website ----------
 // Fixed addresses, never agent text. Opening one is the developer's click: the page itself loads nothing from there,
 // and the pages' no-referrer policy keeps their address (with its token) from the site.

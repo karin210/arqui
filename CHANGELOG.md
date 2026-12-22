@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Deep dives start sooner:** the page opens with the option's pros, cons and criteria scores, under **From previous
+  reasoning**, and the agent is asked for one short section first, before it reads more code for the rest.
 - **Fixed:** picking something on the page to add to a discussion message failed, and nothing was added.
 
 ## 0.1.0-beta.2 (2026-12-22)

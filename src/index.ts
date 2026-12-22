@@ -3,7 +3,7 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { CloseDecision, ContinueDecision, DecisionRequest, WaitDecision } from './schema.js';
 import type { Outcome, PendingDecision, Question, QuestionResult, WaitResult } from './store.js';
-import { archetypesText, catalogText, fullCatalogText, MAX_DIVE_BLOCKS, NO_TIME_ESTIMATES, STREAM_DIVES } from './blocks.js';
+import { archetypesText, catalogText, DIVE_SHOWS, fullCatalogText, MAX_DIVE_BLOCKS, NO_TIME_ESTIMATES, STREAM_DIVES } from './blocks.js';
 import * as z from 'zod/v4';
 import { getById } from './store.js';
 import { VERSION } from './common.js';
@@ -273,19 +273,19 @@ function describeQuestion(d: PendingDecision, outcome: QuestionResult): string {
 
   if (dives.length) {
     const which = dives
-      .map((x) => `"${x.name}" (optionId: ${x.optionId}${x.sectionsSent ? `; the page shows your first ${x.sectionsSent} section(s): send the rest, without "more" on the last part` : ''})`)
+      .map((x) => `"${x.name}" (optionId: ${x.optionId}${x.sectionsSent ? `; the page shows your first ${x.sectionsSent} section(s): now read the code you need and send the rest, without "more"` : ''})`)
       .join(', ');
     const entry =
       '{"optionId","benefits":["2-6 word chips"],"sections":[{"title":"...","blocks":[{"kind":"graph","title":"...","data":{...}}]}]}';
     if (reminder) {
-      parts.push(`DEEP DIVES still to deliver: ${which}. Same format as before: one deepDives entry per option, ${entry}. ${STREAM_DIVES}`);
+      parts.push(`DEEP DIVES still to deliver: ${which}. Same format as before: one deepDives entry per option, ${entry}.${dives.some((x) => !x.sectionsSent) ? ` ${STREAM_DIVES}` : ''}`);
     } else {
       const how =
         `DEEP DIVES requested for: ${which}. Each is a page showing what that option means for THIS project, ${d.projectRoot}: ` +
-        'read the relevant code there (file paths in blocks are relative to it), ' +
-        `then send one deepDives entry per option with ${call}: ${entry}. ${STREAM_DIVES}\n` +
-        `Build each page for what THAT option needs: pick the 3-8 blocks (max ${MAX_DIVE_BLOCKS}) that explain it best, most important first ` +
-        `(the first section leads the page); 2-3 blocks in one section are shown side by side. Options may get different pages. ${NO_TIME_ESTIMATES}`;
+        'file paths in blocks are relative to it. ' +
+        `Send one deepDives entry per option with ${call}: ${entry}. ${STREAM_DIVES}\n` +
+        `Build each page for what THAT option needs: 3-8 blocks in all (max ${MAX_DIVE_BLOCKS}) that explain it best, most important first. ${DIVE_SHOWS} ` +
+        `The first section leads the page; 2-3 blocks in one section are shown side by side. Options may get different pages. ${NO_TIME_ESTIMATES}`;
       if (d.catalogSent) {
         parts.push(`${how}\nBlock kinds and their data: as in get_block_catalog (or the first deep-dive request of this decision). A validation error repeats the format of the kind that failed.`);
       } else {

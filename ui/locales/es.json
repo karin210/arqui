@@ -169,6 +169,8 @@
   "error.unknown": "error desconocido",
   "dive.eyebrow": "Análisis detallado · opción {n} de {total}",
   "dive.benefits": "Principales beneficios",
+  "dive.prior": "Del razonamiento anterior",
+  "dive.prior.scores": "Puntuación por criterio",
   "dive.toc": "Secciones",
   "dive.more": "El agente está escribiendo el resto de este análisis…",
   "dive.missing": "Esta opción no existe en la decisión.",

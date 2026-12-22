@@ -4,7 +4,7 @@
 // (ui/decision-bar.js): the developer can choose and confirm (or stop the task) from here, and
 // the choice follows them between tabs.
 // SECURITY: all data was written by an LLM: text nodes only, never HTML, never style attributes.
-import { $, h, api, LEVEL, badge, fit, showBanner, showConnection, showAway, queuedHint, WAITING_TIP, setWorkspace, enhanceRefs, wireEditorPicker, watchPresence } from './shared.js';
+import { $, h, api, LEVEL, badge, fit, prosCons, weightDots, scoreChip, showBanner, showConnection, showAway, queuedHint, WAITING_TIP, setWorkspace, enhanceRefs, wireEditorPicker, watchPresence } from './shared.js';
 import { tr } from './i18n.js';
 import { renderBlock } from './blocks.js';
 import { createPanel } from './panel.js';
@@ -15,7 +15,7 @@ const optionId = decodeURIComponent(location.pathname.split('/')[4] ?? '');
 const POLL_MS = 2000;
 // `shown`: the section titles drawn so far: a later part of the deep dive only adds the sections after them.
 // `complete`: the page was whole before (not a part): sections that come later were asked for, and are marked New.
-const state = { snap: null, version: -1, closed: false, requested: false, rendered: null, shown: [], complete: false, timers: [] };
+const state = { snap: null, version: -1, closed: false, requested: false, rendered: null, prior: '', shown: [], complete: false, timers: [] };
 let panel; // the discussion panel (ui/panel.js): the same topics as the decision page
 let bar; // the decision bar (ui/decision-bar.js): the same as on the decision page
 
@@ -90,6 +90,7 @@ function apply(data) {
     badge(tr('badge.reversibility'), opt.reversibility, LEVEL.reversibility),
     fitPct == null ? null : h('div', { class: 'badge lv-fit' }, h('dt', {}, tr('card.fit')), h('dd', {}, `${fitPct}%`))
   );
+  renderPrior(opt, req.criteria);
   bar.setOptions(req.options);
   panel?.update(data);
 
@@ -110,6 +111,30 @@ function apply(data) {
   }
   renderStatus(dive, data);
   if (data.status !== 'pending') closed(data.status);
+}
+
+// ---------- from previous reasoning ----------
+// What the decision already says about this option, drawn by the page itself: there is something to read before the
+// agent's first section. It takes none of the agent's blocks, and the agent is told not to repeat it (src/blocks.ts).
+function renderPrior(opt, criteria) {
+  const key = JSON.stringify([opt.pros, opt.cons, opt.scores, criteria]);
+  if (state.prior === key) return; // only when it changed: a redraw would drop a text selection
+  state.prior = key;
+  const scored = criteria.map((c) => [c, opt.scores.find((x) => x.criterionId === c.id)]).filter(([, sc]) => sc);
+  const scores = h(
+    'section',
+    { class: 'prior-scores', 'aria-label': tr('dive.prior.scores') },
+    h('h4', {}, tr('dive.prior.scores')),
+    h(
+      'ul',
+      {},
+      scored.map(([c, sc]) => h('li', {}, scoreChip(sc.score), h('div', {}, h('span', { class: 'prior-crit' }, c.name), ' ', weightDots(c.weight), sc.note ? h('span', { class: 'note' }, sc.note) : null)))
+    )
+  );
+  $('prior-body').replaceChildren(h('div', { class: 'pc' }, prosCons(opt)), ...(scored.length ? [scores] : []));
+  $('prior').hidden = false;
+  enhanceRefs($('prior-body'));
+  enableExport($('main'));
 }
 
 // ---------- waiting for the agent ----------
@@ -189,7 +214,7 @@ function renderDive(d) {
   $('toc').replaceChildren(h('ul', {}, drawn.map((el) => h('li', {}, h('a', { href: `#${el.id}` }, el.dataset.title)))));
   $('toc').hidden = drawn.length < 2;
   enhanceRefs($('main'));
-  enableExport($('content'));
+  enableExport($('main'));
 }
 
 // Fade elements in one after another (`step` continues a sequence). The delay goes through the CSSOM (the CSP).

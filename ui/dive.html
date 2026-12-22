@@ -30,13 +30,20 @@
       <p id="decision-title" class="dive-decision"></p>
       <p id="summary" class="lede"></p>
       <dl id="badges" class="badges"></dl>
-      <section id="benefits-block" class="benefits-block" aria-labelledby="benefits-h" hidden>
-        <h2 id="benefits-h" class="mini-h" data-i18n="dive.benefits">Main benefits</h2>
-        <ul id="benefits" class="benefits"></ul>
-      </section>
     </header>
 
+    <!-- What the decision already says about this option: here at once, while the agent writes the rest. -->
+    <section id="prior" class="block prior" aria-labelledby="prior-h" hidden>
+      <header class="block-head"><h2 id="prior-h" data-i18n="dive.prior">From previous reasoning</h2></header>
+      <div id="prior-body" class="prior-body"></div>
+    </section>
+
     <section id="preparing" class="preparing" role="status" aria-live="polite" hidden></section>
+
+    <section id="benefits-block" class="benefits-block" aria-labelledby="benefits-h" hidden>
+      <h2 id="benefits-h" class="mini-h" data-i18n="dive.benefits">Main benefits</h2>
+      <ul id="benefits" class="benefits"></ul>
+    </section>
 
     <nav id="toc" class="toc" data-i18n-aria-label="dive.toc" aria-label="Sections" hidden></nav>
     <div id="content" class="dive-content"></div>

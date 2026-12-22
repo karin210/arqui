@@ -10,10 +10,10 @@ Every option card has a **Dive into →** link. It opens that option in its own 
    doesn't open a duplicate.
 2. The page asks the agent for the deep dive. The request reaches the agent like a question in the
    discussion: immediately if it's waiting, or queued if it's busy.
-3. While the agent reads the code, the page shows "The agent is preparing this deep dive". The card on the
-   decision page shows *Preparing deep dive…*, then *Deep dive ready*.
-4. The agent sends a structured `deepDives` entry through `continue_decision`, **in parts**: the first
-   section alone as soon as it's ready, then the rest. The page draws each part as it arrives, with a note
+3. While the agent works, the page already shows [what the decision says about the option](#what-the-page-shows),
+   with a note below it on what the agent is doing. The card on the decision page shows *Preparing deep dive…*, then *Deep dive ready*.
+4. The agent sends a structured `deepDives` entry through `continue_decision`, **in parts**: first
+   one short section from what it already knows, without new research, then the rest, after reading the code. The page draws each part as it arrives, with a note
    that the agent is writing the rest, and each new section and block fades in. Sections already shown
    stay as they are (open tabs and file views aren't reset). The card on the decision page shows *Deep
    dive: first parts ready* in between.
@@ -36,8 +36,11 @@ with the repository tree and the CI pipeline; a database change with the data mo
 decision can get different pages: staying put might be a short page about risks, the migration a long one
 with files, a timeline and a runbook.
 
-- **The header** is always the same: the option, the decision, effort/risk/reversibility, weighted fit and
-  the **main benefits** as chips.
+- **The header** is always the same: the option, the decision, effort/risk/reversibility, and weighted fit.
+- **From previous reasoning** comes next: the option's pros and cons and its criteria scores, as on the decision
+  page. The page draws it itself, so it's there at once and takes none of the agent's blocks; the agent is told
+  not to repeat it.
+- **Main benefits**, as chips, come with the agent's first section.
 - **Sections** follow in the agent's order, with a sticky index at the top. The first section leads the page.
   Blocks that share a section are shown side by side on wide screens.
 - **Any section can be saved as an image**: **Copy as image** and **Download PNG** sit next to its title, and

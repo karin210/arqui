@@ -190,10 +190,12 @@ different pages, and so can two options of the same decision. Each `deepDives` e
 - `benefits`: 1–6 chips, ≤ 60 chars. Required in the first part (see below).
 - `sections`: 1–8, most important first. The first section leads the page.
 - 1–3 blocks per section; 2–3 are shown side by side. At most 12 blocks in total, and one `files` block.
+  The option's pros, cons and scores, which the page shows by itself, don't count.
 - `add`: `true` adds these sections at the end of a deep dive already shown, instead of replacing it
   (benefits optional): for new UI the developer asks for on that deep dive. The limits count the whole page.
-- `more`: `true` when more sections follow. The agent is asked to send the **first section alone** as soon
-  as it's ready (`"more": true`), then the rest in one more call without `more`. Each part adds its sections
+- `more`: `true` when more sections follow. The agent is asked to send **one short section with a
+  single block** right away, from what it already knows (`"more": true`), then to read the code and send the rest in
+  one more call without `more`. Each part adds its sections
   after the earlier ones, and the limits above count the whole page. A call with a part returns at once
   with a reminder of what's still to send (`sectionsSent`), so the agent carries on; the page shows the
   part right away (dive status `partial`).

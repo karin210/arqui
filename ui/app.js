@@ -1,5 +1,5 @@
 // reasonBoard decision view.
-import { $, h, s, api, pageUrl, decisionId, markdown, LEVEL, badge, fit, diagram, showBanner, showConnection, showAway, WAITING_TIP, setWorkspace, enhanceRefs, wireEditorPicker, watchPresence } from './shared.js';
+import { $, h, s, api, pageUrl, decisionId, markdown, LEVEL, badge, fit, prosCons, weightDots, scoreChip, diagram, showBanner, showConnection, showAway, WAITING_TIP, setWorkspace, enhanceRefs, wireEditorPicker, watchPresence } from './shared.js';
 import { tr } from './i18n.js';
 import { renderBlock } from './blocks.js';
 import { createPanel } from './panel.js';
@@ -218,12 +218,7 @@ function renderOptions() {
               h('meter', { id: `${cardId}-fit`, class: 'fit-meter', min: '0', max: '100', value: String(fitPct) }, `${fitPct}%`),
               h('span', { class: 'fit-val', 'aria-hidden': 'true' }, `${fitPct}%`)
             ),
-        h(
-          'div',
-          { class: 'pc' },
-          h('section', { class: 'pros', 'aria-label': tr('card.pros') }, h('h4', {}, tr('card.pros')), h('ul', {}, o.pros.map((p) => h('li', {}, p)))),
-          h('section', { class: 'cons', 'aria-label': tr('card.cons') }, h('h4', {}, tr('card.cons')), h('ul', {}, o.cons.map((c) => h('li', {}, c))))
-        ),
+        h('div', { class: 'pc' }, prosCons(o)),
         h(
           'footer',
           { class: 'card-foot' },
@@ -325,14 +320,14 @@ function renderMatrix() {
         'tr',
         {},
         h('th', { scope: 'row' }, c.name, c.description ? h('span', { class: 'crit-desc' }, c.description) : null),
-        h('td', {}, h('span', { class: 'weight', role: 'img', title: tr('matrix.importance', { weight: c.weight }), 'aria-label': tr('matrix.importance', { weight: c.weight }) }, '●'.repeat(c.weight) + '○'.repeat(5 - c.weight))),
+        h('td', {}, weightDots(c.weight)),
         options.map((o, i) => {
           const sc = scores[i];
           if (!sc) return h('td', { 'data-col': o.id }, h('span', { class: 'na' }, '–'));
           return h(
             'td',
             { 'data-col': o.id, class: sc.score === best && best > 0 ? 'best' : null },
-            h('span', { class: `score s${sc.score}`, title: tr('matrix.score', { score: sc.score }) }, String(sc.score)),
+            scoreChip(sc.score),
             sc.note ? h('span', { class: 'note' }, sc.note) : null
           );
         })

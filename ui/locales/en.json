@@ -169,6 +169,8 @@
   "error.unknown": {"text": "unknown error"},
   "dive.eyebrow": {"text": "Deep dive · option {n} of {total}"},
   "dive.benefits": {"text": "Main benefits"},
+  "dive.prior": {"text": "From previous reasoning", "note": "Title of the section with what the decision already says about this option: pros, cons and scores"},
+  "dive.prior.scores": {"text": "Criteria scores"},
   "dive.toc": {"text": "Sections"},
   "dive.more": {"text": "The agent is writing the rest of this deep dive…"},
   "dive.missing": {"text": "This option does not exist in the decision."},

@@ -569,6 +569,16 @@ body.closed .btn-dive { opacity: 0.8; }
 .benefits li { padding: 7px 14px 7px 12px; border-radius: var(--radius-s); background: var(--good-soft); color: var(--good); font-weight: 600; font-size: 14px; border: 1px solid color-mix(in srgb, var(--good) 35%, transparent); }
 .benefits li::before { content: "✓ "; }
 
+/* From previous reasoning: the option's pros, cons and scores, small, above what the agent writes. */
+.prior-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px 32px; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.prior-body .pc { align-content: start; }
+.prior-scores h4 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--faint); }
+.prior-scores ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.prior-scores li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; font-size: 14px; }
+.prior-crit { font-weight: 600; }
+.prior-scores .note { margin-top: 1px; max-width: none; }
+.benefits-block { margin-top: 28px; }
+
 .preparing { margin-top: 28px; padding: 22px; border-radius: var(--radius); border: 1px dashed var(--line-strong); background: var(--panel); display: grid; justify-items: start; gap: 12px; }
 .preparing p { margin: 0; color: var(--muted); }
 .skeleton { list-style: none; margin: 4px 0 0; padding: 0; width: 100%; display: grid; gap: 10px; }

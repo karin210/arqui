@@ -267,10 +267,18 @@ export const BLOCK_KINDS = Object.keys(BLOCKS) as [BlockKind, ...BlockKind[]];
 export const MAX_DIVE_BLOCKS = 12;
 export const MAX_DIVE_SECTIONS = 8;
 
-/** Deep dives come in parts, so the developer sees the first section while the agent writes the rest. */
+/**
+ * Deep dives come in parts, so the developer sees the first section while the agent writes the rest. The first
+ * part is small on purpose: asked for a whole page, agents research and plan all of it before they send anything.
+ */
 export const STREAM_DIVES =
-  'Send it in parts: the first section alone as soon as it is ready, with "more":true (the page shows it at once), ' +
-  'then the remaining sections in one more call without "more". Each part adds its sections after the earlier ones; benefits go in the first part.';
+  'Send it in two calls. FIRST, right away: one short section with a single block, with "more":true (the page shows it at once; the developer is waiting). ' +
+  'Write it from what you already know from researching this decision: no new research, and do not plan the rest of the page yet. ' +
+  'THEN read the code you need and send the remaining sections in one more call without "more". Each part adds its sections after the earlier ones; benefits go in the first part.';
+
+/** The page draws these itself (renderPrior in ui/dive.js): they don't count towards the agent's blocks. */
+export const DIVE_SHOWS =
+  "The page already shows this option's pros, cons and criteria scores above your sections: do not repeat them, use your blocks for what the decision page does not say.";
 
 /** The developer wants no timeframes: the agent is told so wherever it writes content. */
 export const NO_TIME_ESTIMATES =
@@ -456,7 +464,7 @@ export function fullCatalogText(): string {
       'What applies whatever is chosen (prerequisites, setup, warnings) goes ABOVE the cards: give that section "placement":"before" (data only, no perOption, no built-ins).',
     'DEEP DIVES (continue_decision.deepDives): one page per option, built for what that option needs: ' +
       '{"optionId","benefits":["2-6 word chips"],"sections":[{"title","blocks":[{"kind","title"?,"data"}]}]}, ' +
-      `most important first, max ${MAX_DIVE_BLOCKS} blocks. ${STREAM_DIVES}`,
+      `most important first, max ${MAX_DIVE_BLOCKS} blocks. ${DIVE_SHOWS} ${STREAM_DIVES}`,
     'Typical picks (hints, not rules):',
     archetypesText(),
     'Block kinds and their data:',
