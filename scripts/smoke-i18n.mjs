@@ -33,6 +33,12 @@ const literal = [
 const inHtml = [...html.matchAll(/data-i18n(?:-[a-z-]+)?="([^"]+)"/g)].map((m) => m[1]);
 const used = new Set([...literal, ...inHtml]);
 const built = [...new Set([...code.matchAll(/`([a-z][\w-]*(?:\.[\w-]+)*\.)\$\{/g)].map((m) => m[1])), 'server.'];
+const i18nFns = [...read('ui/i18n.js').matchAll(/^export (?:const|(?:async )?function) (\w+) ?(?:= \(|\()/gm)].map((m) => m[1]);
+check('every module imports the i18n functions it calls', ls('ui').filter((f) => f.endsWith('.js') && f !== 'i18n.js').flatMap((f) => {
+  const text = read(`ui/${f}`);
+  const imported = text.match(/import \{([^}]*)\} from '\.\/i18n\.js'/)?.[1].match(/\w+/g) ?? [];
+  return i18nFns.filter((fn) => new RegExp(`(?<![\\w.])${fn}\\(`).test(text) && !imported.includes(fn)).map((fn) => `${f}: ${fn}`);
+}));
 check('every text the UI asks for is in en.json', [...used].filter((k) => !en[k]));
 check('every text in en.json is used', keys.filter((k) => !used.has(k) && !built.some((b) => k.startsWith(b))));
 const attr = (tag, name) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];

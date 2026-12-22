@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed:** picking something on the page to add to a discussion message failed, and nothing was added.
+
 ## 0.1.0-beta.2 (2026-12-22)
 
 - **Languages:** the page's own text follows the language you write to the agent in, in English and Spanish. See

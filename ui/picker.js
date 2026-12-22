@@ -8,6 +8,7 @@
 // what it says.
 // SECURITY: the page text is LLM-written: it is only read (textContent) and shown with text nodes.
 import { h } from './shared.js';
+import { tr } from './i18n.js';
 
 const MAX_QUOTE = 300;
 let active = null; // the running picker, if any
