@@ -5,17 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title data-i18n="page.dive.title">reasonBoard · deep dive</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233b5bdb'/%3E%3Cpath d='M9 23 16 8l7 15M12 17h8' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
   <link rel="stylesheet" href="/assets/styles.css">
   <script type="module" src="/assets/dive.js"></script>
 </head>
 <body class="dive-page">
   <header class="topbar">
     <div class="topbar-inner">
-      <p class="brand"><span class="brand-mark" aria-hidden="true">r</span>reasonBoard <span id="project" class="crumb project" hidden></span> <span class="crumb" data-i18n="top.dive">Deep dive</span></p>
+      <p class="brand"><img class="brand-mark" src="/assets/logo.svg" alt=""><span><strong>reason</strong>Board</span> <span class="crumb" data-i18n="top.dive">Deep dive</span></p>
       <div class="topbar-right">
         <p id="timer" class="timer" role="status"></p>
         <label class="editor-pick" data-i18n-title="top.editor.tip" title="Project references on this page open in this editor" hidden><span data-i18n="top.editor">Linked editor:</span> <select id="editor-select" class="editor-select"></select></label>
+        <a id="docs-link" class="docs-link" href="https://karin210.github.io/reasonBoard-website/guide" target="_blank" rel="noopener noreferrer" data-i18n="top.docs" data-i18n-title="top.docs.tip" title="Open the guide on the website">Docs</a>
       </div>
     </div>
   </header>

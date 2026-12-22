@@ -5,7 +5,7 @@
 // tab to tab; a message sent in one tab makes the other tabs refresh at once (BroadcastChannel).
 // SECURITY: every string from the server was written by an LLM or typed by the developer.
 // Text nodes only (markdown() builds elements, never HTML).
-import { $, h, api, decisionId, markdown, enhanceRefs, pageUrl, queuedHint } from './shared.js';
+import { $, h, api, decisionId, markdown, enhanceRefs, pageUrl, queuedHint, helpLink } from './shared.js';
 import { tr, rich, serverText } from './i18n.js';
 import { startPicking, stopPicking, isPicking, locate, highlight, unhighlight } from './picker.js';
 
@@ -167,12 +167,18 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
     const icon = (d, extra = {}) =>
       h('span', { class: 'icon', 'aria-hidden': 'true' }, svg(d, extra));
     document.body.append(
+      // the button and its help link, side by side in one pill (a link can't go inside a button)
       h(
-        'button',
-        { id: 'disc-btn', class: 'disc-btn', type: 'button', 'aria-controls': 'panel', 'aria-expanded': 'false', onclick: () => openPanel(true) },
-        icon('M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z'),
-        h('span', {}, tr('panel.title')),
-        h('span', { id: 'disc-badge', class: 'disc-badge', hidden: true })
+        'div',
+        { id: 'disc-dock', class: 'disc-dock' },
+        h(
+          'button',
+          { id: 'disc-btn', class: 'disc-btn', type: 'button', 'aria-controls': 'panel', 'aria-expanded': 'false', onclick: () => openPanel(true) },
+          icon('M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z'),
+          h('span', {}, tr('panel.title')),
+          h('span', { id: 'disc-badge', class: 'disc-badge', hidden: true })
+        ),
+        helpLink('discussion')
       ),
       h(
         'aside',
@@ -197,7 +203,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
           'aria-label': tr('panel.resize'),
           title: tr('panel.resize.tip'),
         }),
-        h('nav', { id: 'panel-tabs', class: 'panel-tabs', role: 'tablist', 'aria-label': tr('panel.topics') }),
+        h('div', { class: 'panel-tabs-row' }, h('nav', { id: 'panel-tabs', class: 'panel-tabs', role: 'tablist', 'aria-label': tr('panel.topics') }), helpLink('topics')),
         h('section', { id: 'panel-body', class: 'panel-body', role: 'tabpanel', 'aria-live': 'polite' }),
         // after a pick with the context picker: the agent's suggested questions about it, right above the form
         h('section', { id: 'suggestions', class: 'suggestions', 'aria-label': tr('suggest.label'), 'aria-live': 'polite', hidden: true }),
@@ -246,7 +252,9 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
                 // the inspector's "select an element" icon: a dashed frame and an arrow
                 h('span', { class: 'icon', 'aria-hidden': 'true' }, svg('M9 3H5a2 2 0 0 0-2 2v4M3 15v4a2 2 0 0 0 2 2h4M15 3h4a2 2 0 0 1 2 2v4M13 13l3 8 1.5-3.5L21 16z'))
               ),
-              h('button', { id: 'send', class: 'btn btn-primary', type: 'submit' }, tr('composer.send'))
+              helpLink('picker'),
+              h('button', { id: 'send', class: 'btn btn-primary', type: 'submit' }, tr('composer.send')),
+              h('span', { id: 'start-help', class: 'with-help' }, helpLink('start'))
             )
           ),
           h('p', { id: 'composer-error', class: 'bar-error', role: 'alert', hidden: true })
@@ -365,7 +373,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
     if (isPicking()) return stopPicking();
     $('pick-btn').setAttribute('aria-pressed', 'true');
     startPicking({
-      exclude: [$('panel'), $('disc-btn'), bar].filter(Boolean),
+      exclude: [$('panel'), $('disc-dock'), bar].filter(Boolean),
       onDone: (text, el) => {
         $('pick-btn').setAttribute('aria-pressed', 'false');
         if (!text) return void $('pick-btn').focus();
@@ -503,7 +511,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
     if (!open) stopPicking();
     ui.open = open;
     $('panel').hidden = !open;
-    $('disc-btn').hidden = open;
+    $('disc-dock').hidden = open;
     $('disc-btn').setAttribute('aria-expanded', String(open));
     document.body.classList.toggle('panel-open', open);
     save();
@@ -549,7 +557,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
     const total = data.threads.reduce((n, t) => n + Math.max(0, unread(t)), 0);
     $('disc-badge').textContent = String(total);
     $('disc-badge').hidden = total === 0;
-    $('disc-btn').classList.toggle('has-unread', total > 0);
+    $('disc-dock').classList.toggle('has-unread', total > 0);
     if (!ui.open) return;
 
     $('panel-tabs').replaceChildren(
@@ -709,6 +717,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
     const blocked = ui.closed || left <= 0 || topicsFull;
     $('topic').hidden = !isNew;
     $('msg').placeholder = tr(isNew ? 'composer.question.hint' : 'composer.reply.hint');
+    $('start-help').hidden = !isNew; // the same button sends a reply in a topic
     $('send').textContent = tr(ui.sending ? 'bar.sending' : isNew ? 'composer.start' : 'composer.send');
     for (const el of [$('topic'), $('msg'), $('send'), $('pick-btn')]) el.disabled = blocked || ui.sending;
     if (blocked) stopPicking();

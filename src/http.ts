@@ -106,14 +106,17 @@ const ASSETS: Record<string, string> = {
   'panel.js': 'text/javascript; charset=utf-8',
   'picker.js': 'text/javascript; charset=utf-8',
   'shared.js': 'text/javascript; charset=utf-8',
+  'zoom.js': 'text/javascript; charset=utf-8',
   'styles.css': 'text/css; charset=utf-8',
+  'logo.svg': 'image/svg+xml',
+  ...Object.fromEntries(['inter', 'jetbrains-mono'].flatMap((f) => ['latin', 'latin-ext'].map((set) => [`fonts/${f}-${set}-wght-normal.woff2`, 'font/woff2']))),
 };
 // The page's own text, one catalog per language: adding a language is adding its file.
 const LOCALES = readdirSync(new URL('locales/', UI_DIR)).flatMap((f) => (f.endsWith('.json') ? [f.slice(0, -5)] : []));
 for (const code of LOCALES) ASSETS[`locales/${code}.json`] = 'application/json; charset=utf-8';
 const UI_FILES = ['index.html', 'dive.html', ...Object.keys(ASSETS)];
-const uiCache = new Map(UI_FILES.map((name) => [name, readFileSync(new URL(name, UI_DIR), 'utf8')]));
-const uiFile = async (name: string) => (UI_LIVE ? readFile(new URL(name, UI_DIR), 'utf8') : uiCache.get(name)!);
+const uiCache = new Map(UI_FILES.map((name) => [name, readFileSync(new URL(name, UI_DIR))]));
+const uiFile = async (name: string) => (UI_LIVE ? readFile(new URL(name, UI_DIR)) : uiCache.get(name)!);
 
 /** The catalog for a language: its own ("pt-BR"), a more general one ("pt"), or English. */
 export function uiLocale(language: string): string {
@@ -123,10 +126,10 @@ export function uiLocale(language: string): string {
 // A page says its language in <html>: what the agent wrote in, and the catalog for the page's own text (ui/i18n.js).
 // `language` goes into the HTML: the schema only lets a language code through (letters, digits and hyphens).
 async function pageHtml(name: string, language = 'en') {
-  return (await uiFile(name)).replace('<html lang="en">', `<html lang="${language}" data-ui-lang="${uiLocale(language)}">`);
+  return (await uiFile(name)).toString('utf8').replace('<html lang="en">', `<html lang="${language}" data-ui-lang="${uiLocale(language)}">`);
 }
 const PAGE_CSP =
-  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
+  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; " +
   "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -342,7 +345,7 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   send(res, status, 'application/json', JSON.stringify(body), { 'Content-Security-Policy': "default-src 'none'" });
 }
 
-function send(res: ServerResponse, status: number, type: string, body: string, extra: Record<string, string> = {}): void {
+function send(res: ServerResponse, status: number, type: string, body: string | Buffer, extra: Record<string, string> = {}): void {
   res.writeHead(status, {
     'Content-Type': type,
     'Cache-Control': 'no-store',

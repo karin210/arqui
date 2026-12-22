@@ -60,12 +60,13 @@ Every string in a decision was written by an LLM, which can be influenced by wha
 | Measure | Protects against |
 |---|---|
 | All agent text is rendered as **text nodes** and never as HTML. The Markdown renderer builds DOM elements itself, and a test checks the page code never assigns HTML | Script injection (XSS) through option names, pros/cons, answers… |
-| Strict **Content-Security-Policy**: `script-src 'self'; style-src 'self'`, with no inline scripts or styles | Injected scripts or styles running even if something slipped through |
+| Strict **Content-Security-Policy**: `script-src 'self'; style-src 'self'; font-src 'self'`, with no inline scripts or styles | Injected scripts or styles running even if something slipped through |
 | **Language**: the agent's `language` is written into the page's `<html>` tag, so only a valid language code (letters, digits and hyphens) gets through validation. Catalogs are served by exact name | Script injection through the language |
 | `frame-ancestors 'none'`, `X-Frame-Options: DENY` | Clickjacking (the page embedded in another site) |
 | `Referrer-Policy: no-referrer`, `Cache-Control: no-store` | The tokenised URL leaking through referrers or caches |
 | **Image export** (`ui/export.js`) copies a section and draws it only as an **image**: an SVG `<foreignObject>` loaded into an `<img>` and painted onto a canvas. Styles are set through the CSSOM, and the page's stylesheet is added only to the copy after it has left the page, so the CSP stays as it is | Agent text in an exported section running as script: no script runs in an image, and nothing is ever parsed as HTML in the page |
 | **Presence**: each page request carries `x-reasonboard-presence: <random tab id>:<0 or 1>`, whether that tab has the focus. It's read only on the token-checked status route, and only ever ends a wait early | A page faking presence: at worst the agent stops waiting (`away`) or keeps waiting until the next 45-second slice; it can't make or block a decision |
+| **Help and Docs links** (`helpLink` and `GUIDE` in `ui/shared.js`) go to fixed addresses on the reasonBoard website, never to agent text, and only when clicked, with `rel="noopener noreferrer"`. The page loads nothing from there | The tokenised URL reaching another site; the opened site controlling the page |
 | **Context picker** (`ui/picker.js`) only reads the page (`textContent`, `innerText`) and shows what it read with text nodes. While it runs it takes clicks in the capture phase, before the page sees them | Agent text acting through the picker's labels; a click meant for pointing selecting an option or following a link |
 
 ## Agent settings

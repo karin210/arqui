@@ -9,13 +9,10 @@ The view is in the language you write to the agent in. The page's own text (butt
 
 ## Top bar
 
-- **Project**: next to the reasonBoard logo, the name of the folder the agent researched for this decision (hover
-  for the full path). Deep dives and editor links use that folder's files. If it isn't the repo you meant,
-  tell the agent.
 - **Status pill**: the agent's connection to the page, with a coloured dot.
   - Green, "Agent connected · waiting for you": the agent is waiting on your decision. To talk to it in its
     chat first, press Esc there.
-  - Blue (pulsing), "Agent connected · answering…" (or "working…"): the agent is busy with something from
+  - Grey (pulsing), "Agent connected · answering…" (or "working…"): the agent is busy with something from
     the page.
   - Amber, "Agent paused · not watching this page": the agent isn't waiting on the page (you pressed Esc,
     wrote to it in its chat, or the page didn't get your focus in its first 30 seconds). A strip under the top
@@ -24,12 +21,20 @@ The view is in the language you write to the agent in. The page's own text (butt
   - Amber, "Agent not responding · check its terminal": the agent should have called again and didn't. Its
     client may be **asking for your approval** there. The strip says so; if there's no prompt, say **continue**.
     To avoid these prompts, see [Allow reasonBoard's tools once](configuration.md#allow-reasonboards-tools-once).
-  - If the agent works on something for over a minute, the pill stays blue and the strip suggests looking at its
+  - If the agent works on something for over a minute, the pill stays grey and the strip suggests looking at its
     terminal, for the same reason.
   - Green with a check, "Decided · you can close this tab" (or "Stopped", "Closed"), once the
     decision is closed.
   - A countdown after "waiting for you", only if a timeout is configured.
 - **Linked editor**: the editor that project references open (Zed, VS Code, Cursor, JetBrains IDEs…). The choice applies to every open reasonBoard tab. It only appears when the page has a reference that can be opened, and shows up as soon as one does (for example when a deep dive's files or an answer with a file path arrive).
+- **Docs**: opens the [guide](https://karin210.github.io/reasonBoard-website/guide) in a new tab.
+
+### Help
+
+The **?** next to a control opens the part of the [guide](https://karin210.github.io/reasonBoard-website/guide) that
+explains it, in a new tab, in English or Spanish like the page. There is one for the status pill, the linked editor, your
+choice, **Stop task**, **Confirm decision**, the **Discussion** button, the discussion's topics,
+**Start topic** and the context picker.
 
 ## Header
 
@@ -52,7 +57,7 @@ Files, functions and types the agent mentions are clickable when they're real:
 - **Folders** (`app/stores/`) copy their path when clicked. Opening a folder in an editor would open a new
   workspace window.
 
-Linked references are shown in the accent colour with an underline. Library methods, routes and anything
+Linked references are shown in orange with an underline. Library methods, routes and anything
 not found in the project stay plain. The first time, your browser asks whether to open the editor: tick
 "always allow" to skip that afterwards.
 
@@ -123,6 +128,16 @@ The line under the heading summarises the change, for example
 **Show dropped connections** toggles the red lines. Dropped connections of a removed node are always hidden,
 because the struck-through node already says it.
 
+### Size and zoom
+
+This applies to every diagram: this one, and the graphs and sequence diagrams in the overview and the deep dives.
+
+- A diagram shrinks to fit the page only while its smallest text stays at 11 px or more. Past that, it scrolls
+  sideways. Next to other blocks, a diagram that doesn't fit its column gets the whole row.
+- Zoom with the **−** and **+** buttons, **Ctrl + scroll** (or a trackpad pinch), or the `+` and `-` keys when the
+  diagram has the focus. Zooming out goes down to the whole width, whatever the text size.
+- Drag to move around. The percentage button, or `0`, goes back to the default size.
+
 ## Saving sections as images
 
 Every section (the comparison, the diagram, each overview section, and each section of a deep dive) has two
@@ -174,7 +189,7 @@ How answers, queueing and revisions work: [Discussion](discussion.md).
 ## Decision bar
 
 The final step, and the only place to finish. It's pinned at the bottom of every page of the decision, the deep
-dives included, and tinted with the accent colour so it isn't mistaken for the discussion panel's message box
+dives included, and tinted so it isn't mistaken for the discussion panel's message box
 beside it. A line at its top says how to finish:
 
 - **Your choice**, then **Confirm decision**: pick an option from the list and send it to the agent. The choice is

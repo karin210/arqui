@@ -7,7 +7,8 @@ const root = document.documentElement;
 
 /** The language the agent wrote in: for numbers, whatever the catalog. */
 export const pageLang = root.lang || 'en';
-const uiLang = root.dataset.uiLang || 'en';
+/** The language of the page's own text: a catalog in ui/locales. */
+export const uiLang = root.dataset.uiLang || 'en';
 
 const load = async (code) => {
   try {

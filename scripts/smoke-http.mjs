@@ -37,10 +37,16 @@ const js = await get('/assets/app.js');
 check('app.js served as javascript', js.status === 200 && js.headers['content-type'].startsWith('text/javascript'));
 check('styles.css served as css', (await get('/assets/styles.css')).headers['content-type']?.startsWith('text/css') === true);
 check('app.js never uses innerHTML', !/\.(innerHTML|outerHTML)\s*[+]?=|insertAdjacentHTML\s*\(|document\.write\s*\(|setAttribute\(\s*['"]style/.test(js.body));
-for (const name of ['shared.js', 'dive.js', 'blocks.js', 'panel.js', 'export.js', 'picker.js', 'decision-bar.js', 'i18n.js']) {
+for (const name of ['shared.js', 'dive.js', 'blocks.js', 'panel.js', 'export.js', 'picker.js', 'decision-bar.js', 'i18n.js', 'zoom.js']) {
   const a = await get(`/assets/${name}`);
   check(`${name} served as javascript, no HTML assignment`, a.status === 200 && a.headers['content-type'].startsWith('text/javascript') && !/\.(innerHTML|outerHTML)\s*[+]?=|insertAdjacentHTML\s*\(|document\.write\s*\(|setAttribute\(\s*['"]style/.test(a.body));
 }
+const logo = await get('/assets/logo.svg');
+check('logo.svg served as an image', logo.status === 200 && logo.headers['content-type'] === 'image/svg+xml' && page.body.includes('/assets/logo.svg'));
+const fonts = [...(await get('/assets/styles.css')).body.matchAll(/url\("([^"]+\.woff2)"\)/g)].map((m) => m[1]);
+const bytes = await Promise.all(fonts.map(async (f) => Buffer.from(await (await fetch(origin + f)).arrayBuffer())));
+check('the fonts in styles.css are served intact', fonts.length === 4 && bytes.every((b, i) => b.equals(readFileSync(new URL(`../ui/${fonts[i].slice('/assets/'.length)}`, import.meta.url)))));
+check('page CSP: fonts only from here', /font-src 'self'/.test(csp));
 check('dive.html is not served as an asset', (await get('/assets/dive.html')).status === 404);
 check('unknown asset -> 404', (await get('/assets/evil.js')).status === 404);
 check('asset traversal -> 404', (await get('/assets/../src/index.ts')).status === 404);

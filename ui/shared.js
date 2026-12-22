@@ -3,7 +3,7 @@
 // It is rendered with text nodes / textContent ONLY. Never innerHTML, never style attributes
 // (the CSP forbids inline styles; use classes or the CSSOM).
 
-import { tr, trWord, rich } from './i18n.js';
+import { uiLang, tr, trWord, rich } from './i18n.js';
 
 export const $ = (id) => document.getElementById(id);
 export const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -164,9 +164,36 @@ export function fit(option, criteria) {
   return max ? Math.round((100 * got) / max) : null;
 }
 
+// ---------- help: the "?" next to a control opens its part of the guide on the website ----------
+// Fixed addresses, never agent text. Opening one is the developer's click: the page itself loads nothing from there,
+// and the pages' no-referrer policy keeps their address (with its token) from the site.
+const SITE = 'https://karin210.github.io/reasonBoard-website';
+const SITE_LANGS = ['es']; // besides English, which has no prefix
+const GUIDE = `${SITE}${SITE_LANGS.includes(uiLang) ? `/${uiLang}` : ''}/guide`;
+// Anchors of the guide (src/lib/components/guide in the website's repository): renaming one there breaks its link here.
+const HELP = {
+  status: 'status-pill',
+  editor: 'linked-editor',
+  discussion: 'discussion-panel',
+  topics: 'discussion-topics',
+  start: 'discussion-topics',
+  picker: 'context-picker',
+  choice: 'your-choice',
+  confirm: 'confirm-decision',
+  stop: 'stop-task',
+};
+
+$('docs-link').href = GUIDE; // the top bar's Docs link: the guide in the page's language
+
+/** The help link for a control. @param {keyof typeof HELP} topic */
+export function helpLink(topic) {
+  const label = tr('help.link', { topic: tr(`help.${topic}`) });
+  return h('a', { class: 'help-link', href: `${GUIDE}#${HELP[topic]}`, target: '_blank', rel: 'noopener noreferrer', title: label, 'aria-label': label }, h('span', { 'aria-hidden': 'true' }, '?'));
+}
+
 // ---------- the agent's connection to the view: the pill in the top bar ----------
 // The same on every page of a decision, with a coloured dot: green, the agent is waiting for you here;
-// blue, it is busy on something from here; amber, it is paused (not watching the page), with a note under
+// grey (pulsing), it is busy on something from here; amber, it is paused (not watching the page), with a note under
 // the top bar saying how to get it back; after the decision closes, that the tab can be closed.
 export const WAITING_TIP = tr('conn.waiting.tip');
 const PAUSED_TIP = tr('conn.paused.tip');
@@ -182,6 +209,7 @@ export function showConnection(kind, label, title = '', noteKind = null) {
   el.className = `timer ${kind}`;
   el.textContent = label;
   el.title = title;
+  if (!el.nextElementSibling?.matches('.help-link')) el.after(helpLink('status'));
   let note = $('conn-note');
   if (!noteKind) return void (note && (note.hidden = true));
   if (!note) {
@@ -519,13 +547,6 @@ export const refs = { root: null, editor: 'vscode', files: null, dirs: null, sym
 export function setWorkspace(ws) {
   if (!ws) return;
   refs.root = ws.root;
-  // The project the decision is about (the folder the agent researched), next to the brand.
-  const project = document.getElementById('project');
-  if (project && ws.root) {
-    project.textContent = ws.root.replace(/\/+$/, '').split('/').pop() || ws.root;
-    project.title = tr('top.project', { path: ws.root });
-    project.hidden = false;
-  }
   if (ws.editor && ws.editor !== refs.editor) {
     refs.editor = ws.editor;
     for (const s of document.querySelectorAll('.editor-select')) s.value = ws.editor;
@@ -617,7 +638,8 @@ function symbolName(text) {
 }
 
 const PATH_IN_TEXT = /(?:\.\/)?(?:[\w@.-]+\/)+[\w@.-]+\.[A-Za-z0-9]{1,8}(?::\d+(?::\d+)?)?/g;
-const SKIP = 'a, button, code, pre, input, textarea, select, .tree';
+// svg: an HTML link inside a diagram doesn't show, and its text would be gone
+const SKIP = 'svg, a, button, code, pre, input, textarea, select, .tree';
 
 /** Turn the project references inside `root` into editor links (code spans + paths written in its text). */
 export async function enhanceRefs(root) {
@@ -684,6 +706,7 @@ export function wireEditorPicker(select) {
   if (!select) return;
   const pick = select.closest('.editor-pick') ?? select;
   const sync = () => (pick.hidden = !document.querySelector('a.ref[data-path]'));
+  pick.after(helpLink('editor')); // hidden with the picker (styles.css); outside it, as it is a <label>
   let queued = false;
   new MutationObserver(() => {
     if (queued) return;

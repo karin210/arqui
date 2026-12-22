@@ -4,6 +4,7 @@
 // (sizes are set through the CSSOM, which the CSP allows).
 import { h, s, api, markdown, diagram, loadRefs, refs, fileLink } from './shared.js';
 import { tr, trWord, serverText, pageLang } from './i18n.js';
+import { zoomable } from './zoom.js';
 
 const state = {}; // the files block keeps its view state here (one files block per page)
 
@@ -63,10 +64,20 @@ function impactBlock(impact) {
   );
 }
 
+// An SVG diagram in its figure, with the zoom buttons under it, next to the change legend. The page draws
+// its blocks again when the decision changes: the same diagram keeps its zoom and scroll position.
+const views = new Map(); // the block's data -> its view (ui/zoom.js)
+function diagramFigure(data, svg, changes) {
+  const key = JSON.stringify(data);
+  if (!views.has(key)) views.set(key, { zoom: null, left: null, top: 0 });
+  const fig = h('figure', { class: 'topo' }, data.caption ? h('figcaption', { class: 'topo-diff' }, data.caption) : null, svg);
+  return h('div', {}, fig, h('div', { class: 'topo-foot' }, changeLegend(changes), zoomable(fig, views.get(key)).controls));
+}
+
 // Boxes and arrows: the shared graph renderer, with explicit changes on nodes and edges.
 function graphBlock(g, b) {
   const { svg } = diagram({ nodes: g.nodes, edges: g.edges }, null, false, b.title ?? tr('diagram.generic'), { showDropped: true });
-  return h('div', {}, h('figure', { class: 'topo' }, g.caption ? h('figcaption', { class: 'topo-diff' }, g.caption) : null, svg), changeLegend(g.nodes.concat(g.edges)));
+  return diagramFigure(g, svg, g.nodes.concat(g.edges));
 }
 
 // A few example screens, before and after, as low-fidelity wireframes.
@@ -774,7 +785,7 @@ function sequenceBlock(q) {
     );
   });
   const svg = s('svg', { class: 'diagram seq', viewBox: `0 0 ${w} ${height}`, width: w, height, role: 'img', 'aria-label': q.caption ?? tr('sequence.label') }, defs, heads, msgs);
-  return h('div', {}, h('figure', { class: 'topo' }, q.caption ? h('figcaption', { class: 'topo-diff' }, q.caption) : null, svg), changeLegend(q.messages));
+  return diagramFigure(q, svg, q.messages);
 }
 
 // Data model: one card per entity with its fields, then the relations between them.

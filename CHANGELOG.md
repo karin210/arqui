@@ -5,6 +5,12 @@
 - **Languages:** the page's own text follows the language you write to the agent in, in English and Spanish. See
   [Languages](docs/languages.md).
 - **Decision bar:** choosing, confirming and stopping the task are all in the bar at the bottom, on every page.
+- **Diagrams:** text in graphs and sequence diagrams is never smaller than 11 px by default, also with several in one
+  section, and all of them can be zoomed, as the architecture diagram could.
+- **Help:** a **?** next to the main controls opens the part of the website's guide that explains them, and **Docs** in the top bar opens the whole guide.
+- **New look:** the logo, colours and fonts of the website, in light and dark. The fonts come with the package: nothing is loaded from the internet.
+- **Top bar:** the project's folder name is no longer shown.
+- **Fixed:** a file path used as a label in a diagram was left blank.
 
 ## 0.1.0-beta.1 (2026-12-21)
 

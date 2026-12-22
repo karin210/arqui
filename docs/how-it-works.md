@@ -128,9 +128,11 @@ While a decision is open, the agent is in one of three states:
 | `ui/panel.js` | The discussion panel, the same on every page; keeps your place across pages and tabs |
 | `ui/picker.js` | The panel's context picker: point at the page like the browser inspector, and a line saying where and what lands in the message |
 | `ui/export.js` | Copy or download any section (or block) as a PNG image |
+| `ui/zoom.js` | The size of every diagram: a minimum text size, zoom and pan |
 | `ui/blocks.js` | One renderer per block kind, shared by the decision page's overview and the deep dives |
 | `ui/dive.js` | The deep-dive page: draws the sections the agent built for the option |
-| `ui/styles.css` | Styles, light and dark |
+| `ui/styles.css` | Styles, light and dark. The colours, corners and fonts are the website's |
+| `ui/logo.svg`, `ui/fonts/` | The logo, and the website's fonts (Inter and JetBrains Mono, under the SIL Open Font License in the same folder), served from here so the page works offline |
 | `examples/*.json` | Example decision payloads |
 | `scripts/` | Preview mode, test suites, a manual tool caller |
 

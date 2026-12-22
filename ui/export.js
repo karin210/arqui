@@ -97,7 +97,7 @@ const slug = (t) => (t ?? '').toLowerCase().normalize('NFKD').replace(/\p{M}+/gu
 /** el -> { png: Blob | null, svg: string }. */
 async function render(el) {
   const { frame, width, height } = layout(el);
-  const css = h('style', {}, pageCss());
+  const css = h('style', {}, await withFonts(pageCss()));
   frame.prepend(css); // only now, detached: a <style> in the live page would break the CSP
   const xml = new XMLSerializer().serializeToString(frame);
   const scale = Math.min(Math.max(2, devicePixelRatio || 1), MAX_SIDE / width, MAX_SIDE / height);
@@ -131,11 +131,10 @@ function layout(el) {
   // Diagrams at their natural size, not zoomed in or shrunk to the page.
   for (const svg of clone.querySelectorAll('svg.diagram[viewBox]')) {
     const [, , w, ht] = svg.getAttribute('viewBox').split(/[\s,]+/).map(Number);
-    svg.classList.remove('zoomed');
     svg.setAttribute('width', w);
     svg.setAttribute('height', ht);
   }
-  for (const n of clone.querySelectorAll('.is-zoomed')) n.classList.remove('is-zoomed');
+  for (const n of clone.querySelectorAll('.is-zoomed')) n.classList.remove('is-zoomed'); // no height cap
 
   let inner = clone;
   for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
@@ -200,6 +199,26 @@ function pageCss() {
     })
     .join('\n');
   return cssCache;
+}
+
+// An SVG image can't load anything, so the page's fonts go into it as data: URLs.
+let fontsCache = null;
+async function withFonts(css) {
+  fontsCache ??= (async () => {
+    const urls = [...new Set([...css.matchAll(/url\("([^"]+\.woff2)"\)/g)].map((m) => m[1]))];
+    return Promise.all(urls.map(async (url) => [url, await dataUrl(url)]));
+  })();
+  for (const [url, data] of await fontsCache) if (data) css = css.replaceAll(url, data);
+  return css;
+}
+
+async function dataUrl(url) {
+  try {
+    const blob = await (await fetch(url)).blob();
+    return await new Promise((ok, no) => Object.assign(new FileReader(), { onload: (e) => ok(e.target.result), onerror: no }).readAsDataURL(blob));
+  } catch {
+    return null; // the image falls back to the system's font
+  }
 }
 
 let varsCache = null;

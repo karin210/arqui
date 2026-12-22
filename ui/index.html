@@ -5,17 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title data-i18n="page.decision.title">reasonBoard · decision</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233b5bdb'/%3E%3Cpath d='M9 23 16 8l7 15M12 17h8' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
   <link rel="stylesheet" href="/assets/styles.css">
   <script type="module" src="/assets/app.js"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <p class="brand"><span class="brand-mark" aria-hidden="true">r</span>reasonBoard <span id="project" class="crumb project" hidden></span></p>
+      <p class="brand"><img class="brand-mark" src="/assets/logo.svg" alt=""><span><strong>reason</strong>Board</span></p>
       <div class="topbar-right">
         <p id="timer" class="timer" role="timer" aria-live="off"></p>
         <label class="editor-pick" data-i18n-title="top.editor.tip" title="Project references on this page open in this editor" hidden><span data-i18n="top.editor">Linked editor:</span> <select id="editor-select" class="editor-select"></select></label>
+        <a id="docs-link" class="docs-link" href="https://karin210.github.io/reasonBoard-website/guide" target="_blank" rel="noopener noreferrer" data-i18n="top.docs" data-i18n-title="top.docs.tip" title="Open the guide on the website">Docs</a>
       </div>
     </div>
   </header>
@@ -60,13 +61,8 @@
       <section id="topo-block" class="block" aria-labelledby="topo-h" hidden>
         <header class="block-head">
           <h2 id="topo-h" data-i18n="diagram.title">Architecture</h2>
-          <div class="zoom" data-noexport>
+          <div id="topo-zoom" class="zoom" data-noexport>
             <p class="hint" data-i18n="diagram.zoom.hint">Ctrl + scroll to zoom · drag to pan</p>
-            <div class="zoom-ctl" role="group" data-i18n-aria-label="diagram.zoom.group" aria-label="Zoom the diagram">
-              <button type="button" id="zoom-out" class="zoom-btn" data-i18n-aria-label="diagram.zoom.out" aria-label="Zoom out" data-i18n-title="diagram.zoom.out.tip" title="Zoom out (−)">−</button>
-              <button type="button" id="zoom-reset" class="zoom-level" data-i18n-aria-label="diagram.zoom.fit" aria-label="Fit to width" data-i18n-title="diagram.zoom.fit.tip" title="Fit to width (0)">100%</button>
-              <button type="button" id="zoom-in" class="zoom-btn" data-i18n-aria-label="diagram.zoom.in" aria-label="Zoom in" data-i18n-title="diagram.zoom.in.tip" title="Zoom in (+)">+</button>
-            </div>
           </div>
         </header>
         <div class="tabbed">

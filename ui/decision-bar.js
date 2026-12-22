@@ -4,7 +4,7 @@
 // The choice is shared by the decision's tabs (localStorage, per decision), so picking on one page
 // shows on the others.
 // SECURITY: option names were written by an LLM: text nodes only (h()), never HTML.
-import { h, s, api, decisionId } from './shared.js';
+import { h, s, api, decisionId, helpLink } from './shared.js';
 import { tr, rich, serverText } from './i18n.js';
 
 const STORE_KEY = `reasonboard:choice:${decisionId}`;
@@ -54,8 +54,8 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onStopped, onCl
     'div',
     { class: 'bar-inner' },
     help,
-    h('div', { class: 'bar-choice' }, h('span', { class: 'bar-label', id: 'choice-label' }, tr('bar.choice')), choice),
-    h('div', { class: 'bar-actions' }, stopBtn, confirm),
+    h('div', { class: 'bar-choice' }, h('div', { class: 'with-help' }, h('span', { class: 'bar-label', id: 'choice-label' }, tr('bar.choice')), helpLink('choice')), choice),
+    h('div', { class: 'bar-actions' }, h('div', { class: 'with-help' }, stopBtn, helpLink('stop')), h('div', { class: 'with-help' }, confirm, helpLink('confirm'))),
     error
   );
   // After the decision is sent or the task stopped: what happened, where the developer clicked.
