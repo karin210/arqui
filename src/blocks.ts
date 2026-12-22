@@ -131,7 +131,7 @@ export const BLOCKS = {
       .superRefine((g, ctx) => checkGraph(g, ctx)),
     spec:
       'boxes and arrows, drawn top-down: data flow, dependencies, pipeline, deployment, state machine, mental model. kind is a short free word shown on the box (service, queue, db, job, device...). ' +
-      'change marks how it differs from today. {"caption":"...","nodes":[{"id":"api","label":"API","kind":"service","change":"modified"}],"edges":[{"from":"api","to":"db","label":"SQL","change":"added"}]}',
+      'change marks how it differs from today. kind is a short word; keep "external" (outside the system) in English in any language. {"caption":"...","nodes":[{"id":"api","label":"API","kind":"service","change":"modified"}],"edges":[{"from":"api","to":"db","label":"SQL","change":"added"}]}',
   },
   tree: {
     schema: z.object({
@@ -249,7 +249,7 @@ export const BLOCKS = {
       )
       .min(1)
       .max(6),
-    spec: 'ordered flows, one tab each: user journeys, migration/rollout runbooks, release or on-call procedures. actor is a short word (user, system, CI, ops). [{"title":"Release","steps":[{"label":"Tag","actor":"dev"},{"label":"Canary","actor":"CI","change":"added"}]}]',
+    spec: 'ordered flows, one tab each: user journeys, migration/rollout runbooks, release or on-call procedures. actor is a short word (user, system, CI, ops); keep user and system in English in any language: the page styles and translates them. [{"title":"Release","steps":[{"label":"Tag","actor":"dev"},{"label":"Canary","actor":"CI","change":"added"}]}]',
   },
   areas: {
     schema: z.array(z.object({ area: short(48), size: z.enum(['small', 'medium', 'large']), files: z.number().int().min(0).max(999).optional() })).min(1).max(10),

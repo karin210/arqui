@@ -41,8 +41,8 @@ Numbers follow the agent's language too ("2,5 MB" or "2.5 MB"). Times follow the
 A few words in the agent's data mean something to the page. Levels and changes (`low`, `added`) are fixed values, so the
 agent can only send those, and the page shows them translated. Two fields are free text with special words: a diagram
 box of kind `external` gets rounded corners, and a step by `user` a solid border (the others are dashed). The page translates those words
-(and `module` and `system`), so the agent should send them in English. If it translates them itself, the text is
-right but the style is lost.
+(and `module` and `system`), so the agent is told to send them in English. If it translates them itself, the
+text is right but the style is lost.
 
 ## Why catalogs, and not the agent
 

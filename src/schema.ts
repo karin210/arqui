@@ -13,7 +13,7 @@ export { DeepDiveInput } from './blocks.js';
 export const TopologyNode = z.object({
   id: Id,
   label: z.string().min(1).max(48),
-  kind: z.string().min(1).max(16).default('module').describe('Short word shown on the box: service, db, queue, lib, job, device, external...'),
+  kind: z.string().min(1).max(16).default('module').describe('Short word shown on the box: service, db, queue, lib, job, device, external... Keep "external" in English in any language: the page styles and translates it'),
 });
 
 export const TopologyEdge = z.object({
