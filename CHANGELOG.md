@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-beta.2 (2026-12-22)
 
 - **Languages:** the page's own text follows the language you write to the agent in, in English and Spanish. See
   [Languages](docs/languages.md).
