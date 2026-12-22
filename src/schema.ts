@@ -116,6 +116,17 @@ function checkTopologies(r: { currentTopology?: z.infer<typeof Topology>; option
   });
 }
 
+// "es", "pt-BR"... in its canonical form. It is written into the page's HTML, so nothing else may get through.
+const Language = z.string().max(35).transform((v, ctx) => {
+  try {
+    if (/^[a-z]{2,3}(-|$)/i.test(v)) return Intl.getCanonicalLocales(v)[0]!;
+  } catch {
+    /* not a language code */
+  }
+  ctx.addIssue({ code: 'custom', message: 'use a language code such as "es" or "pt-BR"' });
+  return z.NEVER;
+});
+
 export const DecisionRequest = z
   .object({
     title: z
@@ -126,6 +137,9 @@ export const DecisionRequest = z
         message: 'phrase the title as a sentence, not a question (no "?"), e.g. "Choose the global state approach: zustand or jotai"',
       })
       .describe('A sentence, not a question: "Choose the repository layout: monorepo or split"'),
+    language: Language.optional().describe(
+      'Code ("es", "pt-BR") of the language the developer writes to you in. Write every text of the view in it; the page\'s own buttons and labels follow it. Default: English'
+    ),
     context: z.string().min(1).max(2000).describe('Markdown: the problem, constraints, relevant facts from the code'),
     criteria: z.array(Criterion).max(8).default([]),
     options: z.array(Option).min(2).max(6).describe('Include the status quo when it is a real option'),

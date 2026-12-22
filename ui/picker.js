@@ -257,15 +257,15 @@ const q = (t) => `“${clip(t, 80)}”`;
 export function describe(el) {
   const parts = [];
   const add = (p) => p && !parts.includes(p) && parts.push(p);
-  if (document.body.classList.contains('dive-page')) add(`Deep dive ${q(textOf(document.getElementById('title')))}`);
+  if (document.body.classList.contains('dive-page')) add(tr('pick.dive', { quote: q(textOf(document.getElementById('title'))) }));
 
   const card = el.closest('.card');
   const section = el.closest('section.block, .benefits-block');
-  if (card) add(`Option ${q(textOf(card.querySelector('.card-top h3')))}`);
-  else if (el.closest('#rec')) add('Agent recommendation');
-  else if (el.closest('.intro')) add(el.closest('#context, #context-h, #ctx-toggle') ? 'Context' : 'Introduction');
-  else if (el.closest('.topbar')) add('Top bar');
-  else if (el.closest('.toc')) add('Table of contents');
+  if (card) add(tr('pick.option', { quote: q(textOf(card.querySelector('.card-top h3'))) }));
+  else if (el.closest('#rec')) add(tr('rec.label'));
+  else if (el.closest('.intro')) add(el.closest('#context, #context-h, #ctx-toggle') ? tr('intro.context') : tr('pick.intro'));
+  else if (el.closest('.topbar')) add(tr('pick.topbar'));
+  else if (el.closest('.toc')) add(tr('pick.toc'));
   if (section && !card) add(textOf(section.querySelector('h2')));
 
   const blk = el.closest('.dblock');
@@ -282,25 +282,25 @@ export function describe(el) {
   }
   const tabbed = el.closest('.tabbed');
   const tab = tabbed?.querySelector('[role="tab"][aria-selected="true"]');
-  if (tab && !el.closest('[role="tablist"]')) add(`tab ${q(textOf(tab))}`);
+  if (tab && !el.closest('[role="tablist"]')) add(tr('pick.tab', { quote: q(textOf(tab)) }));
 
   // A table: the row and the column, as their headers name them.
   const cell = el.closest('td, th');
   const row = el.closest('tr');
   if (row) {
     const label = row.querySelector('th[scope="row"]') ?? row.cells[0];
-    if (label && label !== cell) add(`row ${q(textOf(label))}`);
+    if (label && label !== cell) add(tr('pick.row', { quote: q(textOf(label)) }));
     if (cell) {
       const head = cell.closest('table')?.tHead?.rows;
       const col = head?.[head.length - 1]?.cells[cell.cellIndex];
-      if (col && col !== cell && !cell.closest('thead') && textOf(col)) add(`column ${q(textOf(col))}`);
+      if (col && col !== cell && !cell.closest('thead') && textOf(col)) add(tr('pick.column', { quote: q(textOf(col)) }));
     }
   }
 
   // A diagram: the node (its tooltip names it fully), else the diagram itself.
   const titled = el.closest('svg') ? [...ancestors(el)].find((a) => a.querySelector(':scope > title')) : null;
-  if (titled && titled.localName !== 'svg') add(`node ${q(squash(titled.querySelector(':scope > title').textContent))}`);
-  else if (el.closest('svg.diagram')) add(el.closest('svg.diagram').getAttribute('aria-label') || 'diagram');
+  if (titled && titled.localName !== 'svg') add(tr('pick.node', { quote: q(squash(titled.querySelector(':scope > title').textContent)) }));
+  else if (el.closest('svg.diagram')) add(el.closest('svg.diagram').getAttribute('aria-label') || tr('diagram.generic'));
 
   return { where: parts.join(' › ') };
 }
@@ -315,6 +315,6 @@ function context(el, selected) {
   const { where } = describe(el);
   const inNode = !!el.closest('svg') && [...ancestors(el)].some((a) => a.localName !== 'svg' && a.querySelector(':scope > title'));
   const text = clip(squash(selected ?? (inNode ? '' : textOf(el))));
-  const label = where || 'Page';
+  const label = where || tr('pick.page');
   return text ? `[${label}] “${text}”` : `[${label}]`;
 }

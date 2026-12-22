@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>reasonBoard · deep dive</title>
+  <title data-i18n="page.dive.title">reasonBoard · deep dive</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233b5bdb'/%3E%3Cpath d='M9 23 16 8l7 15M12 17h8' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/assets/styles.css">
   <script type="module" src="/assets/dive.js"></script>
@@ -12,10 +12,10 @@
 <body class="dive-page">
   <header class="topbar">
     <div class="topbar-inner">
-      <p class="brand"><span class="brand-mark" aria-hidden="true">r</span>reasonBoard <span id="project" class="crumb project" hidden></span> <span class="crumb">Deep dive</span></p>
+      <p class="brand"><span class="brand-mark" aria-hidden="true">r</span>reasonBoard <span id="project" class="crumb project" hidden></span> <span class="crumb" data-i18n="top.dive">Deep dive</span></p>
       <div class="topbar-right">
         <p id="timer" class="timer" role="status"></p>
-        <label class="editor-pick" title="Project references on this page open in this editor" hidden><span>Linked editor:</span> <select id="editor-select" class="editor-select"></select></label>
+        <label class="editor-pick" data-i18n-title="top.editor.tip" title="Project references on this page open in this editor" hidden><span data-i18n="top.editor">Linked editor:</span> <select id="editor-select" class="editor-select"></select></label>
       </div>
     </div>
   </header>
@@ -24,23 +24,23 @@
     <section id="banner" class="banner" role="status" aria-live="polite" hidden></section>
 
     <header class="intro dive-intro">
-      <p class="eyebrow" id="eyebrow">Deep dive</p>
-      <h1 id="title">Loading deep dive…</h1>
+      <p class="eyebrow" id="eyebrow" data-i18n="top.dive">Deep dive</p>
+      <h1 id="title" data-i18n="page.dive.loading">Loading deep dive…</h1>
       <p id="decision-title" class="dive-decision"></p>
       <p id="summary" class="lede"></p>
       <dl id="badges" class="badges"></dl>
       <section id="benefits-block" class="benefits-block" aria-labelledby="benefits-h" hidden>
-        <h2 id="benefits-h" class="mini-h">Main benefits</h2>
+        <h2 id="benefits-h" class="mini-h" data-i18n="dive.benefits">Main benefits</h2>
         <ul id="benefits" class="benefits"></ul>
       </section>
     </header>
 
     <section id="preparing" class="preparing" role="status" aria-live="polite" hidden></section>
 
-    <nav id="toc" class="toc" aria-label="Sections" hidden></nav>
+    <nav id="toc" class="toc" data-i18n-aria-label="dive.toc" aria-label="Sections" hidden></nav>
     <div id="content" class="dive-content"></div>
     <!-- The agent sends a deep dive in parts: shown while the rest is on its way. -->
-    <p id="dive-more" class="dive-more" role="status" hidden><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span> The agent is writing the rest of this deep dive…</p>
+    <p id="dive-more" class="dive-more" role="status" hidden><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span> <span data-i18n="dive.more">The agent is writing the rest of this deep dive…</span></p>
   </main>
 
   <!-- The decision bar is added by ui/decision-bar.js, the same as on the decision page. -->

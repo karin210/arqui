@@ -61,6 +61,7 @@ Every string in a decision was written by an LLM, which can be influenced by wha
 |---|---|
 | All agent text is rendered as **text nodes** and never as HTML. The Markdown renderer builds DOM elements itself, and a test checks the page code never assigns HTML | Script injection (XSS) through option names, pros/cons, answers… |
 | Strict **Content-Security-Policy**: `script-src 'self'; style-src 'self'`, with no inline scripts or styles | Injected scripts or styles running even if something slipped through |
+| **Language**: the agent's `language` is written into the page's `<html>` tag, so only a valid language code (letters, digits and hyphens) gets through validation. Catalogs are served by exact name | Script injection through the language |
 | `frame-ancestors 'none'`, `X-Frame-Options: DENY` | Clickjacking (the page embedded in another site) |
 | `Referrer-Policy: no-referrer`, `Cache-Control: no-store` | The tokenised URL leaking through referrers or caches |
 | **Image export** (`ui/export.js`) copies a section and draws it only as an **image**: an SVG `<foreignObject>` loaded into an `<img>` and painted onto a canvas. Styles are set through the CSSOM, and the page's stylesheet is added only to the copy after it has left the page, so the CSP stays as it is | Agent text in an exported section running as script: no script runs in an image, and nothing is ever parsed as HTML in the page |

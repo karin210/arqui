@@ -36,6 +36,7 @@ same. See [When the agent opens a view by itself](configuration.md#when-the-agen
 | Field | Required | Limits | Notes |
 |---|---|---|---|
 | `title` | yes | 1–120 chars | The decision as a **sentence, not a question** (a trailing `?` is rejected), e.g. "Choose the repository layout: monorepo or split" |
+| `language` | no | language code, ≤ 35 chars | The language the developer writes in (`es`, `pt-BR`). The agent writes the view in it, and the page's own text follows when there is a catalog for it, else it's in English. Default: English. See [Language](decision-view.md#language) |
 | `context` | yes | 1–2000 chars | Markdown: the problem, constraints and facts from the codebase |
 | `options` | yes | 2–6 | See below. Include the status quo when it's a real option |
 | `criteria` | no | ≤ 8 | Decision drivers to score the options against |

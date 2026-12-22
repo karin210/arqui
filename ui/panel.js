@@ -6,6 +6,7 @@
 // SECURITY: every string from the server was written by an LLM or typed by the developer.
 // Text nodes only (markdown() builds elements, never HTML).
 import { $, h, api, decisionId, markdown, enhanceRefs, pageUrl, queuedHint } from './shared.js';
+import { tr, rich, serverText } from './i18n.js';
 import { startPicking, stopPicking, isPicking, locate, highlight, unhighlight } from './picker.js';
 
 const STORE_KEY = `reasonboard:panel:${decisionId}`;
@@ -116,7 +117,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
   // A reference in a sent message: hover or focus it to see what it points at.
   function refHover(key) {
     const on = (e) => {
-      e.currentTarget.title = showReference(key) ? '' : 'Not on this page, or the page has changed since';
+      e.currentTarget.title = showReference(key) ? '' : tr('ref.gone');
     };
     return { tabindex: '0', onmouseenter: on, onfocus: on, onmouseleave: unhighlight, onblur: unhighlight };
   }
@@ -157,7 +158,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
     const line = $('ref-line');
     line.hidden = !hit || hit.bottom > msg.offsetTop + msg.clientHeight; // scrolled half out of the box
     if (hit) Object.assign(line.style, { left: `${hit.left}px`, top: `${hit.bottom}px`, width: `${hit.width}px` });
-    msg.title = key && !showReference(key) ? 'Not on this page, or the page has changed since' : '';
+    msg.title = key && !showReference(key) ? tr('ref.gone') : '';
     if (!key) unhighlight();
   }
 
@@ -170,7 +171,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
         'button',
         { id: 'disc-btn', class: 'disc-btn', type: 'button', 'aria-controls': 'panel', 'aria-expanded': 'false', onclick: () => openPanel(true) },
         icon('M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z'),
-        h('span', {}, 'Discussion'),
+        h('span', {}, tr('panel.title')),
         h('span', { id: 'disc-badge', class: 'disc-badge', hidden: true })
       ),
       h(
@@ -179,10 +180,10 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
         h(
           'header',
           { class: 'panel-head' },
-          h('div', {}, h('h2', { id: 'panel-h' }, 'Discussion'), h('p', { class: 'panel-sub' }, 'Ask the agent about this decision. It can read your code before answering. Same topics on every page.')),
+          h('div', {}, h('h2', { id: 'panel-h' }, tr('panel.title')), h('p', { class: 'panel-sub' }, tr('panel.sub'))),
           h(
             'button',
-            { id: 'panel-close', class: 'icon-btn', type: 'button', 'aria-label': 'Close discussion', onclick: () => (openPanel(false), $('disc-btn').focus()) },
+            { id: 'panel-close', class: 'icon-btn', type: 'button', 'aria-label': tr('panel.close'), onclick: () => (openPanel(false), $('disc-btn').focus()) },
             icon('M6 6l12 12M18 6 6 18')
           )
         ),
@@ -193,24 +194,24 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
           role: 'separator',
           tabindex: '0',
           'aria-orientation': 'vertical',
-          'aria-label': 'Resize the discussion panel',
-          title: 'Drag to resize · double-click to reset',
+          'aria-label': tr('panel.resize'),
+          title: tr('panel.resize.tip'),
         }),
-        h('nav', { id: 'panel-tabs', class: 'panel-tabs', role: 'tablist', 'aria-label': 'Topics' }),
+        h('nav', { id: 'panel-tabs', class: 'panel-tabs', role: 'tablist', 'aria-label': tr('panel.topics') }),
         h('section', { id: 'panel-body', class: 'panel-body', role: 'tabpanel', 'aria-live': 'polite' }),
         // after a pick with the context picker: the agent's suggested questions about it, right above the form
-        h('section', { id: 'suggestions', class: 'suggestions', 'aria-label': 'Suggested questions', 'aria-live': 'polite', hidden: true }),
+        h('section', { id: 'suggestions', class: 'suggestions', 'aria-label': tr('suggest.label'), 'aria-live': 'polite', hidden: true }),
         h(
           'form',
-          { id: 'composer', class: 'composer', 'aria-label': 'Ask the agent', onsubmit: (e) => (e.preventDefault(), sendMessage()) },
-          h('label', { class: 'visually-hidden', for: 'topic' }, 'Topic'),
-          h('input', { id: 'topic', class: 'topic-input', maxlength: '80', autocomplete: 'off', placeholder: 'Topic (optional: named for you if empty)', oninput: saveDraft }),
-          h('label', { class: 'visually-hidden', for: 'msg' }, 'Message'),
+          { id: 'composer', class: 'composer', 'aria-label': tr('composer.label'), onsubmit: (e) => (e.preventDefault(), sendMessage()) },
+          h('label', { class: 'visually-hidden', for: 'topic' }, tr('composer.topic')),
+          h('input', { id: 'topic', class: 'topic-input', maxlength: '80', autocomplete: 'off', placeholder: tr('composer.topic.hint'), oninput: saveDraft }),
+          h('label', { class: 'visually-hidden', for: 'msg' }, tr('composer.message')),
           h('textarea', {
             id: 'msg',
             rows: '3',
             maxlength: '2000',
-            placeholder: 'Your question…',
+            placeholder: tr('composer.question.hint'),
             oninput: () => (saveDraft(), onMsgHover({ type: 'input' })), // the lines moved: hover again to see one
             onmousemove: onMsgHover,
             onmouseleave: onMsgHover,
@@ -238,14 +239,14 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
                   type: 'button',
                   'data-pick-toggle': '',
                   'aria-pressed': 'false',
-                  title: 'Point at something on the page to add it to your message',
-                  'aria-label': 'Point at something on the page to add it to your message',
+                  title: tr('composer.pick'),
+                  'aria-label': tr('composer.pick'),
                   onclick: togglePicker,
                 },
                 // the inspector's "select an element" icon: a dashed frame and an arrow
                 h('span', { class: 'icon', 'aria-hidden': 'true' }, svg('M9 3H5a2 2 0 0 0-2 2v4M3 15v4a2 2 0 0 0 2 2h4M15 3h4a2 2 0 0 1 2 2v4M13 13l3 8 1.5-3.5L21 16z'))
               ),
-              h('button', { id: 'send', class: 'btn btn-primary', type: 'submit' }, 'Send')
+              h('button', { id: 'send', class: 'btn btn-primary', type: 'submit' }, tr('composer.send'))
             )
           ),
           h('p', { id: 'composer-error', class: 'bar-error', role: 'alert', hidden: true })
@@ -394,7 +395,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
       ui.suggest.requestId = j.requestId;
       await refresh();
     } catch (e) {
-      if (ui.suggest?.context === context) ui.suggest.error = `No suggestions: ${e.message ?? e}`;
+      if (ui.suggest?.context === context) ui.suggest.error = tr('suggest.error', { error: serverText(e.message ?? e) });
     }
     renderSuggest();
   }
@@ -434,18 +435,18 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
       : ready
         ? null
         : req?.status === 'superseded'
-          ? h('p', { class: 'suggest-note' }, 'Replaced by a newer pick in another tab.')
+          ? h('p', { class: 'suggest-note' }, tr('suggest.replaced'))
           : data.agentAway
             ? h('p', { class: 'suggest-note' }, queuedHint(data.agentSilent))
             : req?.status === 'queued' && !data.agentWaiting
-              ? h('p', { class: 'suggest-note' }, dots(), 'The agent is busy with something else; suggestions follow.')
-              : h('p', { class: 'suggest-note' }, dots(), 'Asking the agent what you might ask about this…');
+              ? h('p', { class: 'suggest-note' }, dots(), tr('suggest.busy'))
+              : h('p', { class: 'suggest-note' }, dots(), tr('suggest.asking'));
     // Questions fold away; a note (still asking, or an error) has nothing to fold: it is dismissed.
-    const label = sg.collapsed ? 'Show suggested questions' : 'Collapse suggested questions';
+    const label = tr(sg.collapsed ? 'suggest.show' : 'suggest.hide');
     const button = ready?.length
       ? h('button', { type: 'button', class: 'icon-btn suggest-btn suggest-toggle', title: label, 'aria-label': label, 'aria-expanded': String(!sg.collapsed), onclick: toggleSuggestions }, svg(sg.collapsed ? 'M5 12h14M12 5v14' : 'M5 12h14'))
-      : h('button', { type: 'button', class: 'icon-btn suggest-btn', 'aria-label': 'Dismiss suggestions', onclick: dismissSuggestions }, svg('M6 6l12 12M18 6 6 18'));
-    const title = ready?.length ? h('h3', { class: 'suggest-title', title: sg.context }, `Suggested questions about #${sg.key}`) : null;
+      : h('button', { type: 'button', class: 'icon-btn suggest-btn', 'aria-label': tr('suggest.dismiss'), onclick: dismissSuggestions }, svg('M6 6l12 12M18 6 6 18'));
+    const title = ready?.length ? h('h3', { class: 'suggest-title', title: sg.context }, tr('suggest.about', { key: sg.key })) : null;
     const chips = ready?.length && !sg.collapsed
       ? h('div', { class: 'suggest-chips' }, ...ready.map((q) => h('button', { type: 'button', class: 'suggest-chip', onclick: () => useSuggestion(q) }, q)))
       : null;
@@ -462,7 +463,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
     while (n < lines.length && /^Reference: #\d/.test(lines[n])) n++;
     const head = lines.slice(0, n).map((l) => `${l}\n`).join('');
     const rest = lines.slice(n).join('\n');
-    if (msg.maxLength - msg.value.length < 20) return void showComposerError('The message is full: shorten it to add more.');
+    if (msg.maxLength - msg.value.length < 20) return void showComposerError(tr('composer.full'));
     const key = nextRefKey();
     refs[key] = line;
     const add = `Reference: #${key}\n`;
@@ -483,7 +484,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
     const after = msg.value.slice(at);
     const lead = before && !before.endsWith('\n') ? '\n' : '';
     const room = msg.maxLength - msg.value.length - lead.length - 1;
-    if (room < 12) return showComposerError('The message is full: shorten it to add more.');
+    if (room < 12) return showComposerError(tr('composer.full'));
     const add = `${lead}${text.length > room ? `${text.slice(0, room - 1)}…` : text}\n`;
     msg.value = before + add + after;
     msg.focus();
@@ -557,14 +558,14 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
           'button',
           { type: 'button', class: 'ptab', role: 'tab', 'aria-selected': String(t.id === ui.active), title: t.topic, onclick: () => switchTopic(t.id) },
           t.state !== 'answered'
-            ? h('span', { class: 'pdot busy', 'aria-label': 'waiting for the agent' })
+            ? h('span', { class: 'pdot busy', 'aria-label': tr('panel.topic.waiting') })
             : unread(t) > 0
-              ? h('span', { class: 'pdot unread', 'aria-label': 'new answer' })
+              ? h('span', { class: 'pdot unread', 'aria-label': tr('panel.topic.unread') })
               : null,
           h('span', { class: 'ptab-label' }, t.topic)
         )
       ),
-      h('button', { type: 'button', class: 'ptab ptab-new', role: 'tab', 'aria-selected': String(ui.active === 'new'), onclick: () => switchTopic('new') }, '+ New topic')
+      h('button', { type: 'button', class: 'ptab ptab-new', role: 'tab', 'aria-selected': String(ui.active === 'new'), onclick: () => switchTopic('new') }, tr('panel.topic.new'))
     );
 
     const body = $('panel-body');
@@ -589,14 +590,14 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
 
     let status = null;
     if (t.state === 'answering')
-      status = h('p', { class: 'typing', role: 'status' }, h('span', { class: 'dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), 'Agent is looking into it…');
+      status = h('p', { class: 'typing', role: 'status' }, h('span', { class: 'dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), tr('panel.answering'));
     else if (t.state === 'queued')
       status = h(
         'p',
         { class: 'queued', role: 'status' },
         data.agentAway
           ? queuedHint(data.agentSilent)
-          : 'Queued: the agent gets it as soon as it finishes its current answer.'
+          : tr('panel.queued')
       );
 
     return h(
@@ -605,9 +606,9 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
       h(
         'header',
         {},
-        h('h3', { class: 'thread-title', id: 'thread-title' }, t.topic, t.topicAuto ? h('span', { class: 'auto-topic', title: 'Named from your question; the agent may give it a better title' }, 'auto-named') : null)
+        h('h3', { class: 'thread-title', id: 'thread-title' }, t.topic, t.topicAuto ? h('span', { class: 'auto-topic', title: tr('panel.topic.auto.tip') }, tr('panel.topic.auto')) : null)
       ),
-      h('ol', { class: 'thread-items', 'aria-label': 'Messages' }, items.map((x) => x.el)),
+      h('ol', { class: 'thread-items', 'aria-label': tr('panel.messages') }, items.map((x) => x.el)),
       status
     );
   }
@@ -629,7 +630,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
       return h(
         'li',
         { class: `msg dev${m.withdrawn ? ' withdrawn' : ''}` },
-        h('header', { class: 'msg-meta' }, 'You · ', time, m.page?.kind === 'dive' ? ` · on the deep dive of “${optionName(m.page.optionId)}”` : null, m.withdrawn ? ' · cancelled' : null),
+        h('header', { class: 'msg-meta' }, `${tr('msg.you')} · `, time, m.page?.kind === 'dive' ? ` · ${tr('msg.on.dive', { option: optionName(m.page.optionId) })}` : null, m.withdrawn ? ` · ${tr('msg.cancelled')}` : null),
         h(m.withdrawn ? 'del' : 'p', { class: 'msg-body plain' }, withRefs(m)),
         // what its "Reference: #N" lines pointed at; hovering one (or its line above) highlights it
         m.references?.length
@@ -644,39 +645,39 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
                 {
                   type: 'button',
                   class: 'linkbtn',
-                  title: m.delivered ? 'The agent already has it: its answer will be discarded' : 'Not sent to the agent yet: it is removed and you can edit it',
+                  title: tr(m.delivered ? 'msg.cancel.delivered' : 'msg.cancel.queued'),
                   onclick: (e) => withdraw(cancelIn, m, e.currentTarget),
                 },
-                'Cancel'
+                tr('msg.cancel')
               )
             )
           : null
       );
-    return h('li', { class: 'msg agent' }, h('header', { class: 'msg-meta' }, 'Agent · ', time), h('div', { class: 'msg-body prose' }, markdown(m.text)));
+    return h('li', { class: 'msg agent' }, h('header', { class: 'msg-meta' }, `${tr('msg.agent')} · `, time), h('div', { class: 'msg-body prose' }, markdown(m.text)));
   }
 
   function revisionNote(r) {
     const parts = [
-      ...r.added.map((id) => `added option “${optionName(id)}”`),
-      ...r.updated.map((id) => `updated “${optionName(id)}”`),
-      r.recommendationChanged ? 'changed its recommendation' : null,
+      ...r.added.map((id) => tr('rev.added', { option: optionName(id) })),
+      ...r.updated.map((id) => tr('rev.updated', { option: optionName(id) })),
+      r.recommendationChanged ? tr('rev.recommendation') : null,
     ].filter(Boolean);
     // On a deep dive, a new option lands on the decision page: say so, with the way there.
-    const there = here.kind === 'dive' && r.added.length ? [' It is on the decision page: ', h('a', { href: pageUrl(), target: `reasonboard-decision-${decisionId}` }, 'open it'), '.'] : [];
-    return h('li', { class: 'sysnote' }, parts.length ? `The agent ${parts.join(', ')}.` : 'The agent updated the decision page.', ...there);
+    const there = here.kind === 'dive' && r.added.length ? [' ', ...rich('rev.there', { link: h('a', { href: pageUrl(), target: `reasonboard-decision-${decisionId}` }, tr('rev.there.link')) })] : [];
+    return h('li', { class: 'sysnote' }, parts.length ? tr('rev.did', { changes: parts.join(', ') }) : tr('rev.page'), ...there);
   }
 
   function newTopicView() {
     return h(
       'section',
       { class: 'new-topic', 'aria-labelledby': 'new-topic-h' },
-      h('h3', { id: 'new-topic-h' }, 'Start a topic'),
-      h('p', {}, 'Each topic is its own thread, shared by every page of this decision. Ask anything about the options; the agent can read your code before answering, and may update the options if the answer changes them.'),
+      h('h3', { id: 'new-topic-h' }, tr('panel.start')),
+      h('p', {}, tr('panel.start.detail')),
       ui.closed
         ? null
         : h(
             'ul',
-            { class: 'examples', 'aria-label': 'Example questions' },
+            { class: 'examples', 'aria-label': tr('panel.examples') },
             examples(data.req).map((ex) =>
               h(
                 'li',
@@ -707,17 +708,17 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
     const topicsFull = isNew && data.threads.length >= data.maxTopics;
     const blocked = ui.closed || left <= 0 || topicsFull;
     $('topic').hidden = !isNew;
-    $('msg').placeholder = isNew ? 'Your question…' : 'Reply or ask a follow-up…';
-    $('send').textContent = ui.sending ? 'Sending…' : isNew ? 'Start topic' : 'Send';
+    $('msg').placeholder = tr(isNew ? 'composer.question.hint' : 'composer.reply.hint');
+    $('send').textContent = tr(ui.sending ? 'bar.sending' : isNew ? 'composer.start' : 'composer.send');
     for (const el of [$('topic'), $('msg'), $('send'), $('pick-btn')]) el.disabled = blocked || ui.sending;
     if (blocked) stopPicking();
     $('quota').textContent = ui.closed
-      ? 'This decision is closed.'
+      ? tr('composer.closed')
       : left <= 0
-        ? 'Question limit reached. Decide here, or go on in the agent’s chat.'
+        ? tr('composer.limit')
         : topicsFull
-          ? `Topic limit reached (${data.maxTopics}). Continue in an existing topic.`
-          : `${left} of ${data.maxQuestions} questions left · Ctrl+Enter to send`;
+          ? tr('composer.topics.limit', { max: data.maxTopics })
+          : tr('composer.left', { n: left, max: data.maxQuestions });
   }
 
   // ---------- actions ----------
@@ -730,7 +731,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
     const text = $('msg').value.trim();
     const err = $('composer-error');
     if (!text) {
-      err.textContent = isNew ? 'Write your question (the topic is optional).' : 'Write a message first.';
+      err.textContent = tr(isNew ? 'composer.empty.new' : 'composer.empty');
       err.hidden = false;
       return;
     }
@@ -758,7 +759,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
       await refresh();
       render({ scrollToEnd: true });
     } catch (e) {
-      err.textContent = `Could not send: ${e.message ?? e}`;
+      err.textContent = tr('composer.error.send', { error: serverText(e.message ?? e) });
       err.hidden = false;
     } finally {
       ui.sending = false;
@@ -770,7 +771,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
   async function withdraw(t, m, btn) {
     if (ui.closed) return;
     btn.disabled = true;
-    btn.textContent = 'Cancelling…';
+    btn.textContent = tr('msg.cancelling');
     const err = $('composer-error');
     err.hidden = true;
     try {
@@ -794,10 +795,10 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
       render();
       focusComposer();
     } catch (e) {
-      err.textContent = `Could not cancel: ${e.message ?? e}`;
+      err.textContent = tr('composer.error.cancel', { error: serverText(e.message ?? e) });
       err.hidden = false;
       btn.disabled = false;
-      btn.textContent = 'Cancel';
+      btn.textContent = tr('msg.cancel');
     }
   }
 

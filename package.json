@@ -10,7 +10,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node scripts/smoke-http.mjs && node scripts/smoke-handoff.mjs && node scripts/smoke-threads.mjs && node scripts/smoke-setup.mjs && node scripts/smoke-open.mjs",
+    "test": "node scripts/smoke-i18n.mjs && node scripts/smoke-http.mjs && node scripts/smoke-handoff.mjs && node scripts/smoke-threads.mjs && node scripts/smoke-setup.mjs && node scripts/smoke-open.mjs",
     "test:package": "node scripts/smoke-package.mjs",
     "build": "tsc",
     "prepublishOnly": "npm run build",

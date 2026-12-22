@@ -6,8 +6,8 @@
 |---|---|
 | `npm run build` | Compile `src/` to `dist/` |
 | `npm run dev` | Compile on every change (`tsc --watch`) |
-| `npm run preview -- [payload.json] [--no-open] [--layout=a\|b]` | Open the decision view without an agent (see below) |
-| `npm test` | Run the five smoke suites |
+| `npm run preview -- [payload.json] [--no-open] [--layout=a\|b] [--lang=es]` | Open the decision view without an agent (see below) |
+| `npm test` | Run the six smoke suites |
 | `npm run test:package` | Pack the npm package, install it in an empty folder and run it from there (needs the network) |
 | `node dist/index.js setup --dry-run` | Show what `reasonboard setup` would change on this machine, without changing it |
 | `node scripts/call.mjs <payload.json> [tool]` | Start the server, call one tool, print the result |
@@ -38,6 +38,9 @@ This opens the decision view for a payload, with a **simulated agent**:
 - With `REASONBOARD_AWAY_GRACE_MS=3000 npm run preview`, leaving the page (another app, another tab) for 3 seconds
   makes the agent stop waiting, as a real one would with that setting. The terminal then plays its chat: type `continue`, `pick <optionId>` (answering in the chat, which closes the view
   with **Decided in the terminal**) or `decline`.
+- `--lang=es` shows the view in Spanish, as if the agent wrote in it: the default example and the simulated answers are
+  translated with `scripts/preview.es.json`. Another payload stays as it is, and another language only changes the
+  page's own text.
 - When you click, the outcome is printed in the terminal, and the preview stays up a few seconds so the
   page can show it.
 
@@ -46,13 +49,14 @@ page**. Changes to `src/` need `npm run build` and a restart of the preview.
 
 ## Tests
 
-`npm test` runs five suites against the built code. Build first. On every push to `main` or `dev`, and on pull requests, GitHub Actions
+`npm test` runs six suites against the built code. Build first. On every push to `main` or `dev`, and on pull requests, GitHub Actions
 runs them and `test:package` on Ubuntu, macOS and Windows with Node 20 and 22, and on Alpine, Debian and Fedora
 (`.github/workflows/test.yml`).
 
 | Suite | Covers |
 |---|---|
 | `scripts/smoke-http.mjs` | Tokens, Host check, CSP, assets, path traversal, expiry, no HTML assignment in the page code |
+| `scripts/smoke-i18n.mjs` | Every text the UI asks for is in `en.json` and the other way round, each translation has the same keys and placeholders, the English in the HTML matches, and a decision's language reaches the page |
 | `scripts/smoke-setup.mjs` | `reasonboard setup` and `reasonboard allow` on a throwaway home folder: each agent's registration and rule, existing settings and comments kept, broken files left alone |
 | `scripts/smoke-open.mjs` | Which command opens the browser on each OS, run for real against stand-ins on macOS and Linux; the display and editor found when the client passes few variables; the home folder check |
 | `scripts/smoke-handoff.mjs` | Choose, stop, timeout, a cancelled call leaving the view open, progress heartbeats, CSRF checks, first-outcome-wins, short waits ("still waiting"), presence (leaving the view, never looking at it), `close_decision` |
@@ -77,6 +81,24 @@ Then add a case to `scripts/smoke-setup.mjs`, and the agent to the lists in
 [Configuration](configuration.md#set-up-your-agents). The tests never touch your own settings; when trying
 `setup` by hand, use `--dry-run`.
 
+## Adding a language
+
+The page's own text lives in `ui/locales/`, one JSON file per language. `en.json` is the source: each entry has its
+text and, where it helps, a `note` saying what it's for and how long it may be.
+
+1. Copy `en.json` to `ui/locales/<code>.json` (`pt.json`, or `pt-BR.json` for one region) and translate each entry
+   as `"key": "text"`, without the notes. Keep the `{placeholders}` as they are.
+2. Texts that count something have one form per plural category of the language
+   ([`Intl.PluralRules`](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Intl/PluralRules)):
+   `{ "one": "…", "other": "…" }`. `other` is always needed.
+3. Run `npm run build` and `npm test`, then look at it with `npm run preview -- --lang=<code>`.
+
+Nothing else to register: the server serves the catalogs it finds when it starts.
+
+**New text in the UI** goes in `en.json` and every other catalog, and the code asks for it with `tr('key')`, or
+`rich('key', { name: element })` when part of it is an element. Text in the HTML has `data-i18n="key"`. Don't join
+pieces of a sentence in the code: the order changes between languages.
+
 ## Talking to the server by hand
 
 A stdio MCP server reads one JSON-RPC message per line. Start `node dist/index.js` and paste, in order:
@@ -96,8 +118,8 @@ For a graphical client, use the MCP Inspector: `npx @modelcontextprotocol/inspec
 - **Never render agent text as HTML** in `ui/app.js`. Use the `h()` helper and text nodes. There are no
   `style` attributes either, because the CSP blocks them: use classes, or `element.style` from JavaScript.
 - **After changing `src/`**, rebuild, and reconnect the MCP server in Claude Code.
-- **A new file in `ui/`** is only served once it is listed in `ASSETS` and `ASSET_ROUTE` in `src/http.ts`
-  (exact names, no path handling). Add it to the asset list in `scripts/smoke-http.mjs` too, so the
+- **A new file in `ui/`** is only served once it is listed in `ASSETS` in `src/http.ts` (exact names, no path handling;
+  the catalogs in `ui/locales/` are listed by themselves). Add it to the asset list in `scripts/smoke-http.mjs` too, so the
   no-HTML-assignment check covers it. A running preview has to be restarted to serve it.
 
 ## Logs

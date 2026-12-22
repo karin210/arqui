@@ -1,5 +1,6 @@
 // reasonBoard decision view.
 import { $, h, s, api, pageUrl, decisionId, markdown, LEVEL, badge, fit, diagram, showBanner, showConnection, showAway, WAITING_TIP, setWorkspace, enhanceRefs, wireEditorPicker, watchPresence } from './shared.js';
+import { tr } from './i18n.js';
 import { renderBlock } from './blocks.js';
 import { createPanel } from './panel.js';
 import { createDecisionBar } from './decision-bar.js';
@@ -54,7 +55,7 @@ async function boot() {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     data = await r.json();
   } catch (e) {
-    return showBanner('err', 'Could not load this decision.', String(e.message ?? e));
+    return showBanner('err', tr('error.load'), String(e.message ?? e));
   }
   $('show-dropped').addEventListener('change', (e) => {
     state.showDropped = e.target.checked;
@@ -63,8 +64,8 @@ async function boot() {
   wireZoom();
   bar = createDecisionBar({
     onSelect: select,
-    onSent: () => close('Decided'),
-    onStopped: () => close('Stopped'),
+    onSent: () => close('decided'),
+    onStopped: () => close('stopped'),
     onClosed: showClosed,
   });
   panel = createPanel({ bar: bar.el, refresh, onClosed: showClosed, examples: homeExamples });
@@ -76,9 +77,8 @@ async function boot() {
     console.error(e);
     return showBanner(
       'err',
-      'This page could not be displayed.',
-      'The page and the running reasonBoard server may be different versions. Restart the server (in Claude Code: /mcp, reconnect reasonboard) and ask again. ' +
-        `Details: ${e.message ?? e}`
+      tr('error.display'),
+      tr('error.display.detail', { error: e.message ?? e })
     );
   }
   if (state.closed) return;
@@ -148,11 +148,11 @@ function collapseContext() {
   if (ctx.scrollHeight <= 320) return;
   ctx.classList.add('collapsed');
   btn.hidden = false;
-  btn.textContent = 'Show full context';
+  btn.textContent = tr('intro.expand');
   btn.setAttribute('aria-expanded', 'false');
   btn.addEventListener('click', () => {
     const collapsed = ctx.classList.toggle('collapsed');
-    btn.textContent = collapsed ? 'Show full context' : 'Show less';
+    btn.textContent = tr(collapsed ? 'intro.expand' : 'intro.collapse');
     btn.setAttribute('aria-expanded', String(!collapsed));
   });
 }
@@ -168,7 +168,7 @@ function renderRecommendation() {
       'header',
       { class: 'rec-head' },
       s('svg', { viewBox: '0 0 24 24', width: '20', height: '20', 'aria-hidden': 'true', class: 'rec-icon' }, s('path', { d: 'M12 2.5l2.6 6.1 6.6.6-5 4.4 1.5 6.5L12 16.7l-5.7 3.4 1.5-6.5-5-4.4 6.6-.6z' })),
-      h('div', {}, h('h2', { id: 'rec-h', class: 'rec-label' }, 'Agent recommendation'), h('p', { class: 'rec-choice' }, opt?.name ?? rec.optionId))
+      h('div', {}, h('h2', { id: 'rec-h', class: 'rec-label' }, tr('rec.label')), h('p', { class: 'rec-choice' }, opt?.name ?? rec.optionId))
     ),
     h('p', { class: 'rec-body' }, rec.rationale)
   );
@@ -195,32 +195,32 @@ function renderOptions() {
           'header',
           { class: 'card-top' },
           h('h3', { id: `${cardId}-name` }, o.name),
-          h('span', { class: 'tag-choice', hidden: true }, 'Your choice'),
+          h('span', { class: 'tag-choice', hidden: true }, tr('card.choice')),
           revisionTag(o),
-          recommendation?.optionId === o.id ? h('span', { class: 'tag-rec' }, 'Recommended') : null
+          recommendation?.optionId === o.id ? h('span', { class: 'tag-rec' }, tr('card.recommended')) : null
         ),
         h('p', { class: 'summary' }, o.summary),
         h(
           'dl',
           { class: 'badges' },
-          badge('Effort', o.effort, LEVEL.effort),
-          badge('Risk', o.risk, LEVEL.risk),
-          badge('Reversibility', o.reversibility, LEVEL.reversibility)
+          badge(tr('badge.effort'), o.effort, LEVEL.effort),
+          badge(tr('badge.risk'), o.risk, LEVEL.risk),
+          badge(tr('badge.reversibility'), o.reversibility, LEVEL.reversibility)
         ),
         fitPct == null
           ? null
           : h(
               'p',
-              { class: 'fit', title: 'Weighted score across the comparison criteria' },
-              h('label', { for: `${cardId}-fit` }, 'Weighted fit'),
+              { class: 'fit', title: tr('card.fit.tip') },
+              h('label', { for: `${cardId}-fit` }, tr('card.fit')),
               h('meter', { id: `${cardId}-fit`, class: 'fit-meter', min: '0', max: '100', value: String(fitPct) }, `${fitPct}%`),
               h('span', { class: 'fit-val', 'aria-hidden': 'true' }, `${fitPct}%`)
             ),
         h(
           'div',
           { class: 'pc' },
-          h('section', { class: 'pros', 'aria-label': 'Pros' }, h('h4', {}, 'Pros'), h('ul', {}, o.pros.map((p) => h('li', {}, p)))),
-          h('section', { class: 'cons', 'aria-label': 'Cons' }, h('h4', {}, 'Cons'), h('ul', {}, o.cons.map((c) => h('li', {}, c))))
+          h('section', { class: 'pros', 'aria-label': tr('card.pros') }, h('h4', {}, tr('card.pros')), h('ul', {}, o.pros.map((p) => h('li', {}, p)))),
+          h('section', { class: 'cons', 'aria-label': tr('card.cons') }, h('h4', {}, tr('card.cons')), h('ul', {}, o.cons.map((c) => h('li', {}, c))))
         ),
         h(
           'footer',
@@ -233,9 +233,9 @@ function renderOptions() {
               href: pageUrl(o.id),
               // one named tab per option: clicking again brings that tab back instead of opening a duplicate
               target: `reasonboard-dive-${decisionId}-${o.id}`,
-              title: 'Open a deep dive of this option in its own tab',
+              title: tr('card.dive.tip'),
             },
-            'Dive into',
+            tr('card.dive'),
             h('span', { 'aria-hidden': 'true' }, ' →')
           )
         )
@@ -247,10 +247,9 @@ function renderOptions() {
 
 // "Preparing…" / "Ready" next to each card's Dive into link.
 function renderDiveStatus() {
-  const LABEL = { queued: 'Deep dive queued', preparing: 'Preparing deep dive…', partial: 'Deep dive: first parts ready', ready: 'Deep dive ready' };
   for (const el of document.querySelectorAll('[data-dive-status]')) {
     const dive = state.dives.find((x) => x.optionId === el.dataset.diveStatus);
-    el.textContent = dive ? LABEL[dive.status] : '';
+    el.textContent = dive ? tr(`dives.${dive.status}`) : '';
     el.className = `dive-status${dive ? ` is-${dive.status}` : ''}`;
   }
 }
@@ -290,13 +289,13 @@ function applySelection() {
 function revisionTag(o) {
   for (let i = state.revisions.length - 1; i >= 0; i--) {
     const r = state.revisions[i];
-    const kind = r.added.includes(o.id) ? 'New' : r.updated.includes(o.id) ? 'Updated' : null;
+    const kind = r.added.includes(o.id) ? 'new' : r.updated.includes(o.id) ? 'updated' : null;
     if (!kind) continue;
     const topics = r.threadIds.map((id) => state.threads.find((t) => t.id === id)?.topic).filter(Boolean);
     return h(
       'span',
-      { class: `tag-rev tag-${kind.toLowerCase()}`, title: topics.length ? `Changed after your question: ${topics.join(', ')}` : 'Changed by the agent during the discussion' },
-      kind
+      { class: `tag-rev tag-${kind}`, title: topics.length ? tr('card.changed.topics', { topics: topics.join(', ') }) : tr('card.changed') },
+      tr(`card.${kind}`)
     );
   }
   return null;
@@ -312,7 +311,7 @@ function renderMatrix() {
   const head = h(
     'thead',
     {},
-    h('tr', {}, h('th', { scope: 'col' }, 'Criterion'), h('th', { scope: 'col' }, 'Weight'), options.map((o) => h('th', { scope: 'col', 'data-col': o.id }, o.name)))
+    h('tr', {}, h('th', { scope: 'col' }, tr('matrix.criterion')), h('th', { scope: 'col' }, tr('matrix.weight')), options.map((o) => h('th', { scope: 'col', 'data-col': o.id }, o.name)))
   );
   const body = h(
     'tbody',
@@ -324,14 +323,14 @@ function renderMatrix() {
         'tr',
         {},
         h('th', { scope: 'row' }, c.name, c.description ? h('span', { class: 'crit-desc' }, c.description) : null),
-        h('td', {}, h('span', { class: 'weight', role: 'img', title: `Importance ${c.weight} of 5`, 'aria-label': `Importance ${c.weight} of 5` }, '●'.repeat(c.weight) + '○'.repeat(5 - c.weight))),
+        h('td', {}, h('span', { class: 'weight', role: 'img', title: tr('matrix.importance', { weight: c.weight }), 'aria-label': tr('matrix.importance', { weight: c.weight }) }, '●'.repeat(c.weight) + '○'.repeat(5 - c.weight))),
         options.map((o, i) => {
           const sc = scores[i];
           if (!sc) return h('td', { 'data-col': o.id }, h('span', { class: 'na' }, '–'));
           return h(
             'td',
             { 'data-col': o.id, class: sc.score === best && best > 0 ? 'best' : null },
-            h('span', { class: `score s${sc.score}`, title: `${sc.score} of 5` }, String(sc.score)),
+            h('span', { class: `score s${sc.score}`, title: tr('matrix.score', { score: sc.score }) }, String(sc.score)),
             sc.note ? h('span', { class: 'note' }, sc.note) : null
           );
         })
@@ -346,12 +345,12 @@ function renderMatrix() {
     h(
       'tr',
       {},
-      h('th', { scope: 'row' }, 'Weighted fit'),
+      h('th', { scope: 'row' }, tr('card.fit')),
       h('td', {}),
       options.map((o, i) => h('td', { 'data-col': o.id, class: fits[i] === bestFit ? 'best' : null }, fits[i] == null ? '–' : `${fits[i]}%`))
     )
   );
-  $('matrix').replaceChildren(h('caption', { class: 'visually-hidden' }, 'Scores from 1 to 5 per criterion for each option, and the weighted fit'), head, body, foot);
+  $('matrix').replaceChildren(h('caption', { class: 'visually-hidden' }, tr('matrix.caption')), head, body, foot);
   block.hidden = false;
 }
 
@@ -366,7 +365,7 @@ function renderOverview() {
   const before = [];
   state.overviewDraws = [];
   state.diagramTitle = null;
-  $('matrix-h').textContent = 'Comparison';
+  $('matrix-h').textContent = tr('matrix.title');
   const nodes = (state.req.overview ?? []).map((sec, i) => {
     const node = overviewSection(sec, i, builtin, placed);
     if (node && sec.placement === 'before') return void before.push(node);
@@ -391,7 +390,7 @@ function renderOverview() {
 // A "New" tag next to a section's title: the agent added it during the discussion.
 function markNew(section) {
   const h2 = section.querySelector(':scope > .block-head h2');
-  if (h2 && !h2.querySelector('.tag-new')) h2.append(' ', h('span', { class: 'tag-rev tag-new', title: 'Added by the agent during the discussion' }, 'New'));
+  if (h2 && !h2.querySelector('.tag-new')) h2.append(' ', h('span', { class: 'tag-rev tag-new', title: tr('card.added') }, tr('card.new')));
 }
 
 // One overview section: a built-in moved into place (it is alone in its section), or the agent's blocks.
@@ -415,7 +414,7 @@ function overviewSection(sec, i, builtin, placed) {
     'section',
     { class: 'block dsec', id, 'aria-labelledby': `${id}-h`, 'data-title': sec.title },
     // above the cards: said by the page, so the agent's title can say what it is ("Before you start")
-    sec.placement === 'before' ? h('p', { class: 'eyebrow' }, 'Applies to every option') : null,
+    sec.placement === 'before' ? h('p', { class: 'eyebrow' }, tr('overview.before')) : null,
     h('header', { class: 'block-head' }, h('h2', { id: `${id}-h` }, sec.title)),
     h('div', { class: `dgrid n${items.length}` }, items)
   );
@@ -431,13 +430,13 @@ function perOptionBlock(b, key) {
     state.overviewTabs.set(key, sel);
     const tabs = h(
       'nav',
-      { class: 'tabs', role: 'tablist', 'aria-label': b.title ?? 'Options' },
+      { class: 'tabs', role: 'tablist', 'aria-label': b.title ?? tr('overview.tabs') },
       keys.map((k) =>
         h(
           'button',
-          { type: 'button', class: 'tab', role: 'tab', 'aria-selected': String(k === sel), title: k === 'today' ? 'Today' : names.get(k), onclick: () => draw(k) },
-          k === state.selected ? h('span', { class: 'tab-sel', 'aria-label': 'your choice' }) : null,
-          k === 'today' ? 'Today' : names.get(k)
+          { type: 'button', class: 'tab', role: 'tab', 'aria-selected': String(k === sel), title: k === 'today' ? tr('today') : names.get(k), onclick: () => draw(k) },
+          k === state.selected ? h('span', { class: 'tab-sel', 'aria-label': tr('tab.choice') }) : null,
+          k === 'today' ? tr('today') : names.get(k)
         )
       )
     );
@@ -453,7 +452,7 @@ function perOptionBlock(b, key) {
 function topologyViews() {
   const req = state.req;
   const views = [];
-  if (req.currentTopology) views.push({ key: '__today', label: 'Today', topo: req.currentTopology, isToday: true });
+  if (req.currentTopology) views.push({ key: '__today', label: tr('today'), topo: req.currentTopology, isToday: true });
   for (const o of req.options) if (o.topology) views.push({ key: o.id, label: o.name, topo: o.topology });
   return views;
 }
@@ -461,7 +460,7 @@ function topologyViews() {
 function renderTopologyTabs() {
   const views = topologyViews();
   const block = $('topo-block');
-  $('topo-h').textContent = state.req.topologyTitle || state.diagramTitle || 'Architecture';
+  $('topo-h').textContent = state.req.topologyTitle || state.diagramTitle || tr('diagram.title');
   if (!views.length) return void (block.hidden = true);
   if (!state.view || !views.some((v) => v.key === state.view)) {
     state.view = (views.find((v) => !v.isToday) ?? views[0]).key;
@@ -479,7 +478,7 @@ function renderTopologyTabs() {
           'aria-controls': 'topo',
           onclick: () => showView(v.key),
         },
-        v.key === state.selected ? h('span', { class: 'tab-sel', 'aria-label': 'your choice' }) : null,
+        v.key === state.selected ? h('span', { class: 'tab-sel', 'aria-label': tr('tab.choice') }) : null,
         v.label
       )
     )
@@ -489,7 +488,7 @@ function renderTopologyTabs() {
   const { svg, diff } = diagram(view.topo, base, !!view.isToday, view.label, { showDropped: state.showDropped });
   const fig = $('topo');
   const { scrollLeft, scrollTop } = fig;
-  fig.replaceChildren(h('figcaption', { class: 'topo-diff' }, view.isToday ? 'As it is today' : `${view.label}, ${diff}`), svg);
+  fig.replaceChildren(h('figcaption', { class: 'topo-diff' }, view.isToday ? tr('diagram.today') : `${view.label}, ${diff}`), svg);
   block.hidden = false;
   applyZoom();
   fig.scrollLeft = scrollLeft; // re-renders (polls, selection) keep the zoomed-in spot
@@ -623,14 +622,14 @@ function renderStatus() {
   const researching = !state.agentWaiting && (state.threads.some((t) => t.state !== 'answered') || state.dives.some((x) => x.status !== 'ready'));
   const slow = state.agentSilent ? 'slow' : null;
   if (state.agentAway) showAway(state.agentSilent);
-  else if (researching) showConnection('busy', 'Agent connected · answering…', '', slow);
+  else if (researching) showConnection('busy', tr('conn.answering'), '', slow);
   else if (state.agentWaiting && state.deadline) {
     const left = state.deadline - Date.now();
     const m = Math.max(0, Math.floor(left / 60000));
     const sec = Math.max(0, Math.floor((left % 60000) / 1000));
-    showConnection(left < 60000 ? 'warn' : 'waiting', `Agent connected · waiting for you · ${m}:${String(sec).padStart(2, '0')} left`, WAITING_TIP);
-  } else if (state.agentWaiting) showConnection('waiting', 'Agent connected · waiting for you', WAITING_TIP);
-  else showConnection('busy', 'Agent connected · working…', '', slow);
+    showConnection(left < 60000 ? 'warn' : 'waiting', tr('conn.waiting.left', { time: `${m}:${String(sec).padStart(2, '0')}` }), WAITING_TIP);
+  } else if (state.agentWaiting) showConnection('waiting', tr('conn.waiting'), WAITING_TIP);
+  else showConnection('busy', tr('conn.working'), '', slow);
 }
 
 async function refresh() {
@@ -661,46 +660,40 @@ function startPolling() {
 function homeExamples(req) {
   const opts = req.options;
   return [
-    opts[1] && { topic: `Impact of ${opts[1].name}`, msg: `What exactly would change in our code if we chose “${opts[1].name}”?` },
-    opts[0] && { topic: `Risks of ${opts[0].name}`, msg: `What risks of “${opts[0].name}” are not listed yet?` },
-    { topic: 'Alternatives', msg: 'Is there an alternative we are missing?' },
+    opts[1] && { topic: tr('example.impact.topic', { option: opts[1].name }), msg: tr('example.impact', { option: opts[1].name }) },
+    opts[0] && { topic: tr('example.risks.topic', { option: opts[0].name }), msg: tr('example.risks', { option: opts[0].name }) },
+    { topic: tr('example.alternatives.topic'), msg: tr('example.alternatives') },
   ].filter(Boolean);
 }
 
 // ---------- end states ----------
-// `eyebrow`: what the label above the title says now ("Decision needed" while open).
-function close(eyebrow = 'Closed') {
+// `how`: 'decided' | 'stopped' | 'closed', what the label above the title says now ("Decision needed" while open).
+function close(how = 'closed') {
   state.closed = true;
   document.body.classList.add('closed');
   state.timers.forEach(clearInterval);
-  showConnection('done', `${eyebrow} · you can close this tab`);
-  document.querySelector('.eyebrow').textContent = eyebrow;
+  showConnection('done', tr('conn.closed', { state: tr(`ended.${how}`) }));
+  document.querySelector('.eyebrow').textContent = tr(`ended.${how}`);
   panel?.close(); // the discussion stays readable, but read-only
 }
 
-const CLOSED = {
-  decided: ['This decision was already made.', 'Possibly from another tab. The agent has the answer.'],
-  cancelled: ['Dismissed in the terminal.', 'You told the agent in its chat not to choose any option. You can close this tab.'],
-  stopped: ['This task was stopped.', 'The agent was told to stop working on it.'],
-  timeout: ['The agent stopped waiting.', 'It timed out before a choice was made. Ask it again to reopen the decision.'],
-  expired: ['This decision is no longer available.', 'It expired, or the agent session that opened it has ended.'],
-  gone: ['reasonBoard has stopped.', 'The agent session that opened this page ended, so nothing more can be sent from here. If you still need to decide, tell the agent in its chat.'],
-};
+const CLOSED = ['decided', 'cancelled', 'stopped', 'timeout', 'expired', 'gone']; // closed.* in ui/locales
 function showClosed(status) {
-  close(status === 'decided' ? 'Decided' : 'Closed');
+  close(status === 'decided' ? 'decided' : 'closed');
   bar?.close();
   window.scrollTo({ top: 0, behavior: 'smooth' }); // the banner is at the top
-  let [title, detail] = CLOSED[status] ?? CLOSED.expired;
+  const why = CLOSED.includes(status) ? status : 'expired';
+  let [title, detail] = [tr(`closed.${why}.title`), tr(`closed.${why}`)];
   if (status === 'decided' && state.decidedOptionId) {
     const opt = optionById(state.decidedOptionId);
     state.selected = opt ? opt.id : null;
     applySelection(); // show which option it was
     const name = opt?.name ?? state.decidedOptionId;
-    if (state.closedVia === 'chat') [title, detail] = [`Decided in the terminal: ${name}`, 'You answered the agent in its chat, and it closed this view. You can close this tab.'];
-    else [title, detail] = [`Decided: ${name}`, 'You confirmed it on another page of this decision. The agent has it. You can close this tab.'];
+    if (state.closedVia === 'chat') [title, detail] = [tr('closed.decided.chat.title', { option: name }), tr('closed.decided.chat')];
+    else [title, detail] = [tr('closed.decided.option', { option: name }), tr('closed.decided.elsewhere')];
   }
   showBanner(status === 'decided' ? 'ok' : 'warn', title, detail);
-  if (!state.req) $('title').textContent = 'Decision unavailable';
+  if (!state.req) $('title').textContent = tr('page.unavailable');
 }
 
 

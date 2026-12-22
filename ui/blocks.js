@@ -3,6 +3,7 @@
 // SECURITY: all data was written by an LLM: text nodes only, never HTML, never style attributes
 // (sizes are set through the CSSOM, which the CSP allows).
 import { h, s, api, markdown, diagram, loadRefs, refs, fileLink } from './shared.js';
+import { tr, trWord, serverText, pageLang } from './i18n.js';
 
 const state = {}; // the files block keeps its view state here (one files block per page)
 
@@ -32,8 +33,8 @@ export function renderBlock(b, data = b.data) {
 }
 
 const MARK = { added: '+', modified: '~', removed: '−' };
-const mark = (change) => (MARK[change] ? h('span', { class: `cmark ch-${change}`, 'aria-label': change, title: change }, MARK[change]) : null);
-const fmtNum = (n) => (Math.abs(n) >= 1000 ? n.toLocaleString(undefined, { maximumFractionDigits: 0 }) : String(Number(n.toFixed(2))));
+const mark = (change) => (MARK[change] ? h('span', { class: `cmark ch-${change}`, 'aria-label': tr(`change.${change}`), title: tr(`change.${change}`) }, MARK[change]) : null);
+const fmtNum = (n) => n.toLocaleString(pageLang, { maximumFractionDigits: Math.abs(n) >= 1000 ? 0 : 2 });
 
 // Impact: a diverging bar per dimension, -2 (worse) .. +2 (better). A table underneath.
 function impactBlock(impact) {
@@ -44,8 +45,8 @@ function impactBlock(impact) {
     h(
       'table',
       { class: 'impact' },
-      h('caption', { class: 'visually-hidden' }, 'Impact per dimension, from -2 (much worse) to +2 (much better) compared with today'),
-      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Dimension'), h('th', { scope: 'col' }, h('span', { class: 'axis-labels' }, h('span', {}, 'worse'), h('span', {}, 'better'))), h('th', { scope: 'col' }, 'Why'))),
+      h('caption', { class: 'visually-hidden' }, tr('impact.caption')),
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, tr('impact.dimension')), h('th', { scope: 'col' }, h('span', { class: 'axis-labels' }, h('span', {}, tr('impact.worse')), h('span', {}, tr('impact.better')))), h('th', { scope: 'col' }, tr('impact.why')))),
       h(
         'tbody',
         {},
@@ -64,7 +65,7 @@ function impactBlock(impact) {
 
 // Boxes and arrows: the shared graph renderer, with explicit changes on nodes and edges.
 function graphBlock(g, b) {
-  const { svg } = diagram({ nodes: g.nodes, edges: g.edges }, null, false, b.title ?? 'Diagram', { showDropped: true });
+  const { svg } = diagram({ nodes: g.nodes, edges: g.edges }, null, false, b.title ?? tr('diagram.generic'), { showDropped: true });
   return h('div', {}, h('figure', { class: 'topo' }, g.caption ? h('figcaption', { class: 'topo-diff' }, g.caption) : null, svg), changeLegend(g.nodes.concat(g.edges)));
 }
 
@@ -73,7 +74,7 @@ function wireframesBlock(list) {
   return h(
     'div',
     { class: 'wire-examples' },
-    h('p', { class: 'hint' }, `${list.length} example${list.length > 1 ? 's' : ''}, not every change`),
+    h('p', { class: 'hint' }, tr('wire.examples', { n: list.length })),
     h('div', { class: 'wire-grid' }, list.map((w) =>
       h(
         'figure',
@@ -82,9 +83,9 @@ function wireframesBlock(list) {
         h(
           'div',
           { class: 'wire-pair' },
-          w.before ? phone(w.before, 'Today') : null,
+          w.before ? phone(w.before, tr('today')) : null,
           w.before ? h('span', { class: 'wire-arrow', 'aria-hidden': 'true' }, '→') : null,
-          phone(w.after, 'With this option')
+          phone(w.after, tr('after'))
         )
       )
     ))
@@ -98,13 +99,13 @@ function phone(screen, label) {
     h('p', { class: 'phone-label' }, label),
     h(
       'ol',
-      { class: 'phone-screen', 'aria-label': `${label} wireframe` },
+      { class: 'phone-screen', 'aria-label': tr('wire.screen', { when: label }) },
       screen.blocks.map((b) =>
         h(
           'li',
-          { class: `wb wb-${b.kind} ch-${b.change ?? 'unchanged'}`, title: `${b.kind}${b.change && b.change !== 'unchanged' ? ` (${b.change})` : ''}` },
+          { class: `wb wb-${b.kind} ch-${b.change ?? 'unchanged'}`, title: `${tr(`wire.${b.kind}`)}${b.change && b.change !== 'unchanged' ? ` (${tr(`change.${b.change}`)})` : ''}` },
           h('span', { class: 'wb-label' }, b.label),
-          MARK[b.change] ? h('span', { class: 'wb-mark', 'aria-label': b.change }, MARK[b.change]) : null
+          MARK[b.change] ? h('span', { class: 'wb-mark', 'aria-label': tr(`change.${b.change}`) }, MARK[b.change]) : null
         )
       )
     )
@@ -116,11 +117,11 @@ function phone(screen, label) {
 // Clicking a changed file shows its main changes next to today's code (read from disk by the
 // server), or the whole file. Changed lines get a light tint (toggle), never diff markup.
 const STATUS = {
-  moved: { label: 'moved', cls: 'st-moved' },
-  'moved-edited': { label: 'moved and edited', cls: 'st-moved-edited' },
-  new: { label: 'new', cls: 'st-new' },
-  edited: { label: 'edited', cls: 'st-edited' },
-  removed: { label: 'removed', cls: 'st-removed' },
+  moved: { label: tr('status.moved'), cls: 'st-moved' },
+  'moved-edited': { label: tr('status.moved-edited'), cls: 'st-moved-edited' },
+  new: { label: tr('status.new'), cls: 'st-new' },
+  edited: { label: tr('status.edited'), cls: 'st-edited' },
+  removed: { label: tr('status.removed'), cls: 'st-removed' },
 };
 const FOCUS_ABOVE = 300; // bigger projects: show only the files that change
 
@@ -154,20 +155,20 @@ function drawFiles(box) {
   const { before, after, mark, focus, total } = buildTrees(f.tree?.files ?? [], f.changes);
   const note =
     f.tree === undefined
-      ? 'Loading the project tree…'
+      ? tr('files.loading')
       : !f.tree?.files?.length
-        ? 'The project tree is not available: showing only the files that change.'
+        ? tr('files.unavailable')
         : focus
-          ? `Showing only the files that change (the project has ${total} files).`
-          : `${total} files today.`;
+          ? tr('files.focus', { n: total })
+          : tr('files.today', { n: total });
   box.replaceChildren(
-    h('ul', { class: 'st-legend', 'aria-label': 'Changes by type' }, counts.map(([k, n]) => h('li', { class: STATUS[k].cls }, `${STATUS[k].label} (${n})`))),
-    h('p', { class: 'hint' }, note, ' Click a highlighted file to see its changes.'),
+    h('ul', { class: 'st-legend', 'aria-label': tr('files.legend') }, counts.map(([k, n]) => h('li', { class: STATUS[k].cls }, `${STATUS[k].label} (${n})`))),
+    h('p', { class: 'hint' }, note, ' ', tr('files.click')),
     h(
       'div',
       { class: 'trees' },
-      treePanel('Today', before, mark.before, `${before.length} files`),
-      treePanel('With this option', after, mark.after, `${after.length} files`)
+      treePanel(tr('today'), before, mark.before, tr('files.count', { n: before.length })),
+      treePanel(tr('after'), after, mark.after, tr('files.count', { n: after.length }))
     ),
     h('div', { class: 'viewer' })
   );
@@ -181,16 +182,16 @@ function buildTrees(projectFiles, changes) {
   for (const c of changes) {
     if (c.status === 'edited') {
       before.add(c.path);
-      mark.before.set(c.path, { c, text: '[edited]' });
-      mark.after.set(c.path, { c, text: '[edited]' });
+      mark.before.set(c.path, { c, text: `[${STATUS.edited.label}]` });
+      mark.after.set(c.path, { c, text: `[${STATUS.edited.label}]` });
     } else if (c.status === 'removed') {
       before.add(c.path);
-      mark.before.set(c.path, { c, text: '[removed]' });
+      mark.before.set(c.path, { c, text: `[${STATUS.removed.label}]` });
     } else if (c.status === 'new') {
-      mark.after.set(c.path, { c, text: '[new]' });
+      mark.after.set(c.path, { c, text: `[${STATUS.new.label}]` });
     } else {
       before.add(c.from);
-      const what = c.status === 'moved' ? 'moved' : 'moved and edited';
+      const what = STATUS[c.status].label;
       mark.before.set(c.from, { c, text: `[${what} → ${c.path}]` });
       mark.after.set(c.path, { c, text: `[${what} ← ${c.from}]` });
     }
@@ -247,7 +248,7 @@ function treeList(node, prefix, marks) {
       const m = marks.get(full);
       const open = refs.files?.has(full) ? fileLink(full, null, '↗', full) : null;
       open?.classList.add('tree-open');
-      open?.setAttribute('aria-label', `Open ${full} in your editor`);
+      open?.setAttribute('aria-label', tr('files.open', { file: full }));
       if (!m) return h('li', { class: 'tfile' }, h('span', { class: 'tname' }, name), open);
       return h(
         'li',
@@ -285,7 +286,7 @@ async function drawViewer(el) {
   const beforePath = c.status === 'new' ? null : c.status === 'moved' || c.status === 'moved-edited' ? c.from : c.path;
 
   if (beforePath && !f.before.has(beforePath)) {
-    el.replaceChildren(h('p', { class: 'hint' }, 'Loading the current file…'));
+    el.replaceChildren(h('p', { class: 'hint' }, tr('files.reading')));
     try {
       const r = await api(`/file?path=${encodeURIComponent(beforePath)}`);
       const j = await r.json().catch(() => ({}));
@@ -308,7 +309,7 @@ async function drawViewer(el) {
       const label = h('code', {}, beforePath && beforePath !== c.path ? `${beforePath} → ${c.path}` : c.path);
       return beforePath && refs.files?.has(beforePath) ? fileLink(beforePath, c.hunks?.[0]?.startLine, label) : label;
     })(),
-    c.hunks ? h('span', { class: 'hint' }, `${c.hunks.length} change${c.hunks.length > 1 ? 's' : ''}`) : null,
+    c.hunks ? h('span', { class: 'hint' }, tr('files.changes', { n: c.hunks.length })) : null,
     c.note ? h('span', { class: 'hint' }, c.note) : null,
     h(
       'div',
@@ -316,10 +317,10 @@ async function drawViewer(el) {
       usable
         ? h(
             'div',
-            { class: 'mode', role: 'group', 'aria-label': 'View' },
+            { class: 'mode', role: 'group', 'aria-label': tr('files.view') },
             [
-              ['main', 'Main changes'],
-              ['whole', 'Whole file'],
+              ['main', tr('files.main')],
+              ['whole', tr('files.whole')],
             ].map(([m, label]) =>
               h(
                 'button',
@@ -348,15 +349,16 @@ async function drawViewer(el) {
             drawViewer(el);
           },
         }),
-        ' Tint changes'
+        ' ',
+        tr('files.tint')
       )
     )
   );
 
   let body;
   if (c.hunks && !usable) {
-    const why = !today ? `the current file is unavailable (${before?.error ?? 'unknown error'})` : spliced.error;
-    body = [h('p', { class: 'viewer-warn', role: 'status' }, `Showing the agent's changes on their own: ${why}.`), ...c.hunks.map((hk, i) => hunkAlone(hk, i, c.path))];
+    const why = !today ? tr('files.alone.unavailable', { error: fileError(before?.error) }) : spliced.error;
+    body = [h('p', { class: 'viewer-warn', role: 'status' }, tr('files.alone', { why })), ...c.hunks.map((hk, i) => hunkAlone(hk, i, c.path))];
   } else if (usable && f.mode === 'main') {
     body = mainChanges(today, spliced, c.path, beforePath);
   } else {
@@ -365,6 +367,7 @@ async function drawViewer(el) {
   el.replaceChildren(head, ...body);
 }
 
+const fileError = (error) => (error ? serverText(error) : tr('error.unknown'));
 const toLines = (s) => (s === '' ? [] : s.replace(/\n$/, '').split('\n'));
 
 // Splice the hunks into today's lines; remember where each change sits on both sides.
@@ -376,7 +379,7 @@ function applyHunks(today, hunks) {
     const s = hk.startLine - 1;
     const e = hk.endLine;
     if (s > today.length || e > today.length)
-      return { error: `the change at lines ${hk.startLine}–${hk.endLine} is past the end of the file (${today.length} lines); the line numbers may be off` };
+      return { error: tr('files.alone.lines', { from: hk.startLine, to: hk.endLine, total: today.length }) };
     after.push(...today.slice(cursor, s));
     const as = after.length;
     after.push(...toLines(hk.content));
@@ -391,9 +394,9 @@ const CONTEXT = 3; // unchanged lines shown around each change
 
 function mainChanges(today, { after, spans }, path, beforePath) {
   const out = [];
-  const gap = (n) => (n > 0 ? h('p', { class: 'gap' }, `⋯ ${n} unchanged line${n > 1 ? 's' : ''}`) : null);
+  const gap = (n) => (n > 0 ? h('p', { class: 'gap' }, tr('files.gap', { n })) : null);
   // 0-based [a, b) ranges as people read them
-  const range = (a, b, today) => (b === a ? (today ? `insert before line ${a + 1}` : 'removed') : b - a === 1 ? `line ${a + 1}` : `lines ${a + 1}–${b}`);
+  const range = (a, b, today) => (b === a ? (today ? tr('files.insert', { line: a + 1 }) : STATUS.removed.label) : b - a === 1 ? tr('files.line', { line: a + 1 }) : tr('files.lines', { from: a + 1, to: b }));
   let shownUntil = 0;
   spans.forEach((sp, i) => {
     const tFrom = Math.max(shownUntil, sp.ts - CONTEXT);
@@ -404,9 +407,9 @@ function mainChanges(today, { after, spans }, path, beforePath) {
     out.push(
       h(
         'section',
-        { class: 'hunk', 'aria-label': sp.label ?? `Change ${i + 1}` },
-        h('header', { class: 'hunk-head' }, h('strong', {}, sp.label ?? `Change ${i + 1}`), h('span', { class: 'hint' }, `Today: ${range(sp.ts, sp.te, true)} · With this option: ${range(sp.as, sp.ae, false)}`)),
-        h('div', { class: 'panes' }, codePane('Today', beforePath, excerpt(today, tFrom, tTo, sp.ts, sp.te), 'old'), codePane('With this option', path, excerpt(after, aFrom, aTo, sp.as, sp.ae), 'new'))
+        { class: 'hunk', 'aria-label': sp.label ?? tr('files.change', { n: i + 1 }) },
+        h('header', { class: 'hunk-head' }, h('strong', {}, sp.label ?? tr('files.change', { n: i + 1 })), h('span', { class: 'hint' }, tr('files.ranges', { today: range(sp.ts, sp.te, true), after: range(sp.as, sp.ae, false) }))),
+        h('div', { class: 'panes' }, codePane(tr('today'), beforePath, excerpt(today, tFrom, tTo, sp.ts, sp.te), 'old'), codePane(tr('after'), path, excerpt(after, aFrom, aTo, sp.as, sp.ae), 'new'))
       )
     );
     shownUntil = tTo;
@@ -428,15 +431,15 @@ function numbered(lines, ranges = []) {
 
 function wholeFile(c, beforePath, before, today, spliced) {
   const todayPane = !beforePath
-    ? codePane('Today', null, null, 'old')
+    ? codePane(tr('today'), null, null, 'old')
     : !today
-      ? codePane('Today', beforePath, null, 'old', before?.error)
-      : codePane('Today', beforePath, numbered(today, (spliced?.spans ?? []).map((s) => [s.ts, s.te])), 'old');
+      ? codePane(tr('today'), beforePath, null, 'old', before?.error)
+      : codePane(tr('today'), beforePath, numbered(today, (spliced?.spans ?? []).map((s) => [s.ts, s.te])), 'old');
   let afterPane;
-  if (c.status === 'removed') afterPane = codePane('With this option', null, null, 'new');
-  else if (c.status === 'new') afterPane = codePane('With this option · main part', c.path, numbered(toLines(c.content)), 'new');
-  else if (c.status === 'moved') afterPane = codePane('With this option', c.path, today ? numbered(today) : null, 'new', before?.error);
-  else afterPane = codePane('With this option', c.path, numbered(spliced.after, spliced.spans.map((s) => [s.as, s.ae])), 'new');
+  if (c.status === 'removed') afterPane = codePane(tr('after'), null, null, 'new');
+  else if (c.status === 'new') afterPane = codePane(tr('files.after.main'), c.path, numbered(toLines(c.content)), 'new');
+  else if (c.status === 'moved') afterPane = codePane(tr('after'), c.path, today ? numbered(today) : null, 'new', before?.error);
+  else afterPane = codePane(tr('after'), c.path, numbered(spliced.after, spliced.spans.map((s) => [s.as, s.ae])), 'new');
   return h('div', { class: 'panes' }, todayPane, afterPane);
 }
 
@@ -444,22 +447,22 @@ function hunkAlone(hk, i, path) {
   return h(
     'section',
     { class: 'hunk' },
-    h('header', { class: 'hunk-head' }, h('strong', {}, hk.label ?? `Change ${i + 1}`), h('span', { class: 'hint' }, `lines ${hk.startLine}–${hk.endLine} of today's file`)),
-    codePane('With this option', path, toLines(hk.content).map((text, j) => ({ n: hk.startLine + j, text, changed: true })), 'new')
+    h('header', { class: 'hunk-head' }, h('strong', {}, hk.label ?? tr('files.change', { n: i + 1 })), h('span', { class: 'hint' }, tr('files.lines.today', { from: hk.startLine, to: hk.endLine }))),
+    codePane(tr('after'), path, toLines(hk.content).map((text, j) => ({ n: hk.startLine + j, text, changed: true })), 'new')
   );
 }
 
 function codePane(title, filePath, rows, side, error) {
   const head = h('figcaption', {}, h('strong', {}, title), filePath ? h('code', {}, filePath) : null);
   if (!filePath) {
-    const msg = side === 'old' ? 'This file does not exist yet.' : 'This file is removed.';
+    const msg = tr(side === 'old' ? 'files.none.yet' : 'files.gone');
     return h('figure', { class: 'code-pane empty' }, head, h('p', { class: 'pane-empty' }, msg));
   }
-  if (!rows) return h('figure', { class: 'code-pane empty' }, head, h('p', { class: 'pane-empty' }, `Current version unavailable: ${error ?? 'unknown error'}.`));
+  if (!rows) return h('figure', { class: 'code-pane empty' }, head, h('p', { class: 'pane-empty' }, tr('files.current.unavailable', { error: fileError(error) })));
   const tint = state.files.highlight;
   if (side === 'old' && refs.files?.has(filePath)) {
     const at = (rows.find((r) => r.changed) ?? rows[0])?.n;
-    head.append(fileLink(filePath, at, '↗ Open', filePath));
+    head.append(fileLink(filePath, at, tr('files.open.short'), filePath));
   }
   return h(
     'figure',
@@ -486,7 +489,7 @@ function stepsBlock(list) {
     wrap.replaceChildren(
       h(
         'nav',
-        { class: 'tabs', role: 'tablist', 'aria-label': 'Flows' },
+        { class: 'tabs', role: 'tablist', 'aria-label': tr('steps.tabs') },
         list.map((x, i) =>
           h(
             'button',
@@ -511,16 +514,16 @@ function stepsBlock(list) {
         j.summary ? h('figcaption', { class: 'topo-diff' }, j.summary) : null,
         h(
           'ol',
-          { class: 'journey', 'aria-label': `${j.title} steps` },
+          { class: 'journey', 'aria-label': tr('steps.list', { flow: j.title }) },
           j.steps.map((st, i) => {
             const change = st.change ?? 'unchanged';
             return h(
               'li',
               { class: `jstep ch-${change} actor-${st.actor === 'user' ? 'user' : 'system'}` },
               h('span', { class: 'jnum', 'aria-hidden': 'true' }, String(i + 1)),
-              st.actor ? h('span', { class: 'jactor' }, st.actor) : null,
+              st.actor ? h('span', { class: 'jactor' }, trWord(`actor.${st.actor}`, st.actor)) : null,
               h(change === 'removed' ? 'del' : 'p', { class: 'jlabel' }, st.label),
-              change !== 'unchanged' ? h('span', { class: `jchange ch-${change}` }, change) : null,
+              change !== 'unchanged' ? h('span', { class: `jchange ch-${change}` }, tr(`change.${change}`)) : null,
               st.note ? h('p', { class: 'jnote' }, st.note) : null
             );
           })
@@ -540,11 +543,11 @@ export function changeLegend(items) {
 export function legend() {
   return h(
     'ul',
-    { class: 'legend', 'aria-label': 'Legend' },
-    h('li', {}, h('span', { class: 'sw sw-added', 'aria-hidden': 'true' }), 'Added'),
-    h('li', {}, h('span', { class: 'sw sw-modified', 'aria-hidden': 'true' }), 'Modified'),
-    h('li', {}, h('span', { class: 'sw sw-removed', 'aria-hidden': 'true' }), 'Removed'),
-    h('li', {}, h('span', { class: 'sw sw-unchanged', 'aria-hidden': 'true' }), 'Unchanged')
+    { class: 'legend', 'aria-label': tr('legend') },
+    h('li', {}, h('span', { class: 'sw sw-added', 'aria-hidden': 'true' }), tr('legend.added')),
+    h('li', {}, h('span', { class: 'sw sw-modified', 'aria-hidden': 'true' }), tr('legend.modified')),
+    h('li', {}, h('span', { class: 'sw sw-removed', 'aria-hidden': 'true' }), tr('legend.removed')),
+    h('li', {}, h('span', { class: 'sw sw-unchanged', 'aria-hidden': 'true' }), tr('legend.unchanged'))
   );
 }
 
@@ -555,7 +558,7 @@ function timelineBlock(phases) {
     { class: 'roadmap' },
     h(
       'ol',
-      { class: 'timeline', 'aria-label': 'Phases in order' },
+      { class: 'timeline', 'aria-label': tr('timeline.label') },
       phases.map((p, i) =>
         h(
           'li',
@@ -582,15 +585,15 @@ function risksBlock(risks) {
     h(
       'table',
       { class: 'rmatrix' },
-      h('caption', { class: 'visually-hidden' }, 'Risks by likelihood (columns) and impact (rows)'),
-      h('thead', {}, h('tr', {}, h('th', { scope: 'col', class: 'rcorner' }, 'Impact ↓'), L.map((l) => h('th', { scope: 'col' }, l)))),
-      h('tbody', {}, [...L].reverse().map((imp) => h('tr', {}, h('th', { scope: 'row' }, imp), L.map((lik) => cell(lik, imp))))),
-      h('tfoot', {}, h('tr', {}, h('td', {}), h('td', { colspan: '3', class: 'raxis' }, 'Likelihood →')))
+      h('caption', { class: 'visually-hidden' }, tr('risks.caption')),
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col', class: 'rcorner' }, tr('risks.impact')), L.map((l) => h('th', { scope: 'col' }, tr(`risks.likelihood.${l}`))))),
+      h('tbody', {}, [...L].reverse().map((imp) => h('tr', {}, h('th', { scope: 'row' }, tr(`level.${imp}`)), L.map((lik) => cell(lik, imp))))),
+      h('tfoot', {}, h('tr', {}, h('td', {}), h('td', { colspan: '3', class: 'raxis' }, tr('risks.likelihood'))))
     ),
     h(
       'ol',
       { class: 'rlist' },
-      risks.map((r) => h('li', {}, h('p', { class: 'rtitle' }, r.risk), r.mitigation ? h('p', { class: 'rmit' }, h('span', { class: 'rmit-label' }, 'Mitigation: '), r.mitigation) : null))
+      risks.map((r) => h('li', {}, h('p', { class: 'rtitle' }, r.risk), r.mitigation ? h('p', { class: 'rmit' }, h('span', { class: 'rmit-label' }, tr('risks.mitigation')), ' ', r.mitigation) : null))
     )
   );
 }
@@ -604,15 +607,15 @@ function areasBlock(areas) {
     h(
       'table',
       { class: 'code-impact' },
-      h('caption', { class: 'visually-hidden' }, 'Size of the change per area of the codebase'),
-      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Area'), h('th', { scope: 'col' }, 'Change'), h('th', { scope: 'col' }, 'Files'))),
+      h('caption', { class: 'visually-hidden' }, tr('areas.caption')),
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, tr('areas.area')), h('th', { scope: 'col' }, tr('areas.change')), h('th', { scope: 'col' }, tr('areas.files')))),
       h(
         'tbody',
         {},
         areas.map((a) => {
           const bar = h('span', { class: `cbar c-${a.size}` });
           bar.style.width = `${W[a.size]}%`;
-          return h('tr', {}, h('th', { scope: 'row' }, h('code', {}, a.area)), h('td', {}, h('span', { class: 'ctrack' }, bar), h('span', { class: 'csize' }, a.size)), h('td', { class: 'cfiles' }, a.files ?? '–'));
+          return h('tr', {}, h('th', { scope: 'row' }, h('code', {}, a.area)), h('td', {}, h('span', { class: 'ctrack' }, bar), h('span', { class: 'csize' }, tr(`size.${a.size}`))), h('td', { class: 'cfiles' }, a.files ?? '–'));
         })
       )
     )
@@ -627,8 +630,8 @@ function metricsBlock(list) {
     h(
       'table',
       { class: 'metrics' },
-      h('caption', { class: 'visually-hidden' }, 'Metrics today and with this option'),
-      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Metric'), h('th', { scope: 'col' }, 'Today → with this option'), h('th', { scope: 'col' }, 'Change'))),
+      h('caption', { class: 'visually-hidden' }, tr('metrics.caption')),
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, tr('metrics.metric')), h('th', { scope: 'col' }, tr('metrics.values')), h('th', { scope: 'col' }, tr('metrics.change')))),
       h(
         'tbody',
         {},
@@ -645,7 +648,7 @@ function metricsBlock(list) {
             const good = m.better === 'lower' ? m.after < m.today : m.after > m.today;
             const pct = m.today !== 0 ? Math.round((100 * (m.after - m.today)) / Math.abs(m.today)) : null;
             delta = h('span', { class: `mdelta ${good ? 'good' : 'bad'}` }, pct == null ? `${m.after > m.today ? '+' : ''}${fmtNum(m.after - m.today)}${unit}` : `${pct > 0 ? '+' : ''}${pct}%`);
-          } else if (m.today != null) delta = h('span', { class: 'mdelta same' }, 'same');
+          } else if (m.today != null) delta = h('span', { class: 'mdelta same' }, tr('metrics.same'));
           return h(
             'tr',
             {},
@@ -656,7 +659,7 @@ function metricsBlock(list) {
         })
       )
     ),
-    h('ul', { class: 'legend' }, h('li', {}, h('span', { class: 'sw sw-today', 'aria-hidden': 'true' }), 'Today'), h('li', {}, h('span', { class: 'sw sw-after', 'aria-hidden': 'true' }), 'With this option'))
+    h('ul', { class: 'legend' }, h('li', {}, h('span', { class: 'sw sw-today', 'aria-hidden': 'true' }), tr('today')), h('li', {}, h('span', { class: 'sw sw-after', 'aria-hidden': 'true' }), tr('after')))
   );
 }
 
@@ -751,7 +754,7 @@ function sequenceBlock(q) {
     const x1 = x(m.from);
     const x2 = x(m.to);
     const label = `${i + 1}. ${m.label}`;
-    const title = s('title', {}, `${label}${m.note ? ` (${m.note})` : ''}${change !== 'unchanged' ? ` [${change}]` : ''}`);
+    const title = s('title', {}, `${label}${m.note ? ` (${m.note})` : ''}${change !== 'unchanged' ? ` [${tr(`change.${change}`)}]` : ''}`);
     if (m.from === m.to) {
       return s(
         'g',
@@ -770,7 +773,7 @@ function sequenceBlock(q) {
       s('text', { x: (x1 + x2) / 2, y: y - 7, 'text-anchor': 'middle', class: 'seq-label' }, label)
     );
   });
-  const svg = s('svg', { class: 'diagram seq', viewBox: `0 0 ${w} ${height}`, width: w, height, role: 'img', 'aria-label': q.caption ?? 'Sequence diagram' }, defs, heads, msgs);
+  const svg = s('svg', { class: 'diagram seq', viewBox: `0 0 ${w} ${height}`, width: w, height, role: 'img', 'aria-label': q.caption ?? tr('sequence.label') }, defs, heads, msgs);
   return h('div', {}, h('figure', { class: 'topo' }, q.caption ? h('figcaption', { class: 'topo-diff' }, q.caption) : null, svg), changeLegend(q.messages));
 }
 
@@ -803,7 +806,7 @@ function entitiesBlock(e) {
     e.relations.length
       ? h(
           'ul',
-          { class: 'rels', 'aria-label': 'Relations' },
+          { class: 'rels', 'aria-label': tr('entities.relations') },
           e.relations.map((r) => h('li', {}, h('strong', {}, name.get(r.from)), h('span', { class: 'rel-card' }, r.cardinality ? CARD[r.cardinality] : '→'), h('strong', {}, name.get(r.to)), r.label ? h('span', { class: 'hint' }, ` · ${r.label}`) : null))
         )
       : null,
@@ -837,7 +840,7 @@ function codeBlock(c) {
     'div',
     { class: 'snippet' },
     c.caption ? h('p', { class: 'topo-diff' }, c.caption) : null,
-    h('div', { class: `panes${c.before ? '' : ' single'}` }, c.before ? pane('Today', c.before) : null, pane(c.before ? 'With this option' : 'Example', c.after))
+    h('div', { class: `panes${c.before ? '' : ' single'}` }, c.before ? pane(tr('today'), c.before) : null, pane(tr(c.before ? 'after' : 'code.example'), c.after))
   );
 }
 

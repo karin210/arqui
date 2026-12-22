@@ -5,15 +5,16 @@
 // shows on the others.
 // SECURITY: option names were written by an LLM: text nodes only (h()), never HTML.
 import { h, s, api, decisionId } from './shared.js';
+import { tr, rich, serverText } from './i18n.js';
 
 const STORE_KEY = `reasonboard:choice:${decisionId}`;
 
 // Whatever happened, the last line says the same: this tab is done, the agent is in the terminal.
-const NEXT = 'You can close this tab and continue with the agent in your terminal.';
+const NEXT = tr('bar.next');
 
 // The agent wasn't waiting for this click (after Esc, say): it learns of it when the developer
 // next writes in its chat.
-const PAUSED = () => ['The agent isn’t listening right now. In its terminal, approve its request if it’s asking for permission; if not, say ', h('kbd', {}, 'continue'), ' to it.'];
+const PAUSED = () => rich('bar.paused', { continue: h('kbd', {}, tr('continue')) });
 
 /**
  * Mount the bar (hidden until the options arrive).
@@ -31,36 +32,35 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onStopped, onCl
   let busy = false; // sending the decision, or stopping the task
 
   const choice = h('select', { id: 'choice', class: 'choice-select', 'aria-labelledby': 'choice-label', 'aria-describedby': 'bar-help' });
-  const confirm = h('button', { type: 'submit', id: 'confirm', class: 'btn btn-primary', disabled: true }, 'Confirm decision');
-  const stopLabel = h('span', {}, 'Stop task');
+  const confirm = h('button', { type: 'submit', id: 'confirm', class: 'btn btn-primary', disabled: true }, tr('bar.confirm'));
+  const stopLabel = h('span', {}, tr('bar.stop'));
   const stopBtn = h(
     'button',
-    { type: 'button', id: 'stop-btn', class: 'btn btn-stop', title: 'Tell the agent to stop working on this task', onclick: () => stop() },
+    { type: 'button', id: 'stop-btn', class: 'btn btn-stop', title: tr('bar.stop.tip'), onclick: () => stop() },
     s('svg', { viewBox: '0 0 24 24', width: '14', height: '14', 'aria-hidden': 'true', class: 'stop-icon' }, s('rect', { x: '4', y: '4', width: '16', height: '16', rx: '3' })),
     stopLabel
   );
   const help = h(
     'p',
     { id: 'bar-help', class: 'bar-help' },
-    h('strong', { class: 'bar-help-step' }, 'Final step: '),
-    'choose an option here, then click ',
-    h('strong', {}, 'Confirm decision'),
-    ' to send it to the agent and finish. To end the task without choosing, click ',
-    h('strong', {}, 'Stop task'),
-    '.'
+    rich('bar.help', {
+      step: h('strong', { class: 'bar-help-step' }, tr('bar.step')),
+      confirm: h('strong', {}, tr('bar.confirm')),
+      stop: h('strong', {}, tr('bar.stop')),
+    })
   );
   const error = h('p', { id: 'bar-error', class: 'bar-error', role: 'alert', hidden: true });
   const inner = h(
     'div',
     { class: 'bar-inner' },
     help,
-    h('div', { class: 'bar-choice' }, h('span', { class: 'bar-label', id: 'choice-label' }, 'Your choice'), choice),
+    h('div', { class: 'bar-choice' }, h('span', { class: 'bar-label', id: 'choice-label' }, tr('bar.choice')), choice),
     h('div', { class: 'bar-actions' }, stopBtn, confirm),
     error
   );
   // After the decision is sent or the task stopped: what happened, where the developer clicked.
   const done = h('div', { id: 'bar-done', class: 'bar-done', role: 'status', tabindex: -1, hidden: true });
-  const el = h('form', { id: 'bar', class: 'bar', 'aria-label': 'Your decision', hidden: true }, inner, done);
+  const el = h('form', { id: 'bar', class: 'bar', 'aria-label': tr('bar.label'), hidden: true }, inner, done);
   document.body.append(el);
 
   // ---------- the choice, shared by the decision's tabs ----------
@@ -107,12 +107,12 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onStopped, onCl
     if (closed || busy) return;
     disarm();
     setBusy(true);
-    confirm.textContent = 'Sending…';
-    const r = await post('/submit', { optionId: selected }, 'Could not send');
-    confirm.textContent = 'Confirm decision';
+    confirm.textContent = tr('bar.sending');
+    const r = await post('/submit', { optionId: selected }, 'bar.error.send');
+    confirm.textContent = tr('bar.confirm');
     if (!r) return;
     const name = options.find((o) => o.id === selected)?.name ?? selected;
-    finish(onSent, r.listening ? `Decision sent: ${name}` : `Decision saved: ${name}`, r.listening ? 'The agent has it and is carrying on.' : PAUSED());
+    finish(onSent, tr(r.listening ? 'bar.sent' : 'bar.saved', { option: name }), r.listening ? tr('bar.sent.detail') : PAUSED());
   }
 
   // Two clicks (no browser dialog): the first arms the button for a few seconds, the second stops.
@@ -120,22 +120,22 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onStopped, onCl
   function disarm() {
     clearTimeout(armTimer);
     stopBtn.classList.remove('armed');
-    stopLabel.textContent = 'Stop task';
+    stopLabel.textContent = tr('bar.stop');
   }
   async function stop() {
     if (closed || busy) return;
     if (!stopBtn.classList.contains('armed')) {
       stopBtn.classList.add('armed');
-      stopLabel.textContent = 'Click again to stop';
+      stopLabel.textContent = tr('bar.stop.again');
       armTimer = setTimeout(disarm, 4000);
       return;
     }
     disarm();
     setBusy(true);
-    stopLabel.textContent = 'Stopping…';
-    const r = await post('/stop', {}, 'Could not stop the task');
-    stopLabel.textContent = 'Stop task';
-    if (r) finish(onStopped, 'Task stopped', r.listening ? 'The agent was told to stop working on this task.' : 'The agent is busy or paused: it learns this the next time it checks the view. To stop it right away, interrupt it in its terminal.');
+    stopLabel.textContent = tr('bar.stopping');
+    const r = await post('/stop', {}, 'bar.error.stop');
+    stopLabel.textContent = tr('bar.stop');
+    if (r) finish(onStopped, tr('bar.stopped'), tr(r.listening ? 'bar.stopped.detail' : 'bar.stopped.busy'));
   }
 
   // Resolves to nothing when it didn't work: the bar says so, or the page closes (it was closed already).
@@ -151,7 +151,7 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onStopped, onCl
     } catch (e) {
       if (e instanceof TypeError) return void onClosed('gone'); // fetch found no server: reasonBoard has stopped
       setBusy(false);
-      error.textContent = `${failed}: ${e.message ?? e}. Try again.`;
+      error.textContent = tr(failed, { error: serverText(e.message ?? e) });
       error.hidden = false;
     }
   }
@@ -208,7 +208,7 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onStopped, onCl
       const first = !optionsKey;
       optionsKey = key;
       options = opts;
-      choice.replaceChildren(h('option', { value: '' }, 'Select an option'), ...opts.map((o, i) => h('option', { value: o.id }, `${i + 1}. ${o.name}`)));
+      choice.replaceChildren(h('option', { value: '' }, tr('bar.select')), ...opts.map((o, i) => h('option', { value: o.id }, `${i + 1}. ${o.name}`)));
       if (first) {
         set(load().optionId ?? null);
       } else set(selected);

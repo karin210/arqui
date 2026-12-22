@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>reasonBoard · decision</title>
+  <title data-i18n="page.decision.title">reasonBoard · decision</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233b5bdb'/%3E%3Cpath d='M9 23 16 8l7 15M12 17h8' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/assets/styles.css">
   <script type="module" src="/assets/app.js"></script>
@@ -15,7 +15,7 @@
       <p class="brand"><span class="brand-mark" aria-hidden="true">r</span>reasonBoard <span id="project" class="crumb project" hidden></span></p>
       <div class="topbar-right">
         <p id="timer" class="timer" role="timer" aria-live="off"></p>
-        <label class="editor-pick" title="Project references on this page open in this editor" hidden><span>Linked editor:</span> <select id="editor-select" class="editor-select"></select></label>
+        <label class="editor-pick" data-i18n-title="top.editor.tip" title="Project references on this page open in this editor" hidden><span data-i18n="top.editor">Linked editor:</span> <select id="editor-select" class="editor-select"></select></label>
       </div>
     </div>
   </header>
@@ -26,9 +26,9 @@
     <!-- The recommendation sits in a column beside the intro, and below it when there is no room. -->
     <div class="intro-row">
       <header class="intro">
-        <p class="eyebrow">Decision needed</p>
-        <h1 id="title">Loading decision…</h1>
-        <h2 id="context-h" class="context-h">Context</h2>
+        <p class="eyebrow" data-i18n="intro.eyebrow">Decision needed</p>
+        <h1 id="title" data-i18n="page.loading">Loading decision…</h1>
+        <h2 id="context-h" class="context-h" data-i18n="intro.context">Context</h2>
         <div id="context" class="prose"></div>
         <button id="ctx-toggle" class="more" type="button" aria-controls="context" hidden></button>
       </header>
@@ -41,8 +41,8 @@
 
     <section class="block" aria-labelledby="options-h">
       <header class="block-head">
-        <h2 id="options-h">Options</h2>
-        <p class="hint">Compare them here, choose in the bar below</p>
+        <h2 id="options-h" data-i18n="options.title">Options</h2>
+        <p class="hint" data-i18n="options.hint">Compare them here, choose in the bar below</p>
       </header>
       <div id="options" class="options"></div>
     </section>
@@ -51,36 +51,36 @@
     <div id="overview" class="overview">
       <section id="matrix-block" class="block" aria-labelledby="matrix-h" hidden>
         <header class="block-head">
-          <h2 id="matrix-h">Comparison</h2>
-          <p class="hint">Scores 1–5 · weighted by importance</p>
+          <h2 id="matrix-h" data-i18n="matrix.title">Comparison</h2>
+          <p class="hint" data-i18n="matrix.hint">Scores 1–5 · weighted by importance</p>
         </header>
         <div class="table-wrap"><table id="matrix" class="matrix"></table></div>
       </section>
 
       <section id="topo-block" class="block" aria-labelledby="topo-h" hidden>
         <header class="block-head">
-          <h2 id="topo-h">Architecture</h2>
+          <h2 id="topo-h" data-i18n="diagram.title">Architecture</h2>
           <div class="zoom" data-noexport>
-            <p class="hint">Ctrl + scroll to zoom · drag to pan</p>
-            <div class="zoom-ctl" role="group" aria-label="Zoom the diagram">
-              <button type="button" id="zoom-out" class="zoom-btn" aria-label="Zoom out" title="Zoom out (−)">−</button>
-              <button type="button" id="zoom-reset" class="zoom-level" aria-label="Fit to width" title="Fit to width (0)">100%</button>
-              <button type="button" id="zoom-in" class="zoom-btn" aria-label="Zoom in" title="Zoom in (+)">+</button>
+            <p class="hint" data-i18n="diagram.zoom.hint">Ctrl + scroll to zoom · drag to pan</p>
+            <div class="zoom-ctl" role="group" data-i18n-aria-label="diagram.zoom.group" aria-label="Zoom the diagram">
+              <button type="button" id="zoom-out" class="zoom-btn" data-i18n-aria-label="diagram.zoom.out" aria-label="Zoom out" data-i18n-title="diagram.zoom.out.tip" title="Zoom out (−)">−</button>
+              <button type="button" id="zoom-reset" class="zoom-level" data-i18n-aria-label="diagram.zoom.fit" aria-label="Fit to width" data-i18n-title="diagram.zoom.fit.tip" title="Fit to width (0)">100%</button>
+              <button type="button" id="zoom-in" class="zoom-btn" data-i18n-aria-label="diagram.zoom.in" aria-label="Zoom in" data-i18n-title="diagram.zoom.in.tip" title="Zoom in (+)">+</button>
             </div>
           </div>
         </header>
         <div class="tabbed">
-          <nav id="topo-tabs" class="tabs" role="tablist" aria-label="Diagram views"></nav>
+          <nav id="topo-tabs" class="tabs" role="tablist" data-i18n-aria-label="diagram.tabs" aria-label="Diagram views"></nav>
           <figure id="topo" class="topo tab-body" role="tabpanel" tabindex="0"></figure>
         </div>
-        <ul class="legend" aria-label="Legend">
-          <li><span class="sw sw-added" aria-hidden="true"></span>Added</li>
-          <li><span class="sw sw-modified" aria-hidden="true"></span>Modified</li>
-          <li><span class="sw sw-removed" aria-hidden="true"></span>Removed</li>
-          <li><span class="sw sw-unchanged" aria-hidden="true"></span>Unchanged</li>
-          <li><span class="ln ln-added" aria-hidden="true"></span>New connection</li>
-          <li><span class="ln ln-removed" aria-hidden="true"></span>Dropped connection</li>
-          <li class="legend-toggle" data-noexport><label><input type="checkbox" id="show-dropped" checked> Show dropped connections</label></li>
+        <ul class="legend" data-i18n-aria-label="legend" aria-label="Legend">
+          <li><span class="sw sw-added" aria-hidden="true"></span><span data-i18n="legend.added">Added</span></li>
+          <li><span class="sw sw-modified" aria-hidden="true"></span><span data-i18n="legend.modified">Modified</span></li>
+          <li><span class="sw sw-removed" aria-hidden="true"></span><span data-i18n="legend.removed">Removed</span></li>
+          <li><span class="sw sw-unchanged" aria-hidden="true"></span><span data-i18n="legend.unchanged">Unchanged</span></li>
+          <li><span class="ln ln-added" aria-hidden="true"></span><span data-i18n="diagram.legend.edge.new">New connection</span></li>
+          <li><span class="ln ln-removed" aria-hidden="true"></span><span data-i18n="diagram.legend.edge.dropped">Dropped connection</span></li>
+          <li class="legend-toggle" data-noexport><label><input type="checkbox" id="show-dropped" checked> <span data-i18n="diagram.dropped">Show dropped connections</span></label></li>
         </ul>
       </section>
     </div>

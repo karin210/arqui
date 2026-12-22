@@ -5,6 +5,7 @@
 // SECURITY: the clone carries LLM-written text, but it is only ever rendered as an image (no
 // scripts run in an SVG image). Styles go through the CSSOM, never style attributes (the CSP).
 import { h, s } from './shared.js';
+import { tr } from './i18n.js';
 
 const MAX_SIDE = 16000; // canvas pixels: browsers refuse bigger canvases
 const MAX_WIDTH = 4000; // CSS pixels: how far a wide table or diagram may widen the image
@@ -14,7 +15,7 @@ const PAD = 20;
 export function enableExport(root = document) {
   for (const sec of root.querySelectorAll('section.block')) {
     const head = sec.querySelector(':scope > .block-head');
-    if (!head || sec.querySelector('.options-set') || head.querySelector(':scope > .xport')) continue;
+    if (!head || sec.querySelector('.options') || head.querySelector(':scope > .xport')) continue;
     head.querySelector(':scope > h2')?.after(buttons(sec, () => sec.querySelector(':scope > .block-head h2')?.textContent));
   }
   // A section with several blocks: each block can be exported on its own too.
@@ -40,9 +41,9 @@ function buttons(target, name, extra = '') {
   };
   return h(
     'span',
-    { class: `xport ${extra}`.trim(), role: 'group', 'aria-label': 'Export as image', 'data-noexport': '' },
-    btn('copy', 'Copy as image', () => copyImage(target)),
-    btn('download', 'Download PNG', () => downloadImage(target, name()))
+    { class: `xport ${extra}`.trim(), role: 'group', 'aria-label': tr('export.label'), 'data-noexport': '' },
+    btn('copy', tr('export.copy'), () => copyImage(target)),
+    btn('download', tr('export.download'), () => downloadImage(target, name()))
   );
 }
 
@@ -51,10 +52,10 @@ async function act(b, kind, run) {
   b.disabled = true;
   try {
     await run();
-    flash(b, kind, 'done', kind === 'copy' ? 'Copied' : 'Downloaded');
+    flash(b, kind, 'done', tr(kind === 'copy' ? 'export.copied' : 'export.downloaded'));
   } catch (err) {
     console.error('reasonboard: image export failed', err);
-    flash(b, kind, 'fail', kind === 'copy' ? 'Could not copy the image' : 'Could not export the image');
+    flash(b, kind, 'fail', tr(kind === 'copy' ? 'export.copy.failed' : 'export.download.failed'));
   } finally {
     b.disabled = false;
   }
@@ -90,7 +91,7 @@ async function downloadImage(el, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
 
-const slug = (t) => (t ?? '').toLowerCase().normalize('NFKD').replace(/[^\w]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'reasonboard';
+const slug = (t) => (t ?? '').toLowerCase().normalize('NFKD').replace(/\p{M}+/gu, '').replace(/[^\p{L}\p{N}_]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'reasonboard';
 
 // ---------- rendering ----------
 /** el -> { png: Blob | null, svg: string }. */

@@ -52,7 +52,7 @@ src/index.ts  ── tools ──►  src/handoff.ts ──► src/http.ts ─�
 | [`src/index.ts:13`](../src/index.ts#L13) | Why there's never a `console.log`: stdout **is** the protocol. Logs go to stderr |
 | [`src/index.ts:53`](../src/index.ts#L53) | `INSTRUCTIONS`: when the agent opens a view by itself, sent as the MCP server instructions; the start of `request_decision`'s description repeats it for clients that only show tools |
 | [`src/index.ts:75`](../src/index.ts#L75) | `createServer()` registers the five tools: `get_block_catalog` (L79), `request_decision` (L94), `continue_decision` (L136), `wait_decision` (L153), `close_decision` (L172) |
-| [`src/schema.ts:119`](../src/schema.ts#L119), [`src/schema.ts:222`](../src/schema.ts#L222) | The zod schemas passed as `inputSchema`. The SDK turns them into the JSON Schema the agent sees in `tools/list`, so their `.describe()` texts are instructions the agent reads on every turn |
+| [`src/schema.ts:130`](../src/schema.ts#L130), [`src/schema.ts:236`](../src/schema.ts#L236) | The zod schemas passed as `inputSchema`. The SDK turns them into the JSON Schema the agent sees in `tools/list`, so their `.describe()` texts are instructions the agent reads on every turn |
 
 **Things to notice**
 - reasonBoard never allows itself: only `setup` and `allow`, typed by the developer, touch an agent's settings.
@@ -92,7 +92,7 @@ browser tab open.
 | Read | What happens |
 |---|---|
 | [`src/schema.ts:58`](../src/schema.ts#L58) | `OptionFields`: an option. `topology` is a **change** to today's diagram (`TopologyChange`, L36) |
-| [`src/schema.ts:119`](../src/schema.ts#L119) | `DecisionRequest` and its `superRefine`: unique ids, scores pointing at real criteria, the recommendation pointing at a real option |
+| [`src/schema.ts:130`](../src/schema.ts#L130) | `DecisionRequest` and its `superRefine`: unique ids, scores pointing at real criteria, the recommendation pointing at a real option |
 | [`src/schema.ts:86`](../src/schema.ts#L86) | `checkTopologies`: every option's changes must make sense against `currentTopology` |
 | [`src/blocks.ts:378`](../src/blocks.ts#L378) | `checkOverview`: overview blocks, per-option keys, the built-ins, and each block's data against its kind (errors carry the expected format) |
 | [`src/common.ts`](../src/common.ts) | Shared pieces: `Id`, `Change`, `checkGraph`, `RelPath`, `formatIssues` |
@@ -130,36 +130,37 @@ same `runDecision`, then a simulated agent.
 
 | Read | What happens |
 |---|---|
-| [`src/http.ts:118`](../src/http.ts#L118) | `handle`: the Host check (anti DNS-rebinding, L120), then routing |
-| [`src/http.ts:135`](../src/http.ts#L135) | `/d/<id>?t=<token>`: the page, only with the right token, with a strict CSP (L114) |
-| [`src/http.ts:97`](../src/http.ts#L97) | UI files are read **once** at startup (so the page always matches the server's code), and only by exact name (`ASSET_ROUTE`, L113) |
+| [`src/http.ts:132`](../src/http.ts#L132) | `handle`: the Host check (anti DNS-rebinding, L134), then routing |
+| [`src/http.ts:149`](../src/http.ts#L149) | `/d/<id>?t=<token>`: the page, only with the right token, with a strict CSP (L128) |
+| [`src/http.ts:97`](../src/http.ts#L97) | UI files are read **once** at startup (so the page always matches the server's code), and only by exact name (`ASSETS`, L99) |
+| [`src/http.ts:125`](../src/http.ts#L125) → [`ui/i18n.js`](../ui/i18n.js) | `pageHtml` writes the decision's language into `<html>`; the page loads that catalog (`ui/locales/`) before anything draws, and `tr()` gives every text |
 | [`ui/index.html`](../ui/index.html) | The page skeleton: intro with the recommendation beside it, `#preface` (overview sections with placement "before"), the options, `#overview` (with the matrix and the diagram). The decision bar is added by `ui/decision-bar.js` |
-| [`ui/shared.js:33`](../ui/shared.js#L33) | `api()`: every request carries the token in the `x-reasonboard-token` header |
-| [`ui/app.js:48`](../ui/app.js#L48) | `boot`: fetch the snapshot, mount the panel, render, start polling |
-| [`src/http.ts:160`](../src/http.ts#L160) → [`src/store.ts:669`](../src/store.ts#L669) | `GET /api/decisions/<id>` returns `snapshot()`. `?v=` returns `{ unchanged: true }` when nothing changed |
-| [`src/store.ts:702`](../src/store.ts#L702) → [`src/schema.ts:300`](../src/schema.ts#L300) | `pageRequest` expands each option's diagram changes into a full graph (`expandTopology`) and applies block defaults |
+| [`ui/shared.js:35`](../ui/shared.js#L35) | `api()`: every request carries the token in the `x-reasonboard-token` header |
+| [`ui/app.js:49`](../ui/app.js#L49) | `boot`: fetch the snapshot, mount the panel, render, start polling |
+| [`src/http.ts:173`](../src/http.ts#L173) → [`src/store.ts:669`](../src/store.ts#L669) | `GET /api/decisions/<id>` returns `snapshot()`. `?v=` returns `{ unchanged: true }` when nothing changed |
+| [`src/store.ts:702`](../src/store.ts#L702) → [`src/schema.ts:314`](../src/schema.ts#L314) | `pageRequest` expands each option's diagram changes into a full graph (`expandTopology`) and applies block defaults |
 | [`ui/app.js:91`](../ui/app.js#L91) | `applySnapshot`: re-renders only what changed |
-| [`ui/app.js:132`](../ui/app.js#L132) | `renderDecision`: recommendation (L161), cards (L181), overview (L363), matrix (L307), diagram tabs (L459) |
-| [`ui/app.js:363`](../ui/app.js#L363), [`:424`](../ui/app.js#L424) | The composed overview: the agent's sections, per-option tabs, and the matrix and diagram moved into place |
-| [`ui/blocks.js:9`](../ui/blocks.js#L9), [`:30`](../ui/blocks.js#L30) | `RENDER` and `renderBlock`: one renderer per block kind, shared with the deep dives |
-| [`ui/shared.js:241`](../ui/shared.js#L241), [`:373`](../ui/shared.js#L373) | `diagram` and `layout`: the in-house layered graph layout and the edge diff against today |
-| [`ui/app.js:567`](../ui/app.js#L567) | Diagram zoom: buttons, Ctrl+wheel, drag to pan |
-| [`ui/export.js:14`](../ui/export.js#L14) | `enableExport`: Copy as image / Download PNG on every section; `layout` (L125) measures a clone off screen, `render` (L97) draws it from an SVG `<foreignObject>` onto a canvas |
-| [`ui/app.js:644`](../ui/app.js#L644) | `startPolling`: every 2 s. Three failures in a row = the server is gone ("reasonBoard has stopped") |
+| [`ui/app.js:132`](../ui/app.js#L132) | `renderDecision`: recommendation (L161), cards (L181), overview (L362), matrix (L306), diagram tabs (L458) |
+| [`ui/app.js:362`](../ui/app.js#L362), [`:423`](../ui/app.js#L423) | The composed overview: the agent's sections, per-option tabs, and the matrix and diagram moved into place |
+| [`ui/blocks.js:10`](../ui/blocks.js#L10), [`:31`](../ui/blocks.js#L31) | `RENDER` and `renderBlock`: one renderer per block kind, shared with the deep dives |
+| [`ui/shared.js:222`](../ui/shared.js#L222), [`:352`](../ui/shared.js#L352) | `diagram` and `layout`: the in-house layered graph layout and the edge diff against today |
+| [`ui/app.js:566`](../ui/app.js#L566) | Diagram zoom: buttons, Ctrl+wheel, drag to pan |
+| [`ui/export.js:15`](../ui/export.js#L15) | `enableExport`: Copy as image / Download PNG on every section; `layout` (L126) measures a clone off screen, `render` (L98) draws it from an SVG `<foreignObject>` onto a canvas |
+| [`ui/app.js:643`](../ui/app.js#L643) | `startPolling`: every 2 s. Three failures in a row = the server is gone ("reasonBoard has stopped") |
 
 ### Links that open the developer's editor
 
 | Read | What happens |
 |---|---|
-| [`ui/shared.js:644`](../ui/shared.js#L644) | `enhanceRefs`: turns real file paths and defined symbols into editor links. Only **real** ones: checked against the file list |
-| [`src/http.ts:175`](../src/http.ts#L175) → [`src/files.ts:64`](../src/files.ts#L64) | `/tree`: the project's file names (skips `node_modules`, `.git`…) |
-| [`src/http.ts:229`](../src/http.ts#L229) → [`src/files.ts:157`](../src/files.ts#L157) | `/resolve`: where a symbol is **defined**, across languages |
+| [`ui/shared.js:623`](../ui/shared.js#L623) | `enhanceRefs`: turns real file paths and defined symbols into editor links. Only **real** ones: checked against the file list |
+| [`src/http.ts:188`](../src/http.ts#L188) → [`src/files.ts:64`](../src/files.ts#L64) | `/tree`: the project's file names (skips `node_modules`, `.git`…) |
+| [`src/http.ts:242`](../src/http.ts#L242) → [`src/files.ts:157`](../src/files.ts#L157) | `/resolve`: where a symbol is **defined**, across languages |
 | [`src/editor.ts:21`](../src/editor.ts#L21) | Which editor: the picker, then `REASONBOARD_EDITOR`, then detection (L29), then VS Code |
-| [`ui/shared.js:704`](../ui/shared.js#L704) | The "Linked editor" picker, shown only while the page has a link to open |
+| [`ui/shared.js:683`](../ui/shared.js#L683) | The "Linked editor" picker, shown only while the page has a link to open |
 
 **Things to notice**
 - Every string on the page was written by an LLM that read arbitrary code. Rendering uses text nodes only
-  (`h()` in [`ui/shared.js:10`](../ui/shared.js#L10)), never `innerHTML`; see [Security](security.md).
+  (`h()` in [`ui/shared.js:12`](../ui/shared.js#L12)), never `innerHTML`; see [Security](security.md).
 
 ---
 
@@ -169,13 +170,13 @@ same `runDecision`, then a simulated agent.
 
 | Read | What happens |
 |---|---|
-| [`ui/panel.js:22`](../ui/panel.js#L22) | `createPanel`: the same panel on every page. It builds its own markup (`mount`, L165) |
-| [`ui/panel.js:363`](../ui/panel.js#L363), [`:384`](../ui/panel.js#L384) | `togglePicker` → `addReference` (L458) and `askForSuggestions`: the button next to **Send** points at the page; a short key goes to the top of the message (`Reference: #3`) while the picked line is kept beside it (`refs`, sent with the message: `usedRefs`, L73), and the pick goes to the agent (`POST /question-suggestions`), whose two questions show as chips under a heading right above the form (`renderSuggest`, L421) and go into the message (`addToMessage`, L479) |
+| [`ui/panel.js:23`](../ui/panel.js#L23) | `createPanel`: the same panel on every page. It builds its own markup (`mount`, L166) |
+| [`ui/panel.js:364`](../ui/panel.js#L364), [`:385`](../ui/panel.js#L385) | `togglePicker` → `addReference` (L459) and `askForSuggestions`: the button next to **Send** points at the page; a short key goes to the top of the message (`Reference: #3`) while the picked line is kept beside it (`refs`, sent with the message: `usedRefs`, L74), and the pick goes to the agent (`POST /question-suggestions`), whose two questions show as chips under a heading right above the form (`renderSuggest`, L422) and go into the message (`addToMessage`, L480) |
 | [`src/store.ts:340`](../src/store.ts#L340) | `addSuggestionRequest`: only the latest pick matters (an older unanswered one is superseded), delivered to the waiting agent like a question. The result asks for the suggestions first, without research ([`src/index.ts:230`](../src/index.ts#L230)); they come back as `suggestedQuestions` in `continue_decision` |
 | [`ui/picker.js:23`](../ui/picker.js#L23) | `startPicking`: the inspector's element picker. Capture-phase listeners keep clicks from the page, except over the panel and the decision bar (`exclude`); the keys walk the tree (`onKey`, L63); the four highlight boxes (`boxes`, L169) |
 | [`ui/picker.js:257`](../ui/picker.js#L257), [`:314`](../ui/picker.js#L314) | `describe` → `context`: where it is in the page's own words (section, block, tab, row and column, node), then its text |
-| [`ui/panel.js:726`](../ui/panel.js#L726) | `sendMessage`: `POST /messages` with `{ text, topic? }` or `{ threadId, text }`, plus `references` for the `Reference: #N` lines still in the text |
-| [`src/http.ts:210`](../src/http.ts#L210) | `handleAction`: Origin check (L211), JSON only, size limit, then the action. `messages` is at L247 |
+| [`ui/panel.js:727`](../ui/panel.js#L727) | `sendMessage`: `POST /messages` with `{ text, topic? }` or `{ threadId, text }`, plus `references` for the `Reference: #N` lines still in the text |
+| [`src/http.ts:223`](../src/http.ts#L223) | `handleAction`: Origin check (L224), JSON only, size limit, then the action. `messages` is at L260 |
 | [`src/store.ts:250`](../src/store.ts#L250) | `addDeveloperMessage`: limits (12 questions, 8 topics), a new thread `t1` with an auto-named topic (`autoTopic`, L241) |
 | [`src/store.ts:367`](../src/store.ts#L367) | `deliverQueued`: marks the message delivered and builds the `QuestionResult`. Since the agent is waiting, its `waiter` is called right away |
 | [`src/handoff.ts:61`](../src/handoff.ts#L61) | `waitWithProgress` returns: the agent's blocked tool call **finishes** |
@@ -195,10 +196,10 @@ arrive about 2.5 s later.
 | Read | What happens |
 |---|---|
 | [`src/index.ts:136`](../src/index.ts#L136) | The `continue_decision` handler |
-| [`src/schema.ts:222`](../src/schema.ts#L222) | `ContinueDecision`: `answers`, `revise` (patches, new options, recommendation, overview), `deepDives` |
+| [`src/schema.ts:236`](../src/schema.ts#L236) | `ContinueDecision`: `answers`, `revise` (patches, new options, recommendation, overview), `deepDives` |
 | [`src/handoff.ts:119`](../src/handoff.ts#L119) | `continueDecision`: apply, then either remind (something still open) or wait again |
 | [`src/store.ts:535`](../src/store.ts#L535) | `applyAgentReply`: **all or nothing**. Answers to cancelled questions are dropped; option patches are merged and the whole request is re-validated; deep dives are validated block by block. A deep-dive part (`more: true`) is appended to the page already started, with the limits counted for the whole page |
-| [`ui/app.js:290`](../ui/app.js#L290), [`ui/panel.js:658`](../ui/panel.js#L658) | The page marks *New* / *Updated* options and shows a note in the thread |
+| [`ui/app.js:289`](../ui/app.js#L289), [`ui/panel.js:659`](../ui/panel.js#L659) | The page marks *New* / *Updated* options and shows a note in the thread |
 
 **The loop:** the agent keeps going in the same turn, so it calls `continue_decision` and waits again
 until the next question, a deep-dive request or the choice, calling `wait_decision` after each "still
@@ -210,7 +211,7 @@ waiting". See [Discussion](discussion.md).
 |---|---|
 | [`src/store.ts:367`](../src/store.ts#L367) | A question sent while the agent is busy stays undelivered (*Queued*) and is returned by the next `waitForNext` |
 | [`src/store.ts:395`](../src/store.ts#L395) | `unansweredQuestions`: what triggers the reminder in `continueDecision` |
-| [`ui/panel.js:770`](../ui/panel.js#L770) → [`src/store.ts:288`](../src/store.ts#L288) | Cancel: not delivered yet → removed (and the text given back); delivered → marked withdrawn, the answer dropped |
+| [`ui/panel.js:771`](../ui/panel.js#L771) → [`src/store.ts:288`](../src/store.ts#L288) | Cancel: not delivered yet → removed (and the text given back); delivered → marked withdrawn, the answer dropped |
 
 ---
 
@@ -221,23 +222,23 @@ waiting". See [Discussion](discussion.md).
 | Read | What happens |
 |---|---|
 | [`ui/app.js:181`](../ui/app.js#L181), [`:249`](../ui/app.js#L249) | The card's link (one named tab per option) and its status (*Preparing…*, *Ready*) |
-| [`src/http.ts:144`](../src/http.ts#L144) | `/d/<id>/options/<optionId>` serves [`ui/dive.html`](../ui/dive.html) |
-| [`ui/dive.js:23`](../ui/dive.js#L23), [`:45`](../ui/dive.js#L45) | `boot` → `requestDive`: `POST /dives` (idempotent) |
-| [`src/http.ts:255`](../src/http.ts#L255) → [`src/store.ts:323`](../src/store.ts#L323) | `addDiveRequest`: reaches the agent like a question (`deliverQueued`) |
+| [`src/http.ts:158`](../src/http.ts#L158) | `/d/<id>/options/<optionId>` serves [`ui/dive.html`](../ui/dive.html) |
+| [`ui/dive.js:24`](../ui/dive.js#L24), [`:46`](../ui/dive.js#L46) | `boot` → `requestDive`: `POST /dives` (idempotent) |
+| [`src/http.ts:268`](../src/http.ts#L268) → [`src/store.ts:323`](../src/store.ts#L323) | `addDiveRequest`: reaches the agent like a question (`deliverQueued`) |
 | [`src/index.ts:210`](../src/index.ts#L210) | `describeQuestion`: the first request of a decision carries the catalog (unless fetched recently); later ones point back to it |
-| [`src/index.ts:203`](../src/index.ts#L203), [`:251`](../src/index.ts#L251) | UI on demand: each question says the page it was asked on (`askedOn`, from the message's `page`, which the panel sends: [`ui/panel.js:31`](../ui/panel.js#L31)), and WHERE NEW UI GOES tells the agent: a block asked for on a deep dive is added there (`deepDives[].add`), on the decision page to the overview (`revise.addOverview`), and a new option always on the decision page. What's added is tagged New ([`ui/app.js:392`](../ui/app.js#L392), and in `renderDive`) |
+| [`src/index.ts:203`](../src/index.ts#L203), [`:251`](../src/index.ts#L251) | UI on demand: each question says the page it was asked on (`askedOn`, from the message's `page`, which the panel sends: [`ui/panel.js:32`](../ui/panel.js#L32)), and WHERE NEW UI GOES tells the agent: a block asked for on a deep dive is added there (`deepDives[].add`), on the decision page to the overview (`revise.addOverview`), and a new option always on the decision page. What's added is tagged New ([`ui/app.js:391`](../ui/app.js#L391), and in `renderDive`) |
 | [`src/blocks.ts:290`](../src/blocks.ts#L290), [`:324`](../src/blocks.ts#L324) | `DeepDiveInput` (the page the agent built for **this** option) and `validateDive` (errors name the section, block, kind and repeat its format) |
-| [`ui/dive.js:70`](../ui/dive.js#L70), [`:152`](../ui/dive.js#L152) | `apply` → `renderDive`: sections in the agent's order, the first one leading. A deep dive comes in parts: a later part only adds the sections after those shown, and what's new fades in (`appear`, L200) |
+| [`ui/dive.js:71`](../ui/dive.js#L71), [`:153`](../ui/dive.js#L153) | `apply` → `renderDive`: sections in the agent's order, the first one leading. A deep dive comes in parts: a later part only adds the sections after those shown, and what's new fades in (`appear`, L201) |
 
 ### The files block: real code from disk
 
 | Read | What happens |
 |---|---|
-| [`ui/blocks.js:127`](../ui/blocks.js#L127) | `filesBlock`: today's tree vs the tree with this option |
-| [`src/http.ts:184`](../src/http.ts#L184) → [`src/store.ts:729`](../src/store.ts#L729) | `/file`: only files a ready deep dive lists (`diveFilePaths`) |
+| [`ui/blocks.js:128`](../ui/blocks.js#L128) | `filesBlock`: today's tree vs the tree with this option |
+| [`src/http.ts:197`](../src/http.ts#L197) → [`src/store.ts:729`](../src/store.ts#L729) | `/file`: only files a ready deep dive lists (`diveFilePaths`) |
 | [`src/files.ts:23`](../src/files.ts#L23) | `resolveProjectRoot`: each decision's project, the folder the agent researched (`projectRoot`, required); an absolute, existing folder, never a drive root or the home folder. A deep dive that changes files the folder lacks gets a warning back (`missingFromProject`, [`src/handoff.ts:104`](../src/handoff.ts#L104)) |
 | [`src/files.ts:183`](../src/files.ts#L183) | `readProjectFile`: inside the decision's project root (realpath), no secrets, no binaries, size limit |
-| [`ui/blocks.js:371`](../ui/blocks.js#L371) | `applyHunks`: the agent's changed line ranges spliced into today's file, so unchanged lines are real |
+| [`ui/blocks.js:374`](../ui/blocks.js#L374) | `applyHunks`: the agent's changed line ranges spliced into today's file, so unchanged lines are real |
 
 ### Choosing from a deep dive
 
@@ -251,9 +252,9 @@ waiting". See [Discussion](discussion.md).
 
 | Read | What happens |
 |---|---|
-| [`ui/panel.js:40`](../ui/panel.js#L40)–[`:62`](../ui/panel.js#L62) | Open state, active topic, read answers and drafts (with their references), per decision in `localStorage` |
-| [`ui/panel.js:269`](../ui/panel.js#L269) (`mount`) | The `storage` event keeps tabs in step; `BroadcastChannel` makes them refresh when a message is sent |
-| [`ui/app.js:661`](../ui/app.js#L661), [`ui/dive.js:216`](../ui/dive.js#L216) | Each page's example questions |
+| [`ui/panel.js:41`](../ui/panel.js#L41)–[`:63`](../ui/panel.js#L63) | Open state, active topic, read answers and drafts (with their references), per decision in `localStorage` |
+| [`ui/panel.js:270`](../ui/panel.js#L270) (`mount`) | The `storage` event keeps tabs in step; `BroadcastChannel` makes them refresh when a message is sent |
+| [`ui/app.js:660`](../ui/app.js#L660), [`ui/dive.js:217`](../ui/dive.js#L217) | Each page's example questions |
 
 ---
 
@@ -263,10 +264,10 @@ waiting". See [Discussion](discussion.md).
 
 | Read | What happens |
 |---|---|
-| [`ui/app.js:260`](../ui/app.js#L260), [`:278`](../ui/app.js#L278) | `select` and `applySelection`: card, matrix column, diagram and overview tabs follow the choice made in the decision bar |
-| [`ui/decision-bar.js:26`](../ui/decision-bar.js#L26) | `createDecisionBar`: the same bar on every page (choice list, **Stop task**, **Confirm decision**), so the decision can be sent from a deep dive too |
+| [`ui/app.js:259`](../ui/app.js#L259), [`:277`](../ui/app.js#L277) | `select` and `applySelection`: card, matrix column, diagram and overview tabs follow the choice made in the decision bar |
+| [`ui/decision-bar.js:27`](../ui/decision-bar.js#L27) | `createDecisionBar`: the same bar on every page (choice list, **Stop task**, **Confirm decision**), so the decision can be sent from a deep dive too |
 | [`ui/decision-bar.js:106`](../ui/decision-bar.js#L106) | `send`; on success `finish` (L165) and `receipt` (L174) turn the bar into the answer |
-| [`src/http.ts:281`](../src/http.ts#L281) | Validates the option id, then settles |
+| [`src/http.ts:294`](../src/http.ts#L294) | Validates the option id, then settles |
 | [`src/store.ts:212`](../src/store.ts#L212) | `settle`: **the first outcome wins**; calls the agent's `waiter` |
 | [`src/index.ts:329`](../src/index.ts#L329) | `describe`: *The developer chose …*. Other outcomes tell the agent to ask how to go on (cancelled) or to stop (stopped) |
 
@@ -274,8 +275,8 @@ waiting". See [Discussion](discussion.md).
 
 | Ending | Read |
 |---|---|
-| **Stop task** (two clicks) | [`ui/decision-bar.js:125`](../ui/decision-bar.js#L125) → [`src/http.ts:241`](../src/http.ts#L241) |
-| The developer leaves the view | [`ui/shared.js:47`](../ui/shared.js#L47) `watchPresence` → [`src/http.ts:165`](../src/http.ts#L165) → `waitForNext` → `away`; the agent ends its turn |
+| **Stop task** (two clicks) | [`ui/decision-bar.js:125`](../ui/decision-bar.js#L125) → [`src/http.ts:254`](../src/http.ts#L254) |
+| The developer leaves the view | [`ui/shared.js:49`](../ui/shared.js#L49) `watchPresence` → [`src/http.ts:178`](../src/http.ts#L178) → `waitForNext` → `away`; the agent ends its turn |
 | An answer in the chat | [`src/handoff.ts:193`](../src/handoff.ts#L193) `closeDecision` → [`src/store.ts:513`](../src/store.ts#L513) `closeFromChat` → `decided`/`cancelled` with `via: 'chat'` |
 | Esc in the agent | the abort signal in [`src/store.ts:460`](../src/store.ts#L460) → `away`; the decision stays open for the next `wait_decision` ([`src/handoff.ts:175`](../src/handoff.ts#L175)) |
 | `REASONBOARD_TIMEOUT_MS` | `d.deadline`, checked in `waitForNext` → `timeout` |
@@ -286,7 +287,7 @@ waiting". See [Discussion](discussion.md).
 
 | Read | What happens |
 |---|---|
-| [`ui/app.js:672`](../ui/app.js#L672), [`:689`](../ui/app.js#L689) | The page closes: discussion read-only. After the developer's own click, the bar shows the answer (`receipt` in [`ui/decision-bar.js:174`](../ui/decision-bar.js#L174)); other endings show a banner (`showClosed`), including "Decided" when another page of the decision sent it, and "reasonBoard has stopped" |
+| [`ui/app.js:671`](../ui/app.js#L671), [`:681`](../ui/app.js#L681) | The page closes: discussion read-only. After the developer's own click, the bar shows the answer (`receipt` in [`ui/decision-bar.js:174`](../ui/decision-bar.js#L174)); other endings show a banner (`showClosed`), including "Decided" when another page of the decision sent it, and "reasonBoard has stopped" |
 | [`src/store.ts:19`](../src/store.ts#L19) | A settled decision stays 10 minutes so open tabs can show the end state; an untouched open one is dropped after 2 hours |
 | [`src/store.ts:743`](../src/store.ts#L743) | `sweep`: expiry checked lazily on access, no timers keeping the process alive |
 | [`src/http.ts:40`](../src/http.ts#L40) | `maybeIdleShutdown`: the HTTP server stops 30 s after the last open decision settles |

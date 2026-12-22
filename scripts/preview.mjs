@@ -6,7 +6,9 @@
 // UI files are read per request: edit ui/* and just reload the page.
 // Deep dives are simulated in two page layouts that between them show every block kind. Options
 // alternate between them (a real agent builds each page for its option); force one with --layout=a|b.
-// Usage: npm run preview -- [payload.json] [--no-open] [--layout=a|b]
+// --lang=es plays an agent that writes in Spanish: the default example and the simulated answers are translated
+// with preview.es.json (another payload stays as it is; other languages only change the page's own text).
+// Usage: npm run preview -- [payload.json] [--no-open] [--layout=a|b] [--lang=es]
 import { existsSync, readFileSync } from 'node:fs';
 
 const args = process.argv.slice(2);
@@ -21,7 +23,9 @@ const { createInterface } = await import('node:readline');
 
 // Parse exactly like the MCP SDK does, so defaults (e.g. node.change) are applied.
 // The examples leave projectRoot out (it is machine-specific): this folder stands in for it.
-const parsed = DecisionRequest.safeParse({ projectRoot: process.cwd(), ...JSON.parse(readFileSync(file, 'utf8')) });
+const language = args.find((a) => a.startsWith('--lang='))?.slice(7);
+const translate = translator(language);
+const parsed = DecisionRequest.safeParse({ projectRoot: process.cwd(), ...translate(JSON.parse(readFileSync(file, 'utf8'))), ...(language && { language }) });
 if (!parsed.success) {
   console.error('Invalid payload:\n' + parsed.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n'));
   process.exit(1);
@@ -54,7 +58,7 @@ async function chat() {
   console.log(`Type here, as in the agent's chat: continue | pick <optionId> (${decision.request.options.map((o) => o.id).join(', ')}) | decline`);
   for (;;) {
     const [cmd, arg] = (await nextLine()).trim().split(/\s+/);
-    if (cmd === 'continue' || cmd === 'c') return (await waitDecision(decision.id, { signal: ac.signal })).outcome;
+    if (['continue', 'c', 'continúa', 'continua'].includes(cmd)) return (await waitDecision(decision.id, { signal: ac.signal })).outcome;
     if (cmd === 'pick' || cmd === 'decline') {
       const r = closeDecision({ decisionId: decision.id, optionId: cmd === 'pick' ? arg : undefined, declined: cmd === 'decline' || undefined, developerWords: `(preview) ${cmd} ${arg ?? ''}`.trim() });
       if (r.ok) return r.outcome;
@@ -98,7 +102,7 @@ for (;;) {
   });
   // Demo of revisions: asking about an "alternative" makes the simulated agent add an option.
   let revise;
-  const wantsAlternative = outcome.questions.some((q) => /alternative/i.test(q.text));
+  const wantsAlternative = outcome.questions.some((q) => /alternativ[ea]/i.test(q.text));
   if (wantsAlternative && !decision.request.options.some((o) => o.id === 'simulated-alternative')) {
     const base = decision.request.options[0];
     revise = {
@@ -113,7 +117,7 @@ for (;;) {
     return full.sections.length > 1 ? { ...full, sections: full.sections.slice(0, 1), more: true } : full;
   });
   // Demo of UI on demand: asking for a chart/graph/table adds one on the page it was asked on.
-  for (const q of outcome.questions.filter((x) => /\b(graph|chart|diagram|table)\b/i.test(x.text))) {
+  for (const q of outcome.questions.filter((x) => /\b(graph|chart|diagram|table|gr[aá]fic[ao]|diagrama|tabla)\b/i.test(x.text))) {
     const section = { title: `Asked: ${q.text.replace(/^Reference: #\d+\s*$/gm, '').trim().slice(0, 30)}`, blocks: [{ kind: 'metrics', title: 'Simulated', data: [{ label: 'Re-renders per action', unit: 'count', today: 9, after: 3, better: 'lower' }] }] };
     const onDive = q.page?.kind === 'dive' && decision.dives.some((x) => x.optionId === q.page.optionId && x.data);
     if (onDive) deepDives.push({ optionId: q.page.optionId, add: true, sections: [section] });
@@ -122,11 +126,11 @@ for (;;) {
     if (a) a.answer += `\n\n**I added "${section.title}" ${onDive ? 'to this deep dive' : 'to the decision page'}** (simulated).`;
   }
   if (wantsAlternative) {
-    const a = answers.find((x) => outcome.questions.some((q) => q.threadId === x.threadId && /alternative/i.test(q.text)));
+    const a = answers.find((x) => outcome.questions.some((q) => q.threadId === x.threadId && /alternativ[ea]/i.test(q.text)));
     if (a) a.answer += '\n\n**I added the alternative to the decision page** (simulated).';
   }
   const suggestedQuestions = (outcome.suggestions ?? []).map((x) => simulatedSuggestions(x));
-  const r = await continueDecision({ decisionId: decision.id, answers, revise, deepDives, suggestedQuestions }, { signal: ac.signal });
+  const r = await continueDecision({ decisionId: decision.id, ...translate({ answers, revise, deepDives, suggestedQuestions }) }, { signal: ac.signal });
   if (!r.ok) {
     console.error('continue failed:', r.error);
     process.exit(1);
@@ -136,6 +140,29 @@ for (;;) {
 console.log('Outcome:', JSON.stringify(outcome, null, 2));
 // Like the MCP server (which serves 30 s more), stay up a moment so open pages can show the outcome.
 setTimeout(() => process.exit(0), 6000);
+
+// Plays an agent that writes in `lang`: every text found in preview.<lang>.json, line by line, is replaced.
+// "{a}" in an entry stands for anything, translated in turn; what has no entry stays as it is (code, ids, names).
+function translator(lang) {
+  const url = new URL(`./preview.${lang?.split('-')[0]}.json`, import.meta.url);
+  if (!existsSync(url)) return (x) => x;
+  const entries = Object.entries(JSON.parse(readFileSync(url, 'utf8')));
+  const exact = new Map(entries);
+  const patterns = entries
+    .filter(([from]) => from.includes('{a}'))
+    .map(([from, to]) => [new RegExp(`^${from.replace(/[.*+?^$()[\]\\|]/g, '\\$&').replace(/\{(\w)\}/g, '(?<$1>.+)')}$`), to]);
+  const line = (text) => {
+    if (exact.has(text)) return exact.get(text);
+    for (const [re, to] of patterns) {
+      const m = re.exec(text);
+      if (m) return to.replace(/\{(\w)\}/g, (_, name) => line(m.groups[name]));
+    }
+    return text;
+  };
+  const walk = (x) =>
+    typeof x === 'string' ? x.split('\n').map(line).join('\n') : Array.isArray(x) ? x.map(walk) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, walk(v)])) : x;
+  return walk;
+}
 
 // Two questions about what was picked. A real agent writes them for the element and this decision.
 function simulatedSuggestions({ requestId, context }) {

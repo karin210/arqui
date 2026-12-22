@@ -3,6 +3,8 @@
 // It is rendered with text nodes / textContent ONLY. Never innerHTML, never style attributes
 // (the CSP forbids inline styles; use classes or the CSSOM).
 
+import { tr, trWord, rich } from './i18n.js';
+
 export const $ = (id) => document.getElementById(id);
 export const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -146,7 +148,7 @@ export const LEVEL = {
 };
 
 export function badge(label, value, map) {
-  return h('div', { class: `badge lv-${map[value] ?? 'mid'}` }, h('dt', {}, label), h('dd', {}, value));
+  return h('div', { class: `badge lv-${map[value] ?? 'mid'}` }, h('dt', {}, label), h('dd', {}, tr(`level.${value}`)));
 }
 
 /** Weighted fit of an option across the criteria, as a percentage (null without scores). */
@@ -166,33 +168,14 @@ export function fit(option, criteria) {
 // The same on every page of a decision, with a coloured dot: green, the agent is waiting for you here;
 // blue, it is busy on something from here; amber, it is paused (not watching the page), with a note under
 // the top bar saying how to get it back; after the decision closes, that the tab can be closed.
-export const WAITING_TIP = 'The agent is waiting for your answer on this page. To talk to it in its chat first, press Esc there.';
-const PAUSED_TIP = 'You pressed Esc or wrote to the agent in its chat, so it stopped watching this page. Say “continue” to it in your terminal to bring it back.';
-
-// What the strip under the top bar says. The agent's client may ask for permission before each tool call,
-// in its own window: reasonBoard only sees that the call doesn't come, so these say where to look, not what it is.
-const NOTES = {
-  paused: () => [
-    h('strong', {}, 'The agent isn’t watching this page.'),
-    ' You can keep reading, asking and deciding here: it all waits for the agent. To bring it back, say ',
-    h('kbd', {}, 'continue'),
-    ' to it in your terminal.',
-  ],
-  approval: () => [
-    h('strong', {}, 'The agent may need your approval.'),
-    ' It stopped answering this page. Look at its terminal: if it’s asking for permission, choose “always allow” so it doesn’t ask again. If it isn’t, say ',
-    h('kbd', {}, 'continue'),
-    ' to it.',
-  ],
-  slow: () => [
-    h('strong', {}, 'This is taking a while.'),
-    ' The agent may still be working, or it may be waiting for your approval: look at its terminal.',
-  ],
-};
+export const WAITING_TIP = tr('conn.waiting.tip');
+const PAUSED_TIP = tr('conn.paused.tip');
 
 /**
  * @param {'waiting' | 'warn' | 'busy' | 'away' | 'done'} kind
- * @param {keyof typeof NOTES | null} [noteKind] - the strip under the top bar, if any
+ * @param {'paused' | 'approval' | 'slow' | null} [noteKind] - the strip under the top bar, if any (note.* in ui/locales).
+ *   The agent's client may ask for permission before each tool call, in its own window: reasonBoard only sees
+ *   that the call doesn't come, so the notes say where to look, not what it is.
  */
 export function showConnection(kind, label, title = '', noteKind = null) {
   const el = $('timer');
@@ -207,22 +190,20 @@ export function showConnection(kind, label, title = '', noteKind = null) {
   }
   if (note.dataset.kind !== noteKind) {
     note.dataset.kind = noteKind; // only when it changes: a screen reader reads it out each time
-    note.firstElementChild.replaceChildren(...NOTES[noteKind]());
+    note.firstElementChild.replaceChildren(h('strong', {}, tr(`note.${noteKind}.title`)), ' ', ...rich(`note.${noteKind}`, { continue: h('kbd', {}, tr('continue')) }));
   }
   note.hidden = false;
 }
 
 /** The agent isn't on the page: it was told to stop waiting (Esc), or its next call never came. */
 export function showAway(silent) {
-  if (silent) showConnection('away', 'Agent not responding · check its terminal', '', 'approval');
-  else showConnection('away', 'Agent paused · not watching this page', PAUSED_TIP, 'paused');
+  if (silent) showConnection('away', tr('conn.silent'), '', 'approval');
+  else showConnection('away', tr('conn.paused'), PAUSED_TIP, 'paused');
 }
 
 /** What was asked for while the agent isn't on the page. */
 export const queuedHint = (silent) =>
-  silent
-    ? 'Queued: the agent isn’t responding. Look at its terminal: it may be asking for your approval. If not, say “continue” to it.'
-    : 'Queued: the agent is paused. Say “continue” to it in your terminal and it gets this.';
+  tr(silent ? 'queued.silent' : 'queued.paused');
 
 export function showBanner(kind, title, detail) {
   const b = $('banner');
@@ -238,7 +219,7 @@ const H_GAP = 40;
 const V_GAP = 78;
 const PAD = 28;
 
-export function diagram(topo, base, isToday, label = 'Architecture', { showDropped = true } = {}) {
+export function diagram(topo, base, isToday, label = tr('diagram.title'), { showDropped = true } = {}) {
   const nodes = topo.nodes.map((n) => ({ ...n, change: isToday ? 'unchanged' : n.change ?? 'unchanged' }));
   const ids = new Set(nodes.map((n) => n.id));
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -333,9 +314,9 @@ export function diagram(topo, base, isToday, label = 'Architecture', { showDropp
     return s(
       'g',
       { class: `node ${n.change}` },
-      s('title', {}, `${n.label}${n.kind ? ` (${n.kind})` : ''}${n.change !== 'unchanged' ? ` [${n.change}]` : ''}`),
+      s('title', {}, `${n.label}${n.kind ? ` (${trWord(`kind.${n.kind}`, n.kind)})` : ''}${n.change !== 'unchanged' ? ` [${tr(`change.${n.change}`)}]` : ''}`),
       s('rect', { x: p.x, y: p.y, width: NODE_W, height: NODE_H, rx: n.kind === 'external' ? 22 : 9 }),
-      n.kind ? s('text', { x: cx, y: p.y + 16, 'text-anchor': 'middle', class: 'kind' }, n.kind.toUpperCase()) : null,
+      n.kind ? s('text', { x: cx, y: p.y + 16, 'text-anchor': 'middle', class: 'kind' }, trWord(`kind.${n.kind}`, n.kind).toUpperCase()) : null,
       lines.map((l, i) => s('text', { x: cx, y: textY[i], 'text-anchor': 'middle', class: 'label' }, l)),
       MARK[n.change] ? s('text', { x: p.x + NODE_W - 12, y: p.y + 17, 'text-anchor': 'middle', class: 'mark' }, MARK[n.change]) : null
     );
@@ -345,7 +326,7 @@ export function diagram(topo, base, isToday, label = 'Architecture', { showDropp
   const w = width + extraRight;
   const svg = s(
     'svg',
-    { class: 'diagram', viewBox: `0 0 ${w} ${height}`, width: w, height, role: 'img', 'aria-label': `Diagram: ${label}` },
+    { class: 'diagram', viewBox: `0 0 ${w} ${height}`, width: w, height, role: 'img', 'aria-label': tr('diagram.name', { name: label }) },
     defs,
     s('g', {}, edgeEls),
     s('g', {}, nodeEls),
@@ -357,13 +338,11 @@ export function diagram(topo, base, isToday, label = 'Architecture', { showDropp
   if (!isToday) {
     const count = (c) => nodes.filter((n) => n.change === c).length;
     const parts = [];
-    if (count('added')) parts.push(`${count('added')} added`);
-    if (count('modified')) parts.push(`${count('modified')} modified`);
-    if (count('removed')) parts.push(`${count('removed')} removed`);
+    for (const c of ['added', 'modified', 'removed']) if (count(c)) parts.push(tr(`diagram.diff.${c}`, { n: count(c) }));
     const ea = edges.filter((e) => e.status === 'added').length;
     const er = edges.filter((e) => e.status === 'removed').length;
-    if (base && (ea || er)) parts.push(`${ea} new / ${er} dropped connections`);
-    diff = parts.length ? `compared with today: ${parts.join(' · ')}` : 'no structural change compared with today';
+    if (base && (ea || er)) parts.push(tr('diagram.diff.edges', { added: ea, removed: er }));
+    diff = parts.length ? tr('diagram.diff', { changes: parts.join(' · ') }) : tr('diagram.diff.none');
   }
   return { svg, diff };
 }
@@ -544,7 +523,7 @@ export function setWorkspace(ws) {
   const project = document.getElementById('project');
   if (project && ws.root) {
     project.textContent = ws.root.replace(/\/+$/, '').split('/').pop() || ws.root;
-    project.title = `Project: ${ws.root}`;
+    project.title = tr('top.project', { path: ws.root });
     project.hidden = false;
   }
   if (ws.editor && ws.editor !== refs.editor) {
@@ -560,7 +539,7 @@ export function editorHref(rel, line) {
 
 function decorate(a, rel, line, label) {
   a.href = editorHref(rel, line);
-  a.title = `Open ${label ?? rel}${line ? ` (line ${line})` : ''} in ${EDITORS[refs.editor]?.name ?? 'your editor'}`;
+  a.title = tr(line ? 'link.open.line' : 'link.open', { file: label ?? rel, line, editor: EDITORS[refs.editor]?.name ?? tr('link.editor') });
 }
 
 /** A link to a project file in the editor; `content` defaults to the path. */
@@ -571,7 +550,7 @@ export function fileLink(rel, line, content, label) {
 }
 
 function folderButton(rel, content) {
-  const b = h('button', { type: 'button', class: 'ref ref-dir', title: `Copy the folder path ${rel}/` }, content);
+  const b = h('button', { type: 'button', class: 'ref ref-dir', title: tr('link.folder', { path: `${rel}/` }), 'data-copied': tr('link.copied') }, content);
   b.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(refs.root ? `${refs.root}/${rel}` : rel);

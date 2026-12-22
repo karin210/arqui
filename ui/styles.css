@@ -338,7 +338,7 @@ a.ref code { cursor: pointer; color: var(--accent); box-shadow: inset 0 -1px 0 c
 a.ref:hover code { box-shadow: inset 0 -2px 0 var(--accent); }
 .ref-dir code { box-shadow: inset 0 -1px 0 var(--faint); }
 .ref-dir { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: copy; text-decoration: underline dotted var(--faint); text-underline-offset: 3px; }
-.ref-dir.copied::after { content: " copied"; color: var(--good); font-size: 11px; font-weight: 700; }
+.ref-dir.copied::after { content: " " attr(data-copied); color: var(--good); font-size: 11px; font-weight: 700; }
 .tree-open { margin-left: 6px; padding: 0 4px; border-radius: 4px; text-decoration: none !important; color: var(--accent) !important; opacity: 0; }
 .tfile:hover .tree-open, .tree-open:focus-visible { opacity: 1; }
 .code-pane figcaption a.ref { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--accent); text-decoration: none; }

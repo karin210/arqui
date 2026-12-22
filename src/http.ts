@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { DecisionSubmission, DeveloperMessage, DiveRequest, QuestionSuggestionRequest, WithdrawMessage } from './schema.js';
@@ -102,15 +102,29 @@ const ASSETS: Record<string, string> = {
   'decision-bar.js': 'text/javascript; charset=utf-8',
   'dive.js': 'text/javascript; charset=utf-8',
   'export.js': 'text/javascript; charset=utf-8',
+  'i18n.js': 'text/javascript; charset=utf-8',
   'panel.js': 'text/javascript; charset=utf-8',
   'picker.js': 'text/javascript; charset=utf-8',
   'shared.js': 'text/javascript; charset=utf-8',
   'styles.css': 'text/css; charset=utf-8',
 };
+// The page's own text, one catalog per language: adding a language is adding its file.
+const LOCALES = readdirSync(new URL('locales/', UI_DIR)).flatMap((f) => (f.endsWith('.json') ? [f.slice(0, -5)] : []));
+for (const code of LOCALES) ASSETS[`locales/${code}.json`] = 'application/json; charset=utf-8';
 const UI_FILES = ['index.html', 'dive.html', ...Object.keys(ASSETS)];
 const uiCache = new Map(UI_FILES.map((name) => [name, readFileSync(new URL(name, UI_DIR), 'utf8')]));
 const uiFile = async (name: string) => (UI_LIVE ? readFile(new URL(name, UI_DIR), 'utf8') : uiCache.get(name)!);
-const ASSET_ROUTE = /^\/assets\/(app\.js|blocks\.js|decision-bar\.js|dive\.js|export\.js|panel\.js|picker\.js|shared\.js|styles\.css)$/;
+
+/** The catalog for a language: its own ("pt-BR"), a more general one ("pt"), or English. */
+export function uiLocale(language: string): string {
+  for (let code = language; code; code = code.slice(0, Math.max(0, code.lastIndexOf('-')))) if (LOCALES.includes(code)) return code;
+  return 'en';
+}
+// A page says its language in <html>: what the agent wrote in, and the catalog for the page's own text (ui/i18n.js).
+// `language` goes into the HTML: the schema only lets a language code through (letters, digits and hyphens).
+async function pageHtml(name: string, language = 'en') {
+  return (await uiFile(name)).replace('<html lang="en">', `<html lang="${language}" data-ui-lang="${uiLocale(language)}">`);
+}
 const PAGE_CSP =
   "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
   "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -136,7 +150,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (!isGet) return methodNotAllowed('GET');
     const d = getAuthorized(page[1]!, url.searchParams.get('t'));
     if (!d) return notFound(res);
-    const html = await uiFile('index.html');
+    const html = await pageHtml('index.html', d.request.language);
     return send(res, 200, 'text/html; charset=utf-8', html, { 'Content-Security-Policy': PAGE_CSP });
   }
 
@@ -145,14 +159,13 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (!isGet) return methodNotAllowed('GET');
     const d = getAuthorized(dive[1]!, url.searchParams.get('t'));
     if (!d || !d.request.options.some((o) => o.id === dive[2])) return notFound(res);
-    const html = await uiFile('dive.html');
+    const html = await pageHtml('dive.html', d.request.language);
     return send(res, 200, 'text/html; charset=utf-8', html, { 'Content-Security-Policy': PAGE_CSP });
   }
 
-  const asset = ASSET_ROUTE.exec(url.pathname);
-  if (asset) {
+  const name = url.pathname.startsWith('/assets/') ? url.pathname.slice('/assets/'.length) : '';
+  if (Object.hasOwn(ASSETS, name)) {
     if (!isGet) return methodNotAllowed('GET');
-    const name = asset[1]!;
     return send(res, 200, ASSETS[name]!, await uiFile(name));
   }
 

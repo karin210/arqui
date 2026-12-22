@@ -5,6 +5,7 @@
 // the choice follows them between tabs.
 // SECURITY: all data was written by an LLM: text nodes only, never HTML, never style attributes.
 import { $, h, api, LEVEL, badge, fit, showBanner, showConnection, showAway, queuedHint, WAITING_TIP, setWorkspace, enhanceRefs, wireEditorPicker, watchPresence } from './shared.js';
+import { tr } from './i18n.js';
 import { renderBlock } from './blocks.js';
 import { createPanel } from './panel.js';
 import { createDecisionBar } from './decision-bar.js';
@@ -28,11 +29,11 @@ async function boot() {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     data = await r.json();
   } catch (e) {
-    return showBanner('err', 'Could not load this deep dive.', String(e.message ?? e));
+    return showBanner('err', tr('error.load.dive'), String(e.message ?? e));
   }
   setWorkspace(data.workspace);
   wireEditorPicker($('editor-select'));
-  bar = createDecisionBar({ onSent: () => stop('Decided'), onStopped: () => stop('Stopped'), onClosed: closed });
+  bar = createDecisionBar({ onSent: () => stop('decided'), onStopped: () => stop('stopped'), onClosed: closed });
   panel = createPanel({ bar: bar.el, refresh: poll, onClosed: closed, examples: diveExamples });
   apply(data);
   if (state.closed) return;
@@ -74,20 +75,20 @@ function apply(data) {
   const req = data.request;
   const idx = req.options.findIndex((o) => o.id === optionId);
   const opt = req.options[idx];
-  if (!opt) return showBanner('err', 'This option does not exist in the decision.', 'It may have been opened from an old link.');
+  if (!opt) return showBanner('err', tr('dive.missing'), tr('dive.missing.detail'));
 
   // header: always available, straight from the decision
-  document.title = `${opt.name} · deep dive · reasonBoard`;
-  $('eyebrow').textContent = `Deep dive · option ${idx + 1} of ${req.options.length}`;
+  document.title = tr('page.dive.tab', { option: opt.name });
+  $('eyebrow').textContent = tr('dive.eyebrow', { n: idx + 1, total: req.options.length });
   $('title').textContent = opt.name;
   $('decision-title').textContent = req.title;
   $('summary').textContent = opt.summary;
   const fitPct = fit(opt, req.criteria);
   $('badges').replaceChildren(
-    badge('Effort', opt.effort, LEVEL.effort),
-    badge('Risk', opt.risk, LEVEL.risk),
-    badge('Reversibility', opt.reversibility, LEVEL.reversibility),
-    fitPct == null ? null : h('div', { class: 'badge lv-fit' }, h('dt', {}, 'Weighted fit'), h('dd', {}, `${fitPct}%`))
+    badge(tr('badge.effort'), opt.effort, LEVEL.effort),
+    badge(tr('badge.risk'), opt.risk, LEVEL.risk),
+    badge(tr('badge.reversibility'), opt.reversibility, LEVEL.reversibility),
+    fitPct == null ? null : h('div', { class: 'badge lv-fit' }, h('dt', {}, tr('card.fit')), h('dd', {}, `${fitPct}%`))
   );
   bar.setOptions(req.options);
   panel?.update(data);
@@ -102,7 +103,7 @@ function apply(data) {
     $('dive-more').hidden = dive.status !== 'partial' || data.status !== 'pending';
     const updatedLater = data.revisions?.some((r) => r.updated.includes(optionId) && r.at > dive.readyAt);
     if (updatedLater && !state.closed)
-      showBanner('warn', 'This option changed after the deep dive was prepared.', 'The agent updated it during the discussion; some details below may be out of date.');
+      showBanner('warn', tr('dive.outdated'), tr('dive.outdated.detail'));
   } else {
     $('dive-more').hidden = true;
     renderPreparing(dive, data);
@@ -116,14 +117,14 @@ function renderPreparing(dive, data) {
   const box = $('preparing');
   const text =
     data.status !== 'pending'
-      ? 'The decision closed before this deep dive was ready.'
+      ? tr('dive.wait.closed')
       : !dive || dive.status === 'queued'
         ? data.agentWaiting
-          ? 'Sending the request to the agent…'
+          ? tr('dive.wait.sending')
           : data.agentAway
             ? queuedHint(data.agentSilent)
-            : 'Queued: the agent starts on it as soon as it finishes its current task.'
-        : 'The agent is reading your code to prepare this deep dive. This usually takes a minute or two.';
+            : tr('dive.wait.queued')
+        : tr('dive.wait.reading');
   box.replaceChildren(
     h('span', { class: 'dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
     h('p', {}, text),
@@ -137,10 +138,10 @@ function renderStatus(dive, data) {
   if (data.status !== 'pending') return; // closed() shows the final state
   const slow = data.agentSilent ? 'slow' : null;
   if (data.agentAway) showAway(data.agentSilent);
-  else if (dive?.status === 'partial') showConnection('busy', 'Agent connected · writing the rest…', '', slow);
-  else if (dive?.status !== 'ready') showConnection('busy', 'Agent connected · preparing this page…', '', slow);
-  else if (data.agentWaiting) showConnection('waiting', 'Agent connected · waiting for you', WAITING_TIP);
-  else showConnection('busy', 'Agent connected · working…', '', slow);
+  else if (dive?.status === 'partial') showConnection('busy', tr('conn.writing'), '', slow);
+  else if (dive?.status !== 'ready') showConnection('busy', tr('conn.preparing'), '', slow);
+  else if (data.agentWaiting) showConnection('waiting', tr('conn.waiting'), WAITING_TIP);
+  else showConnection('busy', tr('conn.working'), '', slow);
 }
 
 // ---------- the deep dive ----------
@@ -177,7 +178,7 @@ function renderDive(d) {
     const el = section(id, sec.title, h('div', { class: `dgrid n${items.length}` }, items), i === 0);
     el.dataset.title = sec.title;
     // added to a page that was already whole: the developer asked for it in the discussion
-    if (continues && state.complete) el.querySelector('h2').append(' ', h('span', { class: 'tag-rev tag-new', title: 'Added by the agent during the discussion' }, 'New'));
+    if (continues && state.complete) el.querySelector('h2').append(' ', h('span', { class: 'tag-rev tag-new', title: tr('card.added') }, tr('card.new')));
     $('content').append(el);
     step = appear([el], step);
     step = appear(items, step);
@@ -218,39 +219,33 @@ function diveExamples(req) {
   if (!opt) return [];
   const other = req.options.find((o) => o.id !== optionId);
   return [
-    { topic: `Hardest part of ${opt.name}`.slice(0, 80), msg: `What is the hardest part of “${opt.name}” in our code?` },
-    other && { topic: `${opt.name} vs ${other.name}`.slice(0, 80), msg: `How does “${opt.name}” compare with “${other.name}” for us?` },
-    { topic: `More on ${opt.name}`.slice(0, 80), msg: `What does this deep dive of “${opt.name}” leave out?` },
+    { topic: tr('example.hardest.topic', { option: opt.name }).slice(0, 80), msg: tr('example.hardest', { option: opt.name }) },
+    other && { topic: tr('example.versus.topic', { option: opt.name, other: other.name }).slice(0, 80), msg: tr('example.versus', { option: opt.name, other: other.name }) },
+    { topic: tr('example.more.topic', { option: opt.name }).slice(0, 80), msg: tr('example.more', { option: opt.name }) },
   ].filter(Boolean);
 }
 
 // ---------- end states ----------
-const CLOSED = {
-  decided: ['The decision has been made.', 'This deep dive stays readable.'],
-  cancelled: ['Dismissed in the terminal.', 'No option was recorded.'],
-  stopped: ['The task was stopped.', 'The agent was told to stop working on it.'],
-  timeout: ['The agent stopped waiting.', 'It timed out before a choice was made.'],
-  expired: ['This deep dive is no longer available.', 'It expired, or the agent session that opened it has ended.'],
-  gone: ['reasonBoard has stopped.', 'The agent session that opened this page ended, so nothing more can be sent from here. If you still need to decide, tell the agent in its chat.'],
-};
+const CLOSED = ['decided', 'cancelled', 'stopped', 'timeout', 'expired', 'gone']; // closed.* in ui/locales
 // The page stops: no more polling, the discussion read-only, nothing left to choose.
-function stop(label = 'Closed') {
+function stop(how = 'closed') {
   state.closed = true;
   state.timers.forEach(clearInterval);
   panel?.close(); // the discussion stays readable, but read-only
-  showConnection('done', `${label} · you can close this tab`);
+  showConnection('done', tr('conn.closed', { state: tr(`ended.${how}`) }));
 }
 
 function closed(status) {
   if (state.closed) return;
-  stop(status === 'decided' ? 'Decided' : 'Closed');
+  stop(status === 'decided' ? 'decided' : 'closed');
   bar?.close();
-  let [title, detail] = CLOSED[status] ?? CLOSED.expired;
+  const why = CLOSED.includes(status) ? status : 'expired';
+  let [title, detail] = [tr(`closed.${why}.title`), tr(why === 'decided' ? 'closed.dive.readable' : `closed.${why}`)];
   if (status === 'decided' && state.snap?.decidedOptionId) {
     const name = state.snap.request.options.find((o) => o.id === state.snap.decidedOptionId)?.name ?? state.snap.decidedOptionId;
-    if (state.snap.closedVia === 'chat') [title, detail] = [`Decided in the terminal: ${name}`, 'You answered the agent in its chat. This deep dive stays readable.'];
-    else [title, detail] = [`Decided: ${name}`, 'You confirmed it on another page of this decision. This deep dive stays readable.'];
+    if (state.snap.closedVia === 'chat') [title, detail] = [tr('closed.decided.chat.title', { option: name }), tr('closed.dive.readable')];
+    else [title, detail] = [tr('closed.decided.option', { option: name }), tr('closed.dive.readable')];
   }
   showBanner(status === 'decided' ? 'ok' : 'warn', title, detail);
-  if (!state.snap) $('title').textContent = 'Deep dive unavailable';
+  if (!state.snap) $('title').textContent = tr('page.dive.unavailable');
 }

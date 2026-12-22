@@ -30,6 +30,7 @@ options in reasonBoard".
 - **You decide.** The agent's recommendation is shown, never preselected.
 - **Discussion.** Ask questions next to the options. The agent can read your code, revise the options or add new ones.
 - **Deep dives.** Open any option in its own tab, with diagrams, data models, code and risks.
+- **Your language.** Ask in Spanish and the whole view is in Spanish, buttons included.
 - **UI on demand.** Ask for another chart, diagram or table and it's added to the page.
 - **Local.** The page is served from `127.0.0.1`, behind a secret token for each decision. See [Security](docs/security.md).
 
@@ -37,7 +38,8 @@ options in reasonBoard".
 
 This is a beta: the tools and settings may still change between versions.
 
-- The interface is in English only.
+- The view's own buttons and labels are in English and Spanish. In other languages the agent's text is in yours, and
+  the rest in English.
 - Node.js 20 or later is required, whatever language your project is in.
 - The decision goes back to the agent, but isn't saved as a document (ADR) yet.
 - Over plain SSH, or without a desktop, the page doesn't open by itself: see
