@@ -82,7 +82,8 @@ overview's tabs switch to it.
 
 Below the option cards, the agent composes the sections that best compare **these** options, in the order
 that matters for this decision. A monorepo question might show the repository tree per option, then the CI
-diagram, then how an endpoint change flows; a performance question might lead with metrics. The blocks are
+diagram, then how an endpoint change flows; a performance question might lead with metrics; a library question might
+show the same few lines of your code today and with each option. The blocks are
 the same as on the [deep-dive pages](deep-dive.md#what-the-page-shows):
 
 - a block can show **one thing for all options** (a cost chart with a series per option, a note);
@@ -90,7 +91,8 @@ the same as on the [deep-dive pages](deep-dive.md#what-the-page-shows):
   follow the option you choose in the decision bar.
 
 The comparison and the diagram below are part of the overview: the agent places them where they belong and
-names their sections. Without an overview they still come after the cards, comparison first.
+names their sections. There isn't always a diagram: the agent includes one when the options change the parts of the
+system or how they connect, and otherwise picks something clearer.
 
 Ask in the discussion, from this page, for another chart, diagram or table, and the agent adds it to the
 end of the overview. It gets a **New** tag and fades in; the rest of the page stays as it was. See

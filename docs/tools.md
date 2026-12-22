@@ -105,14 +105,15 @@ graph per option keeps the payload small: in a real session, the diagrams were 4
   `perOption` are option ids, plus `"today"` for the current state. The tabs follow the option the
   developer selects.
 - Two **built-ins** can be placed, each alone in its section: `{ "kind": "comparison" }` (the criteria
-  matrix) and `{ "kind": "diagram" }` (the topology). The section title becomes their heading. Built-ins
-  that aren't placed come after the agent's sections, so nothing the agent sent is lost.
+  matrix) and `{ "kind": "diagram" }` (the topology). The section title becomes their heading. A comparison
+  that isn't placed comes after the agent's sections. A diagram that isn't placed is shown only when the agent sent
+  no section below the cards: it picks what shows the difference best, often a small code snippet before and after.
 - Sections go **below the option cards**. A section with `"placement": "before"` goes **above** them: it
   is for what applies whatever the developer picks (prerequisites, setup, warnings), so its blocks use
   `data` only (no `perOption`) and it can't hold a built-in. Comparisons always come after the cards. The
   page labels it **Applies to every option** above its title, so the title can say what the section is
   ("Before you start", "Prerequisites") and the text doesn't need to open with "whatever you choose".
-- Without `overview`, the page shows the comparison and the diagram, as before.
+- Without `overview`, the page shows the comparison and, if the agent sent one, the diagram.
 
 ### Validation
 

@@ -121,6 +121,7 @@ export interface PendingDecision {
   version: number; // bumped on every change; the page re-renders when it moves
   waiter?: (r: WaitResult) => void; // the agent's blocked tool call, if any
   url?: string; // the page's address, for results that hand it to the developer
+  showDiagram: boolean; // show the topology diagram even where the overview does not place it (showsDiagram)
   linkGiven?: boolean; // the agent was told to write that address in its chat
   // Presence: is the developer in the view? Each open page (decision or deep dive) reports its focus.
   tabs: Map<string, { focused: boolean; at: number }>;
@@ -132,6 +133,9 @@ export interface PendingDecision {
 
 const pending = new Map<string, PendingDecision>();
 
+/** Without a section of the agent's below the cards, a diagram it sent is shown anyway; otherwise only where it is placed. */
+const showsDiagram = (overview: DecisionRequest['overview']) => !overview?.some((sec) => sec.placement !== 'before');
+
 export function createPending(request: DecisionRequest, ttlMs = IDLE_TTL_MS, projectRoot = DEFAULT_ROOT): PendingDecision {
   sweep();
   const now = Date.now();
@@ -140,6 +144,7 @@ export function createPending(request: DecisionRequest, ttlMs = IDLE_TTL_MS, pro
     token: randomBytes(24).toString('base64url'),
     request,
     originalRequest: request,
+    showDiagram: showsDiagram(request.overview),
     projectRoot,
     createdAt: now,
     expiresAt: now + ttlMs,
@@ -653,6 +658,7 @@ export function applyAgentReply(
   }
   if (next) {
     d.request = next;
+    if (revise?.overview) d.showDiagram = showsDiagram(revise.overview); // sections only added leave the diagram as it was
     d.revisions.push({
       at: now,
       round: d.rounds,
@@ -681,7 +687,7 @@ export function snapshot(d: PendingDecision) {
     questionsAsked: d.questionsAsked,
     maxQuestions: MAX_QUESTIONS,
     maxTopics: MAX_TOPICS,
-    request: pageRequest(d.request),
+    request: { ...pageRequest(d.request), showDiagram: d.showDiagram },
     revisions: d.revisions,
     threads: d.threads.map((t) => ({ id: t.id, topic: t.topic, topicAuto: t.topicAuto, state: threadState(t), messages: t.messages })),
     // the latest picks, so the tab that made one can show the agent's suggestions

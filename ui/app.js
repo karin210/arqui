@@ -354,7 +354,8 @@ function renderMatrix() {
 // ---------- overview ----------
 // Below the option cards, the agent composes sections that compare THESE options, from the same
 // blocks as the deep dives. A block shows one thing for all options, or one per option as tabs.
-// The criteria matrix and the diagram are built-ins it can place; the ones it doesn't come last.
+// The criteria matrix and the diagram are built-ins it can place. An unplaced matrix comes last; an unplaced
+// diagram stays hidden, unless the agent sent no other section below the cards (src/store.ts showsDiagram).
 // Sections with placement "before" (what applies whatever is chosen) go above the cards, in #preface.
 function renderOverview() {
   const builtin = { comparison: $('matrix-block'), diagram: $('topo-block') };
@@ -368,6 +369,7 @@ function renderOverview() {
     if (node && sec.placement === 'before') return void before.push(node);
     return node;
   });
+  state.showDiagram = placed.includes('diagram') || state.req.showDiagram;
   const rest = Object.keys(builtin).filter((k) => !placed.includes(k)).map((k) => builtin[k]);
   $('preface').replaceChildren(...before);
   $('overview').replaceChildren(...nodes.filter(Boolean), ...rest);
@@ -458,7 +460,7 @@ function renderTopologyTabs() {
   const views = topologyViews();
   const block = $('topo-block');
   $('topo-h').textContent = state.req.topologyTitle || state.diagramTitle || tr('diagram.title');
-  if (!views.length) return void (block.hidden = true);
+  if (!views.length || !state.showDiagram) return void (block.hidden = true); // the agent chose other visuals
   if (!state.view || !views.some((v) => v.key === state.view)) {
     state.view = (views.find((v) => !v.isToday) ?? views[0]).key;
   }

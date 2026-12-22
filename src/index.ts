@@ -96,7 +96,7 @@ function createServer(): McpServer {
     {
       description:
         'Show an engineering comparison as an interactive view in the developer\'s browser instead of writing it in the chat: ' +
-        'options side by side with pros/cons, scores, risks and a diagram of how each changes the system, plus a panel for ' +
+        'options side by side with pros/cons, scores, risks and the visuals that show the difference best (code before/after, numbers, a diagram...), plus a panel for ' +
         'follow-up questions and deep dives. Use it yourself, unasked, whenever your answer would contrast two or more ' +
         'engineering paths (libraries, architectures, data models, APIs, infra, CI, mobile, migrations, designs...) beyond a ' +
         'few short paragraphs: the developer asks "X or Y?", "how should we...?" or "what are our options for...?", or your ' +
@@ -109,9 +109,11 @@ function createServer(): McpServer {
         'in the same turn (at most ~45 s per call). That returns their choice, a dismissal, QUESTIONS/deep-dive ' +
         'requests from the view (answer with continue_decision; the view stays open), "still waiting" (call it again), or ' +
         '"away": they never opened the view (or left it, if so configured) and may answer in chat. Research narrowly first, in the project the decision is about (pass its absolute path as projectRoot: your working directory, or the folder the developer named): grep and read only the code the decision touches, ' +
-        'not whole docs or journals; at most one or two web lookups. If the developer writes to you in another language than English, set language and write the view in it. Diagram: currentTopology is today; each option.topology ' +
-        'lists only what changes (new/changed nodes, new edges, removeNodes, removeEdges). Compose overview (shown below the option cards, comparing ' +
-        'THESE options: trees, sequences, metrics, data models...) with the formats from get_block_catalog; what applies whatever is chosen (prerequisites, setup) goes above the cards with placement "before". ' +
+        'not whole docs or journals; at most one or two web lookups. If the developer writes to you in another language than English, set language and write the view in it. Compose overview (shown below the option cards, comparing ' +
+        'THESE options) with the formats from get_block_catalog, picking what shows the difference best: often a small code snippet before/after per option, or metrics, a sequence, a tree. ' +
+        'Send a diagram only when the options change the parts of the system or their connections, and place it in overview with {"kind":"diagram"}: currentTopology is today; each option.topology ' +
+        'lists only what changes (new/changed nodes, new edges, removeNodes, removeEdges). ' +
+        'In overview, what applies whatever is chosen (prerequisites, setup) goes above the cards with placement "before". ' +
         NO_TIME_ESTIMATES,
       inputSchema: DecisionRequest,
       annotations: VIEW_ONLY,

@@ -65,7 +65,7 @@ const OptionFields = {
   risk: Level,
   reversibility: z.enum(['easy', 'moderate', 'hard']),
   scores: z.array(Score).max(8).default([]),
-  topology: TopologyChange.optional().describe('How the diagram changes with this option'),
+  topology: TopologyChange.optional().describe('How the diagram changes with this option. Only if the decision has a diagram'),
 };
 export const Option = z.object(OptionFields);
 
@@ -144,7 +144,7 @@ export const DecisionRequest = z
     criteria: z.array(Criterion).max(8).default([]),
     options: z.array(Option).min(2).max(6).describe('Include the status quo when it is a real option'),
     topologyTitle: z.string().max(40).optional().describe('What the diagram shows, e.g. "Service topology", "CI pipeline", "Module dependencies"'),
-    currentTopology: Topology.optional().describe('The diagram as it is today'),
+    currentTopology: Topology.optional().describe('The diagram as it is today. Leave it out when the options do not change the structure'),
     overview: Overview.optional(),
     recommendation: z
       .object({ optionId: Id, rationale: z.string().min(1).max(400) })

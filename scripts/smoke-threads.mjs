@@ -481,7 +481,7 @@ const check = (name, ok, extra = '') => {
   });
   await tick();
   st = await snap(info);
-  check('revise.overview replaces the overview (unplaced built-ins come after it)', st.request.overview.length === 1 && st.request.overview[0].title === 'Build' && st.revisions.length === 1);
+  check('revise.overview replaces the overview (and the diagram it leaves out goes)', st.request.overview.length === 1 && st.request.overview[0].title === 'Build' && st.request.showDiagram === false && st.revisions.length === 1);
   const dupe = DecisionRequest.safeParse({ ...mono, overview: [{ title: 'a', blocks: [{ kind: 'diagram' }] }, { title: 'b', blocks: [{ kind: 'diagram' }] }] });
   check('a built-in placed twice -> rejected', !dupe.success && dupe.error.issues.some((i) => i.message.includes('placed twice')));
   const files = DecisionRequest.safeParse({ ...mono, overview: [{ title: 'a', blocks: [{ kind: 'files', data: [] }] }] });
@@ -494,6 +494,29 @@ const check = (name, ok, extra = '') => {
   check('a built-in in a "before" section -> rejected', !beforeBuiltin.success && beforeBuiltin.error.issues.some((i) => i.message.includes('goes below the cards')));
   await http('POST', `/api/decisions/${info.id}/stop`, { token: info.token, body: {} });
   await ok;
+}
+
+// 12b. The diagram is one visual among others: shown where it is placed, or when there is nothing else to see
+{
+  const code = { title: 'In the code', blocks: [{ kind: 'code', perOption: { jotai: { before: 'a', after: 'b' }, 'stay-zustand': { after: 'a' } } }] };
+  const note = { title: 'Before you start', placement: 'before', blocks: [{ kind: 'text', data: { markdown: 'x' } }] };
+  const shown = async (overview) => {
+    let ready;
+    const readyP = new Promise((r) => (ready = r));
+    const run = runDecision(DecisionRequest.parse({ projectRoot: process.cwd(), ...payload, overview }), { onReady: ready });
+    const info = await readyP;
+    return { info, run, diagram: (await snap(info)).request.showDiagram };
+  };
+  const end = async ({ info, run }) => (await http('POST', `/api/decisions/${info.id}/stop`, { token: info.token, body: {} }), run);
+  const [none, other, before] = [await shown(undefined), await shown([code]), await shown([note])];
+  check('the diagram shows without other visuals, and not when the agent chose others', none.diagram === true && other.diagram === false && before.diagram === true);
+  await ask(none.info, { topic: 'Q', text: 'Show me the code' });
+  const { outcome: q } = await none.run;
+  const more = continueDecision({ decisionId: none.info.id, answers: [{ threadId: q.questions[0].threadId, answer: 'a' }], revise: { addOverview: [code] } });
+  await tick();
+  const st = await snap(none.info);
+  check('a section added in the discussion does not take away a diagram on the page', st.request.overview.length === 1 && st.request.showDiagram === true);
+  await Promise.all([end({ info: none.info, run: more }), end(other), end(before)]);
 }
 
 // 13. Suggested questions: the developer points at something, the agent writes two questions

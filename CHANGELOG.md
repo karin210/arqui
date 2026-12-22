@@ -6,6 +6,9 @@
   the page if you close its tab.
 - **Deep dives start sooner:** the page opens with the option's pros, cons and criteria scores, under **From previous
   reasoning**, and the agent is asked for one short section first, before it reads more code for the rest.
+- **Visuals that fit the decision:** the page no longer ends with a diagram every time. The agent picks what shows the
+  difference best, often a small code snippet before and after for each option.
+- **Discussion panel:** it slides in and out, and the page moves with it (at once if your system asks for reduced motion).
 - **Fixed:** picking something on the page to add to a discussion message failed, and nothing was added.
 
 ## 0.1.0-beta.2 (2026-12-22)

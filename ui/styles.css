@@ -91,7 +91,7 @@ button { font: inherit; color: inherit; }
 .brand-mark { flex: none; display: block; width: 28px; height: 28px; }
 .timer { margin: 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; padding: 3px 10px; border-radius: var(--radius-xs); border: 1px solid var(--line); background: var(--panel); }
 .timer:not(:empty) { display: inline-flex; align-items: center; }
-.timer .help-link { margin-left: 8px; cursor: help; }
+.timer .help-link { margin-left: 8px; }
 .timer:empty { display: none; }
 .timer.warn { color: var(--mid); border-color: color-mix(in srgb, var(--mid) 45%, transparent); background: var(--mid-soft); }
 .timer.over { color: var(--bad); background: var(--bad-soft); border-color: transparent; }
@@ -317,6 +317,7 @@ h2 { font-size: 18px; letter-spacing: -0.01em; }
 /* An option is chosen: it reads as the answer, in the colour of what is chosen. */
 .choice-dock:not(:has(option[value=""]:checked)) { background: var(--accent-soft); border: 2px solid var(--accent); }
 .choice-dock:not(:has(option[value=""]:checked)) .choice-select { padding: 11px 6px 11px 14px; font-size: 17px; font-weight: 700; }
+.choice-select:not(:disabled) { cursor: pointer; }
 .choice-select option { background: var(--panel); color: var(--ink); font-size: 14px; font-weight: 500; } /* the open list keeps the page's colors */
 .bar-choice:not(:has(option[value=""]:checked)) .bar-label { font-size: 12px; color: var(--ink); }
 .bar-choice:not(:has(option[value=""]:checked)) .bar-label::before { content: "✓ " / ""; }
@@ -357,7 +358,7 @@ h2 { font-size: 18px; letter-spacing: -0.01em; }
 /* ---------- help links: a "?" inside the control it explains (shared.js `helpLink`, `withHelp`) ---------- */
 .help-link {
   position: relative; flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid currentColor;
-  color: var(--muted); font-size: 11px; font-weight: 700; line-height: 1; letter-spacing: 0; text-decoration: none; cursor: help;
+  color: var(--muted); font-size: 11px; font-weight: 700; line-height: 1; letter-spacing: 0; text-decoration: none; cursor: pointer;
 }
 .help-link::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; } /* easier to hit than it looks */
 .help-link:hover { color: var(--accent-text); }
@@ -443,6 +444,14 @@ a.ref:hover code { box-shadow: inset 0 -2px 0 var(--accent); }
   display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line);
 }
 .panel[hidden] { display: none; }
+/* Opening and closing: the panel slides, and the page and the decision bar move with it. Only then (panel.js sets
+   the class): resizing, and a page that loads with the panel open, must not animate. A browser without
+   @starting-style or allow-discrete just opens and closes it at once. */
+html.panel-moving .panel { transition: transform 0.24s ease-out, display 0.24s allow-discrete; }
+html.panel-moving .panel[hidden] { transform: translateX(100%); pointer-events: none; }
+@starting-style { html.panel-moving .panel:not([hidden]) { transform: translateX(100%); } }
+html.panel-moving body { transition: padding-right 0.24s ease-out; }
+html.panel-moving .bar { transition: right 0.24s ease-out; }
 /* Its left edge resizes it (panel.js `wireResize`): a strip wider than it looks, lit while used. */
 .panel-resize { position: absolute; top: 0; bottom: 0; left: -5px; width: 10px; z-index: 1; cursor: col-resize; touch-action: none; }
 .panel-resize::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px; background: transparent; transition: background 0.15s; }

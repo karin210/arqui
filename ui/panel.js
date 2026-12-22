@@ -505,8 +505,15 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
   }
 
   // ---------- open, close, switch ----------
-  function openPanel(open) {
+  let moving;
+  function openPanel(open, { animate = true } = {}) {
     if (!open) stopPicking();
+    if (animate && open !== ui.open) {
+      // the transition is on only while it moves (styles.css)
+      document.documentElement.classList.add('panel-moving');
+      clearTimeout(moving);
+      moving = setTimeout(() => document.documentElement.classList.remove('panel-moving'), 300);
+    }
     ui.open = open;
     $('panel').hidden = !open;
     $('disc-dock').hidden = open;
@@ -533,7 +540,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
 
   function focusComposer() {
     if (ui.closed) return;
-    (ui.active === 'new' && !$('topic').value ? $('topic') : $('msg')).focus();
+    (ui.active === 'new' && !$('topic').value ? $('topic') : $('msg')).focus({ preventScroll: true }); // it may still be sliding in
   }
 
   const agentCount = (t) => t.messages.filter((m) => m.from === 'agent').length;
@@ -826,7 +833,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
         agentWaiting: !!snap.agentWaiting,
         questionSuggestions: snap.questionSuggestions ?? [],
       });
-      if (first && ui.open) openPanel(true); // it was open on another page of this decision
+      if (first && ui.open) openPanel(true, { animate: false }); // it was open on another page of this decision
       else render();
     },
     /** The decision closed: the discussion stays readable, but read-only. */

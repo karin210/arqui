@@ -352,7 +352,8 @@ export function validateDive(dive: DeepDiveInput, prefix: string): { ok: true; d
 // Below the option cards, the agent composes sections that compare THESE options. A block shows one
 // thing for all options (`data`) or one per option as tabs (`perOption`, keys: option ids or "today").
 // Two built-ins can be placed too, each alone in its section: the criteria matrix ("comparison") and
-// the topology diagram ("diagram"). Built-ins it does not place come after its sections.
+// the topology diagram ("diagram"). An unplaced comparison comes after its sections; an unplaced diagram
+// is shown only when there is no section below the cards (showsDiagram in store.ts).
 // A section with placement "before" goes above the option cards: only for what applies whatever is chosen
 // (prerequisites, setup, warnings), so it shares its data (no tabs) and holds no built-ins.
 
@@ -429,9 +430,16 @@ export function parseBlockData(kind: string, data: unknown): unknown {
 
 // ---------- what the agent is told, only when it needs it ----------
 
+/** The visuals fit the answer: without this, agents send a diagram for every decision. */
+const PICK_VISUALS =
+  'Pick what makes THIS difference easiest to see; a diagram is not the default. The code the developer writes changes (API, syntax, pattern, config, query): ' +
+  'code, the same small piece of this project before and after (about 5-20 lines; in the overview use perOption, so the options compare). ' +
+  'Numbers change: metrics or chart. Order of calls: sequence. Files move: tree. Data shapes: entities. ' +
+  'Only when boxes or connections between parts change: graph or diagram. A few changed lines often say more than a diagram.';
+
 /** Which blocks tend to explain which kind of decision. A hint, not a rule. */
 const ARCHETYPES = [
-  'library/framework adoption: graph (dependencies or state), code, metrics (size, speed), files, risks',
+  'library/framework adoption: code (the same piece before and after), metrics (size, speed), risks, files, graph (only if the dependencies or the state flow change)',
   'repo layout, monorepo, build: tree, graph (build/CI pipeline), metrics (build time), table (ownership), timeline',
   'services, infra, deployment, cloud: graph (topology), sequence (request path), metrics or chart (latency, cost at scale), risks',
   'databases, data models, migrations: entities, graph (data flow), steps (migration runbook), metrics, risks',
@@ -449,7 +457,7 @@ export function catalogText(only?: BlockKind[]): string {
 }
 
 export function archetypesText(): string {
-  return ARCHETYPES.map((a) => `- ${a}`).join('\n');
+  return [PICK_VISUALS, ...ARCHETYPES.map((a) => `- ${a}`)].join('\n');
 }
 
 /** What get_block_catalog returns: everything needed to compose the decision page and the deep dives. */
@@ -459,8 +467,8 @@ export function fullCatalogText(): string {
     'DECISION PAGE (request_decision.overview, optional): sections shown below the option cards that best compare THESE options, ' +
       `most important first, max ${MAX_OVERVIEW_BLOCKS} blocks, 1-3 per section (2-3 shown side by side). ` +
       'A block is {"kind","title"?,"data"} (one for all options) or {"kind","title"?,"perOption":{"<optionId>"|"today":data}} (tabs). ' +
-      'Place the built-ins where they belong, each alone in its section: {"kind":"comparison"} (criteria matrix), {"kind":"diagram"} (topology); ' +
-      'built-ins you do not place come after your sections. The files kind is for deep dives only. ' +
+      'Place the built-ins where they belong, each alone in its section: {"kind":"comparison"} (criteria matrix), {"kind":"diagram"} (currentTopology and the option topologies). ' +
+      'The comparison comes last if you do not place it; the diagram is shown only if you place it, so leave the topologies out when it would not help. The files kind is for deep dives only. ' +
       'What applies whatever is chosen (prerequisites, setup, warnings) goes ABOVE the cards: give that section "placement":"before" (data only, no perOption, no built-ins).',
     'DEEP DIVES (continue_decision.deepDives): one page per option, built for what that option needs: ' +
       '{"optionId","benefits":["2-6 word chips"],"sections":[{"title","blocks":[{"kind","title"?,"data"}]}]}, ' +
