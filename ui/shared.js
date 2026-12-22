@@ -191,6 +191,9 @@ export function helpLink(topic) {
   return h('a', { class: 'help-link', href: `${GUIDE}#${HELP[topic]}`, target: '_blank', rel: 'noopener noreferrer', title: label, 'aria-label': label }, h('span', { 'aria-hidden': 'true' }, '?'));
 }
 
+/** `control` with its help link inside the same frame, which looks like the control (`cls`): a link can't go inside a button. */
+export const withHelp = (control, topic, cls) => h('div', { class: `dock ${cls}` }, control, helpLink(topic));
+
 // ---------- the agent's connection to the view: the pill in the top bar ----------
 // The same on every page of a decision, with a coloured dot: green, the agent is waiting for you here;
 // grey (pulsing), it is busy on something from here; amber, it is paused (not watching the page), with a note under
@@ -207,9 +210,9 @@ const PAUSED_TIP = tr('conn.paused.tip');
 export function showConnection(kind, label, title = '', noteKind = null) {
   const el = $('timer');
   el.className = `timer ${kind}`;
-  el.textContent = label;
-  el.title = title;
-  if (!el.nextElementSibling?.matches('.help-link')) el.after(helpLink('status'));
+  if (!el.firstChild) el.append(h('span', { title }), helpLink('status')); // kept between updates, with its focus
+  el.firstChild.textContent = label;
+  el.firstChild.title = title;
   let note = $('conn-note');
   if (!noteKind) return void (note && (note.hidden = true));
   if (!note) {
@@ -706,7 +709,12 @@ export function wireEditorPicker(select) {
   if (!select) return;
   const pick = select.closest('.editor-pick') ?? select;
   const sync = () => (pick.hidden = !document.querySelector('a.ref[data-path]'));
-  pick.after(helpLink('editor')); // hidden with the picker (styles.css); outside it, as it is a <label>
+  const label = select.previousElementSibling;
+  label.id = 'editor-label';
+  select.setAttribute('aria-labelledby', label.id); // not the whole <label>: the help link is in it
+  const dock = withHelp(select.cloneNode(), 'editor', 'editor-dock');
+  select.replaceWith(dock);
+  dock.firstChild.replaceWith(select);
   let queued = false;
   new MutationObserver(() => {
     if (queued) return;

@@ -86,10 +86,12 @@ button { font: inherit; color: inherit; }
 
 /* ---------- top bar ---------- */
 .topbar { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
-.topbar-inner { max-width: 1180px; margin: 0 auto; padding: 10px 24px; display: flex; align-items: center; justify-content: space-between; }
+.topbar-inner { max-width: 1180px; margin: 0 auto; padding: 10px 24px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; row-gap: 8px; }
 .brand { margin: 0; display: inline-flex; align-items: center; gap: 9px; font-size: 18px; letter-spacing: -0.02em; }
 .brand-mark { flex: none; display: block; width: 28px; height: 28px; }
 .timer { margin: 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; padding: 3px 10px; border-radius: var(--radius-xs); border: 1px solid var(--line); background: var(--panel); }
+.timer:not(:empty) { display: inline-flex; align-items: center; }
+.timer .help-link { margin-left: 8px; cursor: help; }
 .timer:empty { display: none; }
 .timer.warn { color: var(--mid); border-color: color-mix(in srgb, var(--mid) 45%, transparent); background: var(--mid-soft); }
 .timer.over { color: var(--bad); background: var(--bad-soft); border-color: transparent; }
@@ -297,23 +299,28 @@ h2 { font-size: 18px; letter-spacing: -0.01em; }
   border-top: 1.5px solid var(--frame);
 }
 .bar .bar-label { color: var(--muted); }
-/* What to do, then the controls that finish: the choice, and on its right Stop task and Confirm decision. */
+/* What to do, then the controls that finish: the choice, and on its right Stop task and Submit decision. */
 .bar-inner { max-width: 1180px; margin: 0 auto; padding: 14px 24px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 16px; align-items: end; }
 .bar-help { grid-column: 1 / -1; margin: 0; font-size: 14px; }
 .bar-help-step { color: var(--accent-text); }
 .bar-choice { margin: 0; display: grid; min-width: 0; }
 .bar-label { font-size: 12px; font-weight: 600; color: var(--faint); }
-.choice-select {
-  width: 100%; min-width: 0; margin-top: 3px; padding: 8px 10px; border-radius: var(--radius-s); border: 1px solid var(--line-strong);
-  background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; text-overflow: ellipsis;
+.choice-dock {
+  min-width: 0; margin-top: 3px; border-radius: var(--radius-s); border: 1px solid var(--line-strong); background: var(--bg); color: var(--ink);
 }
-.choice-select:has(option[value=""]:checked) { color: var(--muted); font-weight: 500; }
+.choice-select {
+  flex: 1; width: 100%; min-width: 0; padding: 8px 4px 8px 10px; border: 0; border-radius: inherit; outline: none;
+  background: none; color: inherit; font: inherit; font-size: 14px; font-weight: 600; text-overflow: ellipsis;
+}
+.choice-dock:has(option[value=""]:checked) { color: var(--muted); }
+.choice-dock option[value=""]:checked { font-weight: 500; }
 /* An option is chosen: it reads as the answer, in the colour of what is chosen. */
-.choice-select:not(:has(option[value=""]:checked)) { padding: 11px 14px; font-size: 17px; font-weight: 700; background: var(--accent-soft); border: 2px solid var(--accent); }
+.choice-dock:not(:has(option[value=""]:checked)) { background: var(--accent-soft); border: 2px solid var(--accent); }
+.choice-dock:not(:has(option[value=""]:checked)) .choice-select { padding: 11px 6px 11px 14px; font-size: 17px; font-weight: 700; }
 .choice-select option { background: var(--panel); color: var(--ink); font-size: 14px; font-weight: 500; } /* the open list keeps the page's colors */
 .bar-choice:not(:has(option[value=""]:checked)) .bar-label { font-size: 12px; color: var(--ink); }
 .bar-choice:not(:has(option[value=""]:checked)) .bar-label::before { content: "✓ " / ""; }
-.choice-select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+.choice-dock:has(select:focus) { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
 .bar-actions { display: flex; justify-content: flex-end; gap: 14px; }
 .bar-error { grid-column: 1 / -1; margin: 0; color: var(--bad); font-size: 13px; }
 /* After sending the decision or stopping the task: the bar turns into what happened (ui/decision-bar.js receipt). */
@@ -336,29 +343,43 @@ h2 { font-size: 18px; letter-spacing: -0.01em; }
   border-color: color-mix(in srgb, var(--bad) 35%, transparent); background: var(--bad-soft); color: var(--bad);
   transition: color 0.15s, border-color 0.15s, background 0.15s;
 }
-.btn-stop:not(:disabled, .armed):hover { border-color: color-mix(in srgb, var(--bad) 65%, transparent); background: color-mix(in srgb, var(--bad) 18%, var(--bad-soft)); }
+.btn-stop:not(:has(:disabled, .armed)):hover { border-color: color-mix(in srgb, var(--bad) 65%, transparent); background: color-mix(in srgb, var(--bad) 18%, var(--bad-soft)); }
 .btn-stop .stop-icon { flex: none; fill: currentColor; }
-.btn-stop.armed { color: #fff; background: var(--bad); border-color: var(--bad); }
+.btn-stop:has(.armed) { color: #fff; background: var(--bad); border-color: var(--bad); }
 
 /* ---------- top bar right: status ---------- */
-.topbar-right { display: flex; align-items: center; gap: 8px; }
+.topbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.topbar-right > * { white-space: nowrap; }
 
 .docs-link { margin-left: 6px; color: var(--muted); font-size: 14px; text-decoration: none; }
 .docs-link:hover { color: var(--ink); }
 
-/* ---------- help links: a "?" next to a control (shared.js `helpLink`) ---------- */
+/* ---------- help links: a "?" inside the control it explains (shared.js `helpLink`, `withHelp`) ---------- */
 .help-link {
   position: relative; flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid currentColor;
   color: var(--muted); font-size: 11px; font-weight: 700; line-height: 1; letter-spacing: 0; text-decoration: none; cursor: help;
 }
 .help-link::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; } /* easier to hit than it looks */
 .help-link:hover { color: var(--accent-text); }
-.with-help { display: flex; align-items: center; gap: 7px; min-width: 0; }
-.timer:empty + .help-link, .editor-pick[hidden] + .help-link { display: none; }
+/* A control and its "?" in one frame. The frame has the control's look; the control inside it has none. */
+.dock { display: inline-flex; align-items: center; padding: 0 10px 0 0; gap: 0; cursor: auto; }
+.dock > button {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 9px 10px 16px;
+  border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.dock > select + .help-link { margin-left: 6px; }
+.dock > button:disabled { opacity: 0.55; cursor: not-allowed; }
+.dock:has(> .help-link[hidden]) { padding: 0; }
+.dock:has(> .help-link[hidden]) > button { padding-right: 16px; }
+.dock.btn-primary:has(> :disabled) { background: color-mix(in srgb, var(--accent) 45%, transparent); filter: none; }
+:is(.dock.btn, .timer) .help-link { color: inherit; }
+:is(.dock.btn, .timer) .help-link:hover { color: inherit; background: color-mix(in srgb, currentColor 20%, transparent); }
 
 /* ---------- project references -> editor links ---------- */
 .editor-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
-.editor-select { padding: 3px 8px; border-radius: var(--radius-s); border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink); font: inherit; font-size: 12.5px; cursor: pointer; }
+.editor-dock { padding-right: 6px; border-radius: var(--radius-s); border: 1px solid var(--line-strong); background: var(--panel); }
+.editor-select { padding: 4px 4px 4px 8px; border: 0; border-radius: inherit; background: none; color: var(--ink); font: inherit; font-size: 12.5px; cursor: pointer; }
+.editor-select option { background: var(--panel); }
 a.ref { color: inherit; text-decoration: underline dotted color-mix(in srgb, var(--accent) 70%, transparent); text-underline-offset: 3px; }
 a.ref:hover { color: var(--accent-text); text-decoration-style: solid; }
 a.ref code { cursor: pointer; color: var(--accent-text); box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--accent) 55%, transparent); }
@@ -748,7 +769,7 @@ body.closed .card:not(.is-selected) { opacity: 0.6; }
   .wrap { padding: 24px 16px 300px; }
   h1 { font-size: 23px; }
   .bar-inner { grid-template-columns: 1fr; gap: 10px; padding: 12px 16px; }
-  .bar-actions .with-help, .bar-actions .btn { flex: 1; }
+  .bar-actions .btn { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
@@ -756,7 +777,11 @@ body.closed .card:not(.is-selected) { opacity: 0.6; }
 
 /* ---------- context picker (ui/picker.js): the browser inspector's element picker ---------- */
 .composer-actions { display: flex; align-items: center; gap: 6px; flex: none; }
-.pick-btn[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.pick-dock { padding-right: 8px; border-radius: var(--radius-s); border: 1px solid var(--line-strong); }
+.pick-dock > .pick-btn { flex: none; display: grid; width: 34px; height: 34px; padding: 0; color: var(--muted); }
+.pick-dock > .pick-btn:not(:disabled):hover { color: var(--ink); }
+.pick-dock:has([aria-pressed="true"]) { background: var(--accent); border-color: var(--accent); }
+.pick-dock:has([aria-pressed="true"]) > * { color: var(--accent-ink); }
 /* The crosshair everywhere but the parts it doesn't pick from (picker.js `exclude`): the discussion
    panel, its button and the decision bar look and work as usual. */
 html.picking, html.picking *:not(.panel, .panel *, .disc-dock, .disc-dock *, .bar, .bar *) { cursor: crosshair !important; }

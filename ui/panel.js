@@ -5,7 +5,7 @@
 // tab to tab; a message sent in one tab makes the other tabs refresh at once (BroadcastChannel).
 // SECURITY: every string from the server was written by an LLM or typed by the developer.
 // Text nodes only (markdown() builds elements, never HTML).
-import { $, h, api, decisionId, markdown, enhanceRefs, pageUrl, queuedHint, helpLink } from './shared.js';
+import { $, h, api, decisionId, markdown, enhanceRefs, pageUrl, queuedHint, helpLink, withHelp } from './shared.js';
 import { tr, rich, serverText } from './i18n.js';
 import { startPicking, stopPicking, isPicking, locate, highlight, unhighlight } from './picker.js';
 
@@ -237,7 +237,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
             h(
               'div',
               { class: 'composer-actions' },
-              h(
+              withHelp(h(
                 'button',
                 {
                   id: 'pick-btn',
@@ -251,10 +251,8 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
                 },
                 // the inspector's "select an element" icon: a dashed frame and an arrow
                 h('span', { class: 'icon', 'aria-hidden': 'true' }, svg('M9 3H5a2 2 0 0 0-2 2v4M3 15v4a2 2 0 0 0 2 2h4M15 3h4a2 2 0 0 1 2 2v4M13 13l3 8 1.5-3.5L21 16z'))
-              ),
-              helpLink('picker'),
-              h('button', { id: 'send', class: 'btn btn-primary', type: 'submit' }, tr('composer.send')),
-              h('span', { id: 'start-help', class: 'with-help' }, helpLink('start'))
+              ), 'picker', 'pick-dock'),
+              withHelp(h('button', { id: 'send', type: 'submit' }, tr('composer.send')), 'start', 'btn btn-primary')
             )
           ),
           h('p', { id: 'composer-error', class: 'bar-error', role: 'alert', hidden: true })
@@ -717,7 +715,7 @@ export function createPanel({ bar, refresh, onClosed, examples }) {
     const blocked = ui.closed || left <= 0 || topicsFull;
     $('topic').hidden = !isNew;
     $('msg').placeholder = tr(isNew ? 'composer.question.hint' : 'composer.reply.hint');
-    $('start-help').hidden = !isNew; // the same button sends a reply in a topic
+    $('send').nextElementSibling.hidden = !isNew; // the same button sends a reply in a topic
     $('send').textContent = tr(ui.sending ? 'bar.sending' : isNew ? 'composer.start' : 'composer.send');
     for (const el of [$('topic'), $('msg'), $('send'), $('pick-btn')]) el.disabled = blocked || ui.sending;
     if (blocked) stopPicking();

@@ -31,9 +31,9 @@ The view is in the language you write to the agent in. The page's own text (butt
 
 ### Help
 
-The **?** next to a control opens the part of the [guide](https://karin210.github.io/reasonBoard-website/guide) that
+The **?** inside a control opens the part of the [guide](https://karin210.github.io/reasonBoard-website/guide) that
 explains it, in a new tab, in English or Spanish like the page. There is one for the status pill, the linked editor, your
-choice, **Stop task**, **Confirm decision**, the **Discussion** button, the discussion's topics,
+choice, **Stop task**, **Submit decision**, the **Discussion** button, the discussion's topics,
 **Start topic** and the context picker.
 
 ## Header
@@ -192,7 +192,7 @@ The final step, and the only place to finish. It's pinned at the bottom of every
 dives included, and tinted so it isn't mistaken for the discussion panel's message box
 beside it. A line at its top says how to finish:
 
-- **Your choice**, then **Confirm decision**: pick an option from the list and send it to the agent. The choice is
+- **Your choice**, then **Submit decision**: pick an option from the list and send it to the agent. The choice is
   shared by the decision's tabs, so you can pick on one page and confirm on another. See
   [Deciding from a deep dive](deep-dive.md#deciding-from-a-deep-dive).
 - **Stop task**: tells the agent to stop working on the whole task, without choosing. It needs two clicks: the first

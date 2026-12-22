@@ -4,7 +4,7 @@
 // The choice is shared by the decision's tabs (localStorage, per decision), so picking on one page
 // shows on the others.
 // SECURITY: option names were written by an LLM: text nodes only (h()), never HTML.
-import { h, s, api, decisionId, helpLink } from './shared.js';
+import { h, s, api, decisionId, withHelp } from './shared.js';
 import { tr, rich, serverText } from './i18n.js';
 
 const STORE_KEY = `reasonboard:choice:${decisionId}`;
@@ -32,11 +32,11 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onStopped, onCl
   let busy = false; // sending the decision, or stopping the task
 
   const choice = h('select', { id: 'choice', class: 'choice-select', 'aria-labelledby': 'choice-label', 'aria-describedby': 'bar-help' });
-  const confirm = h('button', { type: 'submit', id: 'confirm', class: 'btn btn-primary', disabled: true }, tr('bar.confirm'));
+  const confirm = h('button', { type: 'submit', id: 'confirm', disabled: true }, tr('bar.confirm'));
   const stopLabel = h('span', {}, tr('bar.stop'));
   const stopBtn = h(
     'button',
-    { type: 'button', id: 'stop-btn', class: 'btn btn-stop', title: tr('bar.stop.tip'), onclick: () => stop() },
+    { type: 'button', id: 'stop-btn', title: tr('bar.stop.tip'), onclick: () => stop() },
     s('svg', { viewBox: '0 0 24 24', width: '14', height: '14', 'aria-hidden': 'true', class: 'stop-icon' }, s('rect', { x: '4', y: '4', width: '16', height: '16', rx: '3' })),
     stopLabel
   );
@@ -54,8 +54,8 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onStopped, onCl
     'div',
     { class: 'bar-inner' },
     help,
-    h('div', { class: 'bar-choice' }, h('div', { class: 'with-help' }, h('span', { class: 'bar-label', id: 'choice-label' }, tr('bar.choice')), helpLink('choice')), choice),
-    h('div', { class: 'bar-actions' }, h('div', { class: 'with-help' }, stopBtn, helpLink('stop')), h('div', { class: 'with-help' }, confirm, helpLink('confirm'))),
+    h('div', { class: 'bar-choice' }, h('span', { class: 'bar-label', id: 'choice-label' }, tr('bar.choice')), withHelp(choice, 'choice', 'choice-dock')),
+    h('div', { class: 'bar-actions' }, withHelp(stopBtn, 'stop', 'btn btn-stop'), withHelp(confirm, 'confirm', 'btn btn-primary')),
     error
   );
   // After the decision is sent or the task stopped: what happened, where the developer clicked.

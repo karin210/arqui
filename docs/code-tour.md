@@ -144,7 +144,7 @@ same `runDecision`, then a simulated agent.
 | [`ui/app.js:134`](../ui/app.js#L134) | `renderDecision`: recommendation (L163), cards (L183), overview (L364), matrix (L308), diagram tabs (L462) |
 | [`ui/app.js:364`](../ui/app.js#L364), [`:425`](../ui/app.js#L425) | The composed overview: the agent's sections, per-option tabs, and the matrix and diagram moved into place |
 | [`ui/blocks.js:11`](../ui/blocks.js#L11), [`:32`](../ui/blocks.js#L32) | `RENDER` and `renderBlock`: one renderer per block kind, shared with the deep dives |
-| [`ui/shared.js:250`](../ui/shared.js#L250), [`:380`](../ui/shared.js#L380) | `diagram` and `layout`: the in-house layered graph layout and the edge diff against today |
+| [`ui/shared.js:253`](../ui/shared.js#L253), [`:383`](../ui/shared.js#L383) | `diagram` and `layout`: the in-house layered graph layout and the edge diff against today |
 | [`ui/zoom.js:40`](../ui/zoom.js#L40) | `zoomable`: every diagram's minimum text size and zoom (buttons, Ctrl+wheel, drag to pan) |
 | [`ui/export.js:15`](../ui/export.js#L15) | `enableExport`: Copy as image / Download PNG on every section; `layout` (L126) measures a clone off screen, `render` (L98) draws it from an SVG `<foreignObject>` onto a canvas |
 | [`ui/app.js:529`](../ui/app.js#L529) | `startPolling`: every 2 s. Three failures in a row = the server is gone ("reasonBoard has stopped") |
@@ -153,11 +153,11 @@ same `runDecision`, then a simulated agent.
 
 | Read | What happens |
 |---|---|
-| [`ui/shared.js:645`](../ui/shared.js#L645) | `enhanceRefs`: turns real file paths and defined symbols into editor links. Only **real** ones: checked against the file list |
+| [`ui/shared.js:648`](../ui/shared.js#L648) | `enhanceRefs`: turns real file paths and defined symbols into editor links. Only **real** ones: checked against the file list |
 | [`src/http.ts:191`](../src/http.ts#L191) → [`src/files.ts:64`](../src/files.ts#L64) | `/tree`: the project's file names (skips `node_modules`, `.git`…) |
 | [`src/http.ts:245`](../src/http.ts#L245) → [`src/files.ts:157`](../src/files.ts#L157) | `/resolve`: where a symbol is **defined**, across languages |
 | [`src/editor.ts:21`](../src/editor.ts#L21) | Which editor: the picker, then `REASONBOARD_EDITOR`, then detection (L29), then VS Code |
-| [`ui/shared.js:705`](../ui/shared.js#L705) | The "Linked editor" picker, shown only while the page has a link to open |
+| [`ui/shared.js:708`](../ui/shared.js#L708) | The "Linked editor" picker, shown only while the page has a link to open |
 
 **Things to notice**
 - Every string on the page was written by an LLM that read arbitrary code. Rendering uses text nodes only
@@ -172,11 +172,11 @@ same `runDecision`, then a simulated agent.
 | Read | What happens |
 |---|---|
 | [`ui/panel.js:23`](../ui/panel.js#L23) | `createPanel`: the same panel on every page. It builds its own markup (`mount`, L166) |
-| [`ui/panel.js:372`](../ui/panel.js#L372), [`:393`](../ui/panel.js#L393) | `togglePicker` → `addReference` (L459) and `askForSuggestions`: the button next to **Send** points at the page; a short key goes to the top of the message (`Reference: #3`) while the picked line is kept beside it (`refs`, sent with the message: `usedRefs`, L74), and the pick goes to the agent (`POST /question-suggestions`), whose two questions show as chips under a heading right above the form (`renderSuggest`, L422) and go into the message (`addToMessage`, L480) |
+| [`ui/panel.js:370`](../ui/panel.js#L370), [`:391`](../ui/panel.js#L391) | `togglePicker` → `addReference` (L465) and `askForSuggestions`: the button next to **Send** points at the page; a short key goes to the top of the message (`Reference: #3`) while the picked line is kept beside it (`refs`, sent with the message: `usedRefs`, L74), and the pick goes to the agent (`POST /question-suggestions`), whose two questions show as chips under a heading right above the form (`renderSuggest`, L428) and go into the message (`addToMessage`, L486) |
 | [`src/store.ts:340`](../src/store.ts#L340) | `addSuggestionRequest`: only the latest pick matters (an older unanswered one is superseded), delivered to the waiting agent like a question. The result asks for the suggestions first, without research ([`src/index.ts:230`](../src/index.ts#L230)); they come back as `suggestedQuestions` in `continue_decision` |
 | [`ui/picker.js:23`](../ui/picker.js#L23) | `startPicking`: the inspector's element picker. Capture-phase listeners keep clicks from the page, except over the panel and the decision bar (`exclude`); the keys walk the tree (`onKey`, L63); the four highlight boxes (`boxes`, L169) |
 | [`ui/picker.js:257`](../ui/picker.js#L257), [`:314`](../ui/picker.js#L314) | `describe` → `context`: where it is in the page's own words (section, block, tab, row and column, node), then its text |
-| [`ui/panel.js:736`](../ui/panel.js#L736) | `sendMessage`: `POST /messages` with `{ text, topic? }` or `{ threadId, text }`, plus `references` for the `Reference: #N` lines still in the text |
+| [`ui/panel.js:734`](../ui/panel.js#L734) | `sendMessage`: `POST /messages` with `{ text, topic? }` or `{ threadId, text }`, plus `references` for the `Reference: #N` lines still in the text |
 | [`src/http.ts:226`](../src/http.ts#L226) | `handleAction`: Origin check (L224), JSON only, size limit, then the action. `messages` is at L260 |
 | [`src/store.ts:250`](../src/store.ts#L250) | `addDeveloperMessage`: limits (12 questions, 8 topics), a new thread `t1` with an auto-named topic (`autoTopic`, L241) |
 | [`src/store.ts:367`](../src/store.ts#L367) | `deliverQueued`: marks the message delivered and builds the `QuestionResult`. Since the agent is waiting, its `waiter` is called right away |
@@ -200,7 +200,7 @@ arrive about 2.5 s later.
 | [`src/schema.ts:236`](../src/schema.ts#L236) | `ContinueDecision`: `answers`, `revise` (patches, new options, recommendation, overview), `deepDives` |
 | [`src/handoff.ts:119`](../src/handoff.ts#L119) | `continueDecision`: apply, then either remind (something still open) or wait again |
 | [`src/store.ts:535`](../src/store.ts#L535) | `applyAgentReply`: **all or nothing**. Answers to cancelled questions are dropped; option patches are merged and the whole request is re-validated; deep dives are validated block by block. A deep-dive part (`more: true`) is appended to the page already started, with the limits counted for the whole page |
-| [`ui/app.js:291`](../ui/app.js#L291), [`ui/panel.js:667`](../ui/panel.js#L667) | The page marks *New* / *Updated* options and shows a note in the thread |
+| [`ui/app.js:291`](../ui/app.js#L291), [`ui/panel.js:665`](../ui/panel.js#L665) | The page marks *New* / *Updated* options and shows a note in the thread |
 
 **The loop:** the agent keeps going in the same turn, so it calls `continue_decision` and waits again
 until the next question, a deep-dive request or the choice, calling `wait_decision` after each "still
@@ -212,7 +212,7 @@ waiting". See [Discussion](discussion.md).
 |---|---|
 | [`src/store.ts:367`](../src/store.ts#L367) | A question sent while the agent is busy stays undelivered (*Queued*) and is returned by the next `waitForNext` |
 | [`src/store.ts:395`](../src/store.ts#L395) | `unansweredQuestions`: what triggers the reminder in `continueDecision` |
-| [`ui/panel.js:780`](../ui/panel.js#L780) → [`src/store.ts:288`](../src/store.ts#L288) | Cancel: not delivered yet → removed (and the text given back); delivered → marked withdrawn, the answer dropped |
+| [`ui/panel.js:778`](../ui/panel.js#L778) → [`src/store.ts:288`](../src/store.ts#L288) | Cancel: not delivered yet → removed (and the text given back); delivered → marked withdrawn, the answer dropped |
 
 ---
 
@@ -254,19 +254,19 @@ waiting". See [Discussion](discussion.md).
 | Read | What happens |
 |---|---|
 | [`ui/panel.js:41`](../ui/panel.js#L41)–[`:63`](../ui/panel.js#L63) | Open state, active topic, read answers and drafts (with their references), per decision in `localStorage` |
-| [`ui/panel.js:278`](../ui/panel.js#L278) (`mount`) | The `storage` event keeps tabs in step; `BroadcastChannel` makes them refresh when a message is sent |
+| [`ui/panel.js:276`](../ui/panel.js#L276) (`mount`) | The `storage` event keeps tabs in step; `BroadcastChannel` makes them refresh when a message is sent |
 | [`ui/app.js:546`](../ui/app.js#L546), [`ui/dive.js:217`](../ui/dive.js#L217) | Each page's example questions |
 
 ---
 
 ## Stage 9: the decision
 
-**The developer** picks an option from the decision bar's list, on any page, and clicks **Confirm decision**.
+**The developer** picks an option from the decision bar's list, on any page, and clicks **Submit decision**.
 
 | Read | What happens |
 |---|---|
 | [`ui/app.js:261`](../ui/app.js#L261), [`:279`](../ui/app.js#L279) | `select` and `applySelection`: card, matrix column, diagram and overview tabs follow the choice made in the decision bar |
-| [`ui/decision-bar.js:27`](../ui/decision-bar.js#L27) | `createDecisionBar`: the same bar on every page (choice list, **Stop task**, **Confirm decision**), so the decision can be sent from a deep dive too |
+| [`ui/decision-bar.js:27`](../ui/decision-bar.js#L27) | `createDecisionBar`: the same bar on every page (choice list, **Stop task**, **Submit decision**), so the decision can be sent from a deep dive too |
 | [`ui/decision-bar.js:106`](../ui/decision-bar.js#L106) | `send`; on success `finish` (L165) and `receipt` (L174) turn the bar into the answer |
 | [`src/http.ts:297`](../src/http.ts#L297) | Validates the option id, then settles |
 | [`src/store.ts:212`](../src/store.ts#L212) | `settle`: **the first outcome wins**; calls the agent's `waiter` |

@@ -107,7 +107,7 @@ See [Asking for new UI](discussion.md#asking-for-new-ui).
 ## Deciding from a deep dive
 
 The decision bar at the bottom is the same as on the decision page: pick an option, then
-**Confirm decision**, without going back to the decision page. **Stop task** is there too.
+**Submit decision**, without going back to the decision page. **Stop task** is there too.
 
 The choice follows you between tabs: pick on a deep dive and the decision page marks that
 card as *Your choice* (briefly highlighted), and the other way round. Once you confirm, the bar shows the answer where you

@@ -14,7 +14,7 @@ There is nothing to configure: the language belongs to each decision, not to you
 ## How it works
 
 The text on a page comes from two places. The **agent** writes the content: title, context, options, answers, deep
-dives. The **page** has its own text: "Confirm decision", "Your choice", "Agent connected". One field keeps both in the
+dives. The **page** has its own text: "Submit decision", "Your choice", "Agent connected". One field keeps both in the
 same language:
 
 1. The agent calls `request_decision` with [`language`](tools.md#request_decision), the code of the language the
@@ -50,7 +50,7 @@ The agent could translate the page's text for each decision. It doesn't, because
 
 - it would write thousands of extra tokens each time, and the page would open later;
 - the wording would change from one decision to the next;
-- a poor translation of **Confirm decision** or **Stop task** could make someone click the wrong one.
+- a poor translation of **Submit decision** or **Stop task** could make someone click the wrong one.
 
 A catalog is translated once, can be reviewed, and costs nothing to show.
 
