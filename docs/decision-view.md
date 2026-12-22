@@ -4,10 +4,8 @@ The page reasonBoard opens in the browser. It follows your system's light or dar
 
 ## Language
 
-The view is in the language you write to the agent in: the agent says which one it is, and writes its text in it. The
-page's own text (buttons, labels, messages) follows in **English** and **Spanish**; in any other language it stays in
-English. The `Reference: #3` lines of the discussion are the same in every language, because the agent reads them as
-they are. To add a language, see [Adding a language](development.md#adding-a-language).
+The view is in the language you write to the agent in. The page's own text (buttons, labels, messages) is available in
+**English** and **Spanish**; in any other language it stays in English. See [Languages](languages.md).
 
 ## Top bar
 

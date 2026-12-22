@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- **Languages:** the page's own text follows the language you write to the agent in, in English and Spanish.
+- **Languages:** the page's own text follows the language you write to the agent in, in English and Spanish. See
+  [Languages](docs/languages.md).
 - **Decision bar:** choosing, confirming and stopping the task are all in the bar at the bottom, on every page.
 
 ## 0.1.0-beta.1 (2026-12-21)

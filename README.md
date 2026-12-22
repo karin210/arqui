@@ -39,7 +39,7 @@ options in reasonBoard".
 This is a beta: the tools and settings may still change between versions.
 
 - The view's own buttons and labels are in English and Spanish. In other languages the agent's text is in yours, and
-  the rest in English.
+  the rest in English. [Adding a language](docs/languages.md#adding-a-language) takes one file.
 - Node.js 20 or later is required, whatever language your project is in.
 - The decision goes back to the agent, but isn't saved as a document (ADR) yet.
 - Over plain SSH, or without a desktop, the page doesn't open by itself: see

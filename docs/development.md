@@ -81,24 +81,6 @@ Then add a case to `scripts/smoke-setup.mjs`, and the agent to the lists in
 [Configuration](configuration.md#set-up-your-agents). The tests never touch your own settings; when trying
 `setup` by hand, use `--dry-run`.
 
-## Adding a language
-
-The page's own text lives in `ui/locales/`, one JSON file per language. `en.json` is the source: each entry has its
-text and, where it helps, a `note` saying what it's for and how long it may be.
-
-1. Copy `en.json` to `ui/locales/<code>.json` (`pt.json`, or `pt-BR.json` for one region) and translate each entry
-   as `"key": "text"`, without the notes. Keep the `{placeholders}` as they are.
-2. Texts that count something have one form per plural category of the language
-   ([`Intl.PluralRules`](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Intl/PluralRules)):
-   `{ "one": "…", "other": "…" }`. `other` is always needed.
-3. Run `npm run build` and `npm test`, then look at it with `npm run preview -- --lang=<code>`.
-
-Nothing else to register: the server serves the catalogs it finds when it starts.
-
-**New text in the UI** goes in `en.json` and every other catalog, and the code asks for it with `tr('key')`, or
-`rich('key', { name: element })` when part of it is an element. Text in the HTML has `data-i18n="key"`. Don't join
-pieces of a sentence in the code: the order changes between languages.
-
 ## Talking to the server by hand
 
 A stdio MCP server reads one JSON-RPC message per line. Start `node dist/index.js` and paste, in order:
@@ -117,6 +99,8 @@ For a graphical client, use the MCP Inspector: `npx @modelcontextprotocol/inspec
   breaks the connection. Use `console.error`.
 - **Never render agent text as HTML** in `ui/app.js`. Use the `h()` helper and text nodes. There are no
   `style` attributes either, because the CSP blocks them: use classes, or `element.style` from JavaScript.
+- **No text in the code**: what the page says goes in `ui/locales/`, in every language. See
+  [Text in the code](languages.md#text-in-the-code).
 - **After changing `src/`**, rebuild, and reconnect the MCP server in Claude Code.
 - **A new file in `ui/`** is only served once it is listed in `ASSETS` in `src/http.ts` (exact names, no path handling;
   the catalogs in `ui/locales/` are listed by themselves). Add it to the asset list in `scripts/smoke-http.mjs` too, so the

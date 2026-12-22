@@ -27,7 +27,7 @@ developer ──asks──▶ agent ──request_decision──▶ reasonBoard 
 | **Deep dive** | Open any option in its own tab. The agent composes the page from 16 block kinds (graphs, trees, sequence diagrams, data models, metrics, code, wireframes, risks…) to fit the decision, from frontend state to CI, infra, data or embedded. The same decision bar sits at the bottom, so you can decide from there. |
 | **The developer decides** | The agent's recommendation is shown but never preselected. Only you decide: with a click in the browser, or by answering in the agent's chat, which it confirms with you before closing the view. |
 | **Answer in the view or the chat** | The agent waits on the view while you decide, wherever you go meanwhile. To talk to it in its chat, press Esc (it tells you so before waiting). In the chat, your decision is confirmed before the view closes; anything else is answered, each reply ending with a line saying the view is paused, and the agent goes back to it when you say "continue". No call waits longer than 45 seconds, under any client's tool-call limit. |
-| **Your language** | The agent writes the view in the language you write to it in, and the page's own text follows (English and Spanish so far). |
+| **Your language** | The agent writes the view in the language you write to it in, and the page's own text follows (English and Spanish so far). See [Languages](languages.md). |
 | **Stop task** | One button tells the agent to stop working on the task entirely. |
 | **One-command setup** | `reasonboard setup` registers reasonBoard in the coding agents on your machine and lets them use its tools without asking each time, after one question. See [Configuration](configuration.md#set-up-your-agents). |
 | **Local and private** | Everything runs on `127.0.0.1`, behind a per-decision secret token and a strict security policy. |
@@ -42,6 +42,7 @@ developer ──asks──▶ agent ──request_decision──▶ reasonBoard 
 | [The decision view](decision-view.md) | Everything on the page and how to use it |
 | [Discussion](discussion.md) | How questions, answers, revisions and cancelling work |
 | [Deep dive](deep-dive.md) | The per-option deep-dive pages and what they show |
+| [Languages](languages.md) | How the view follows the developer's language, and how to add one |
 | [Security](security.md) | The security model and why each measure exists |
 | [Configuration](configuration.md) | Installing, setting up your agents, allowing reasonBoard's tools, environment variables, limits |
 | [Development](development.md) | Scripts, tests, the preview mode, debugging and troubleshooting |
