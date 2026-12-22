@@ -107,17 +107,16 @@ See [Asking for new UI](discussion.md#asking-for-new-ui).
 ## Deciding from a deep dive
 
 The decision bar at the bottom is the same as on the decision page: pick an option, then
-**Confirm decision**, without going back to the decision page. **Choose this option**, under
-the badges, picks the option this deep dive is about.
+**Confirm decision**, without going back to the decision page. **Stop task** is there too.
 
-The choice follows you between tabs: pick on a deep dive and the decision page checks that
-card (briefly highlighted), and the other way round. Once you confirm, the bar shows the answer where you
+The choice follows you between tabs: pick on a deep dive and the decision page marks that
+card as *Your choice* (briefly highlighted), and the other way round. Once you confirm, the bar shows the answer where you
 clicked, and the other tabs of the decision show **Decided: *option***.
 
 ## Lifecycle
 
-- A deep dive stays readable after the decision closes. A banner says what happened and **Select this
-  option** is disabled.
+- A deep dive stays readable after the decision closes. A banner, or the decision bar if you
+  finished from this page, says what happened.
 - If the agent updates the option during the discussion after the deep dive was prepared, the page warns
   that some details may be out of date.
 - If the agent session ends, the page notices within a few seconds.

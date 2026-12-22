@@ -16,10 +16,6 @@
       <div class="topbar-right">
         <p id="timer" class="timer" role="timer" aria-live="off"></p>
         <label class="editor-pick" title="Project references on this page open in this editor" hidden><span>Linked editor:</span> <select id="editor-select" class="editor-select"></select></label>
-        <button id="stop-btn" class="btn-stop" type="button" hidden title="Tell the agent to stop working on this task">
-          <svg class="stop-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>
-          <span id="stop-label">Stop task</span>
-        </button>
       </div>
     </div>
   </header>
@@ -46,12 +42,9 @@
     <section class="block" aria-labelledby="options-h">
       <header class="block-head">
         <h2 id="options-h">Options</h2>
-        <p class="hint">Click a card or press <kbd>1</kbd>–<kbd id="maxkey">3</kbd></p>
+        <p class="hint">Compare them here, choose in the bar below</p>
       </header>
-      <fieldset class="options-set">
-        <legend class="visually-hidden">Choose an option</legend>
-        <div id="options" class="options"></div>
-      </fieldset>
+      <div id="options" class="options"></div>
     </section>
 
     <!-- Below the option cards: the agent composes sections here, around the comparison and the diagram (app.js renderOverview). -->

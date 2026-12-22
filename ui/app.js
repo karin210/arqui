@@ -62,8 +62,9 @@ async function boot() {
   });
   wireZoom();
   bar = createDecisionBar({
-    onSelect: (id, { remote }) => select(id, { fromBar: true, remote }),
+    onSelect: select,
     onSent: () => close('Decided'),
+    onStopped: () => close('Stopped'),
     onClosed: showClosed,
   });
   panel = createPanel({ bar: bar.el, refresh, onClosed: showClosed, examples: homeExamples });
@@ -81,8 +82,6 @@ async function boot() {
     );
   }
   if (state.closed) return;
-  wireStop();
-  wireKeys();
   state.timers.push(setInterval(renderStatus, 1000));
   startPolling();
   watchPresence(() => refresh().catch(() => {})); // leaving the view frees the agent for the chat
@@ -137,7 +136,7 @@ function renderDecision() {
   renderMatrix();
   renderTopologyTabs();
   bar.setOptions(state.req.options); // the first time, it brings back a choice made earlier (or in another tab)
-  if (bar.selected !== state.selected) select(bar.selected, { fromBar: true });
+  if (bar.selected !== state.selected) select(bar.selected);
   applySelection();
   enableExport($('main'));
 }
@@ -177,39 +176,28 @@ function renderRecommendation() {
 }
 
 // ---------- option cards ----------
-// Each card is an <article> with a real radio input: the native radio group gives keyboard
-// navigation (arrow keys) and screen-reader semantics for free.
+// For reading and comparing only: the choice is made in the decision bar, and the cards show which it is.
 
 function renderOptions() {
   const { options, recommendation } = state.req;
-  $('maxkey').textContent = String(Math.min(options.length, 9));
   $('options').replaceChildren(
-    ...options.map((o, i) => {
+    ...options.map((o) => {
       const fitPct = fit(o, state.req.criteria);
-      const inputId = `opt-${o.id}`;
-      const input = h('input', { type: 'radio', name: 'option', id: inputId, value: o.id, class: 'card-radio', onchange: () => select(o.id) });
+      const cardId = `opt-${o.id}`;
       return h(
         'article',
         {
           class: 'card',
           'data-id': o.id,
-          'aria-labelledby': `${inputId}-name`,
-          // clicking anywhere on the card selects it (the label and input handle themselves)
-          onclick: (e) => {
-            if (state.closed || e.target.closest('input, label, button, a')) return;
-            input.checked = true;
-            select(o.id);
-            input.focus();
-          },
+          'aria-labelledby': `${cardId}-name`,
         },
         h(
           'header',
           { class: 'card-top' },
-          input,
-          h('h3', { id: `${inputId}-name` }, h('label', { for: inputId }, o.name)),
+          h('h3', { id: `${cardId}-name` }, o.name),
+          h('span', { class: 'tag-choice', hidden: true }, 'Your choice'),
           revisionTag(o),
-          recommendation?.optionId === o.id ? h('span', { class: 'tag-rec' }, 'Recommended') : null,
-          i < 9 ? h('kbd', { class: 'card-key', title: `Press ${i + 1} to select` }, String(i + 1)) : null
+          recommendation?.optionId === o.id ? h('span', { class: 'tag-rec' }, 'Recommended') : null
         ),
         h('p', { class: 'summary' }, o.summary),
         h(
@@ -224,8 +212,8 @@ function renderOptions() {
           : h(
               'p',
               { class: 'fit', title: 'Weighted score across the comparison criteria' },
-              h('label', { for: `${inputId}-fit` }, 'Weighted fit'),
-              h('meter', { id: `${inputId}-fit`, class: 'fit-meter', min: '0', max: '100', value: String(fitPct) }, `${fitPct}%`),
+              h('label', { for: `${cardId}-fit` }, 'Weighted fit'),
+              h('meter', { id: `${cardId}-fit`, class: 'fit-meter', min: '0', max: '100', value: String(fitPct) }, `${fitPct}%`),
               h('span', { class: 'fit-val', 'aria-hidden': 'true' }, `${fitPct}%`)
             ),
         h(
@@ -268,11 +256,10 @@ function renderDiveStatus() {
 }
 
 
-// `fromBar`: the choice came from the decision bar (its list, or another tab: `remote`).
-function select(id, { fromBar = false, remote = false } = {}) {
+// The page follows the decision bar's choice (made here, or in another tab: `remote`).
+function select(id, { remote = false } = {}) {
   if (state.closed || (id && !optionById(id))) return;
   state.selected = id ?? null;
-  if (!fromBar) bar.select(state.selected);
   applySelection();
   if (!id) return renderTopologyTabs();
   if (optionById(id).topology) showView(id);
@@ -294,9 +281,7 @@ function applySelection() {
   for (const card of document.querySelectorAll('.card')) {
     const on = card.dataset.id === id;
     card.classList.toggle('is-selected', on);
-    const input = card.querySelector('.card-radio');
-    input.checked = on;
-    input.disabled = state.closed;
+    card.querySelector('.tag-choice').hidden = !on;
   }
   for (const cell of document.querySelectorAll('[data-col]')) cell.classList.toggle('col-sel', cell.dataset.col === id);
 }
@@ -632,21 +617,6 @@ function wireZoom() {
   new ResizeObserver(() => applyZoom()).observe(fig);
 }
 
-// ---------- keyboard ----------
-function wireKeys() {
-  document.addEventListener('keydown', (e) => {
-    if (state.closed || e.ctrlKey || e.metaKey || e.altKey) return;
-    const t = e.target;
-    if (t instanceof HTMLTextAreaElement || t instanceof HTMLInputElement) return;
-    const n = Number(e.key);
-    if (Number.isInteger(n) && n >= 1 && n <= Math.min(9, state.req.options.length)) {
-      const id = state.req.options[n - 1].id;
-      select(id);
-      document.querySelector(`.card[data-id="${CSS.escape(id)}"] .card-radio`)?.focus();
-    }
-  });
-}
-
 // ---------- status pill & polling ----------
 function renderStatus() {
   if (state.closed) return; // close() shows the final state
@@ -697,61 +667,14 @@ function homeExamples(req) {
   ].filter(Boolean);
 }
 
-// ---------- stop task ----------
-// Two clicks (no browser dialog): the first arms the button for a few seconds, the second stops.
-function wireStop() {
-  const btn = $('stop-btn');
-  let armTimer;
-  const disarm = () => {
-    clearTimeout(armTimer);
-    btn.classList.remove('armed');
-    $('stop-label').textContent = 'Stop task';
-  };
-  btn.hidden = false;
-  btn.addEventListener('click', async () => {
-    if (state.closed) return;
-    if (!btn.classList.contains('armed')) {
-      btn.classList.add('armed');
-      $('stop-label').textContent = 'Click again to stop';
-      armTimer = setTimeout(disarm, 4000);
-      return;
-    }
-    disarm();
-    btn.disabled = true;
-    $('stop-label').textContent = 'Stopping…';
-    try {
-      const r = await api('/stop', { method: 'POST', body: '{}' });
-      const j = await r.json().catch(() => ({}));
-      if (r.ok) return showStopped();
-      if (r.status === 409) return showClosed(j.status);
-      if (r.status === 404) return showClosed('expired');
-      throw new Error(j.error ?? `HTTP ${r.status}`);
-    } catch (e) {
-      if (e instanceof TypeError) return showClosed('gone'); // fetch found no server: reasonBoard has stopped
-      btn.disabled = false;
-      $('stop-label').textContent = 'Stop task';
-      showBanner('err', 'Could not stop the task.', String(e.message ?? e));
-    }
-  });
-}
-
-function showStopped() {
-  close('Stopped');
-  bar.close();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-  showBanner('warn', 'Task stopped.', 'The agent was told to stop working on this task and end its turn. You can close this tab.');
-}
-
 // ---------- end states ----------
 // `eyebrow`: what the label above the title says now ("Decision needed" while open).
 function close(eyebrow = 'Closed') {
   state.closed = true;
   document.body.classList.add('closed');
   state.timers.forEach(clearInterval);
-  $('stop-btn').hidden = true;
   showConnection('done', `${eyebrow} · you can close this tab`);
   document.querySelector('.eyebrow').textContent = eyebrow;
-  applySelection(); // disables the radio inputs
   panel?.close(); // the discussion stays readable, but read-only
 }
 

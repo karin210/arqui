@@ -40,7 +40,7 @@ browser's element picker works:
 - a click or <kbd>Enter</kbd> adds the element; dragging over text adds just that text;
   <kbd>Esc</kbd>, the button again or a click back in the panel stops without adding anything.
 
-While you point, clicks on the page do nothing else: no option gets selected, no link opens, the diagram
+While you point, clicks on the page do nothing else: no link opens, the diagram
 doesn't pan. Scrolling still works, and the highlight follows what is under the pointer.
 
 The discussion panel and the decision bar at the bottom are left out: there is nothing in them to ask

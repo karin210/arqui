@@ -1,8 +1,8 @@
 // reasonBoard deep-dive page: /d/<decisionId>/options/<optionId>
 // One tab per option. The page asks the agent for the deep dive on load, waits while it is
 // prepared, then renders it graphically. The decision bar at the bottom is the decision page's own
-// (ui/decision-bar.js): the developer can choose and confirm from here, and the choice follows them
-// between tabs. "Choose this option" picks the one this page is about.
+// (ui/decision-bar.js): the developer can choose and confirm (or stop the task) from here, and
+// the choice follows them between tabs.
 // SECURITY: all data was written by an LLM: text nodes only, never HTML, never style attributes.
 import { $, h, api, LEVEL, badge, fit, showBanner, showConnection, showAway, queuedHint, WAITING_TIP, setWorkspace, enhanceRefs, wireEditorPicker, watchPresence } from './shared.js';
 import { renderBlock } from './blocks.js';
@@ -32,11 +32,7 @@ async function boot() {
   }
   setWorkspace(data.workspace);
   wireEditorPicker($('editor-select'));
-  bar = createDecisionBar({ onSelect: renderChoose, onSent: () => stop('Decided'), onClosed: closed });
-  $('choose-btn').addEventListener('click', () => {
-    bar.select(optionId);
-    renderChoose();
-  });
+  bar = createDecisionBar({ onSent: () => stop('Decided'), onStopped: () => stop('Stopped'), onClosed: closed });
   panel = createPanel({ bar: bar.el, refresh: poll, onClosed: closed, examples: diveExamples });
   apply(data);
   if (state.closed) return;
@@ -94,7 +90,6 @@ function apply(data) {
     fitPct == null ? null : h('div', { class: 'badge lv-fit' }, h('dt', {}, 'Weighted fit'), h('dd', {}, `${fitPct}%`))
   );
   bar.setOptions(req.options);
-  renderChoose();
   panel?.update(data);
 
   const dive = (data.dives ?? []).find((x) => x.optionId === optionId);
@@ -229,16 +224,6 @@ function diveExamples(req) {
   ].filter(Boolean);
 }
 
-// ---------- choosing this option ----------
-// The bar's choice is shared by every page of the decision; this button picks the option of this page.
-function renderChoose() {
-  const btn = $('choose-btn');
-  const chosen = bar?.selected === optionId;
-  btn.textContent = chosen ? 'Your choice ✓' : 'Choose this option';
-  btn.classList.toggle('is-chosen', chosen);
-  btn.disabled = state.closed;
-}
-
 // ---------- end states ----------
 const CLOSED = {
   decided: ['The decision has been made.', 'This deep dive stays readable.'],
@@ -254,7 +239,6 @@ function stop(label = 'Closed') {
   state.timers.forEach(clearInterval);
   panel?.close(); // the discussion stays readable, but read-only
   showConnection('done', `${label} · you can close this tab`);
-  renderChoose();
 }
 
 function closed(status) {

@@ -25,8 +25,6 @@ The page reasonBoard opens in the browser. It follows your system's light or dar
     decision is closed.
   - A countdown after "waiting for you", only if a timeout is configured.
 - **Linked editor**: the editor that project references open (Zed, VS Code, Cursor, JetBrains IDEs…). The choice applies to every open reasonBoard tab. It only appears when the page has a reference that can be opened, and shows up as soon as one does (for example when a deep dive's files or an answer with a file path arrive).
-- **Stop task**: tells the agent to stop working on the whole task. It needs two clicks: the first turns it
-  red ("Click again to stop"), and it resets by itself after 4 seconds.
 
 ## Header
 
@@ -63,8 +61,9 @@ Each card shows:
 - pros (+) and cons (−);
 - a **Dive into →** link that opens the option in its own tab, with the deep dive's status next to it (*Preparing deep dive…*, *Deep dive ready*). See [Deep dive](deep-dive.md).
 
-Select a card by clicking it or pressing <kbd>1</kbd>–<kbd>6</kbd>. The cards are standard radio buttons, so <kbd>Tab</kbd> reaches the group and arrow keys move the selection. Selecting
-a card also highlights its column in the matrix and switches the diagram and the overview's tabs to that option.
+The cards are for reading and comparing: you choose in the [decision bar](#decision-bar). The card of the option
+chosen there is outlined and tagged *Your choice*, its column in the matrix is highlighted, and the diagram and the
+overview's tabs switch to it.
 
 ## Overview
 
@@ -75,7 +74,7 @@ the same as on the [deep-dive pages](deep-dive.md#what-the-page-shows):
 
 - a block can show **one thing for all options** (a cost chart with a series per option, a note);
 - or **one per option, as tabs** (with a *Today* tab when the agent sent the current state). The tabs
-  follow the option you select.
+  follow the option you choose in the decision bar.
 
 The comparison and the diagram below are part of the overview: the agent places them where they belong and
 names their sections. Without an overview they still come after the cards, comparison first.
@@ -157,7 +156,7 @@ options next to the conversation.
   one click puts a question in the message, unsent. The keys walk the page like the Elements panel:
   <kbd>←</kbd> parent, <kbd>→</kbd> child (back down the path you came up), <kbd>↑</kbd> <kbd>↓</kbd>
   previous and next, <kbd>Enter</kbd> adds, <kbd>Esc</kbd> cancels. While you point, clicks don't
-  select options or follow links. The panel and the decision bar are left out: over them the pointer looks
+  follow links. The panel and the decision bar are left out: over them the pointer looks
   and works as usual, so the button turns the picker off again. On narrow screens the panel steps aside until you're done.
 - **Ask for new UI.** Each message says which page you wrote it on (shown in the thread, e.g. "on the deep
   dive of *Migrate to jotai*"). A chart, diagram or table you ask for goes on that page; another option to
@@ -169,11 +168,15 @@ How answers, queueing and revisions work: [Discussion](discussion.md).
 
 ## Decision bar
 
-Pinned at the bottom of every page of the decision, the deep dives included, and tinted with the accent
-colour so it isn't mistaken for the discussion panel's message box beside it: your choice (a card click
-sets it, or pick from the list) and **Confirm decision**. The choice is shared by the decision's tabs, so
-you can pick on one page and confirm on another. See
-[Deciding from a deep dive](deep-dive.md#deciding-from-a-deep-dive).
+The final step, and the only place to finish. It's pinned at the bottom of every page of the decision, the deep
+dives included, and tinted with the accent colour so it isn't mistaken for the discussion panel's message box
+beside it. A line at its top says how to finish:
+
+- **Your choice**, then **Confirm decision**: pick an option from the list and send it to the agent. The choice is
+  shared by the decision's tabs, so you can pick on one page and confirm on another. See
+  [Deciding from a deep dive](deep-dive.md#deciding-from-a-deep-dive).
+- **Stop task**: tells the agent to stop working on the whole task, without choosing. It needs two clicks: the first
+  turns it red ("Click again to stop"), and it resets by itself after 4 seconds.
 
 If none of the options fit, tell the agent so in its chat: once you confirm, it closes the view without
 recording a choice. To drop the work altogether, use **Stop task**.
@@ -187,10 +190,12 @@ way, the last line is in bold: **You can close this tab and continue with the ag
 status pill says it too ("Decided · you can close this tab"), the label above the title changes from
 "Decision needed" to "Decided", the controls are disabled, and the discussion stays readable.
 
+**Stop task** ends the same way, with **Task stopped** in the bar.
+
 The agent also says it in its chat: one line that it got your decision and the view is closed (or that
 it stopped), before it carries on.
 
-Other endings show a banner at the top: **Task stopped**; **Decided in the terminal: *option*** (or
+Other endings show a banner at the top: **Decided in the terminal: *option*** (or
 **Dismissed in the terminal**) if you answered in the chat, with the card showing which option it was; and
 **reasonBoard has stopped** if the agent session that opened the page ended. The page notices that within a few
 seconds, or as soon as you try to send something, and tells you to give your answer in the agent's chat
