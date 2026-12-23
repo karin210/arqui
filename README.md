@@ -14,7 +14,8 @@ You need [Node.js](https://nodejs.org) 20 or later.
 npx reasonboard setup
 ```
 
-It finds your coding agents, shows what it would change and asks before changing anything. It covers Claude Code,
+It finds your coding agents, shows what it would change and asks before changing anything. Letting them use reasonBoard's tools
+without asking each time is a separate, optional question. `npx reasonboard uninstall` undoes it all. It covers Claude Code,
 Codex, Cursor, OpenCode, Antigravity CLI, Gemini CLI, Cline CLI and Zed. For VS Code and Windsurf, or to do it by hand, see
 [Register with other clients](docs/configuration.md#register-with-other-clients).
 

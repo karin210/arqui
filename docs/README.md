@@ -29,7 +29,7 @@ developer ──asks──▶ agent ──request_decision──▶ reasonBoard 
 | **Answer in the view or the chat** | The agent waits on the view while you decide, wherever you go meanwhile. To talk to it in its chat, press Esc (it tells you so before waiting). In the chat, your decision is confirmed before the view closes; anything else is answered, each reply ending with a line saying the view is paused, and the agent goes back to it when you say "continue". No call waits longer than 45 seconds, under any client's tool-call limit. |
 | **Your language** | The agent writes the view in the language you write to it in, and the page's own text follows (English and Spanish so far). See [Languages](languages.md). |
 | **Stop task** | One button tells the agent to stop working on the task entirely. |
-| **One-command setup** | `reasonboard setup` registers reasonBoard in the coding agents on your machine and lets them use its tools without asking each time, after one question. See [Configuration](configuration.md#set-up-your-agents). |
+| **One-command setup** | `reasonboard setup` registers reasonBoard in the coding agents on your machine, after asking. Allowing its tools is a separate, optional question, and `reasonboard uninstall` removes both. See [Configuration](configuration.md#set-up-your-agents). |
 | **Local and private** | Everything runs on `127.0.0.1`, behind a per-decision secret token and a strict security policy. |
 
 ## Documentation
@@ -50,7 +50,7 @@ developer ──asks──▶ agent ──request_decision──▶ reasonBoard 
 ## Quick start
 
 ```bash
-npx reasonboard setup   # registers reasonBoard in your coding agents and allows its tools, after asking
+npx reasonboard setup   # registers reasonBoard in your coding agents, after asking
 ```
 
 Then, in a new session of your agent (Claude Code, Codex, Antigravity, Cursor…) inside one of your projects:
@@ -71,5 +71,5 @@ See [Development](development.md#preview-mode).
 | Decision records (ADRs), written by the agent following the project's conventions | Done (see [Decision record](decision-view.md#decision-record)) |
 | Structured tool output | Planned, not in the beta: tool results are plain text for now |
 | The agent opens a view by itself when its answer compares engineering paths | Done (server instructions and the tool description; see [Configuration](configuration.md#when-the-agent-opens-a-view-by-itself)) |
-| Setup in eight coding agents with one command (`reasonboard setup`) | Done |
+| Setup in eight coding agents with one command (`reasonboard setup`), and out of them (`reasonboard uninstall`) | Done |
 | Packaging for `npx` | Done |

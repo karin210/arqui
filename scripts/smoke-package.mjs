@@ -35,9 +35,12 @@ const install = sh(`npm install --no-audit --no-fund "${tgz}"`, app);
 check('installs in an empty project', install.ok, install.out);
 
 const env = { HOME: home, USERPROFILE: home, CODEX_HOME: join(home, '.codex') };
-const setup = sh('npx --no-install reasonboard setup codex --yes', app, { ...env, npm_config_cache: join(dir, 'cache') });
+const setup = sh('npx --no-install reasonboard setup codex --yes --allow', app, { ...env, npm_config_cache: join(dir, 'cache') });
 const toml = setup.ok ? readFileSync(join(home, '.codex', 'config.toml'), 'utf8') : '';
 check('the reasonboard command runs setup', toml.includes('[mcp_servers.reasonboard]') && toml.includes('approve'), setup.out);
+
+const removed = sh('npx --no-install reasonboard uninstall codex --yes', app, { ...env, npm_config_cache: join(dir, 'cache') });
+check('...and uninstall', removed.ok && !readFileSync(join(home, '.codex', 'config.toml'), 'utf8').includes('reasonboard'), removed.out);
 
 const server = spawn(process.execPath, [join(app, 'node_modules', 'reasonboard', 'dist', 'index.js')], { stdio: ['pipe', 'pipe', 'ignore'] });
 const reply = await new Promise((resolve) => {

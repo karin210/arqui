@@ -45,11 +45,12 @@ src/index.ts  ── tools ──►  src/handoff.ts ──► src/http.ts ─�
 |---|---|
 | [`package.json`](../package.json) | Three dependencies only: the MCP server SDK, zod, and `jsonc-parser` (edits settings files without losing their comments). `build` runs `tsc`; `bin` points at `dist/index.js` |
 | [`tsconfig.json`](../tsconfig.json) | Compiles `src/` to `dist/` as ES modules |
-| [`src/index.ts:381`](../src/index.ts#L381) | The same file is the command line: `setup` and `allow` run and exit; with no argument, it's the server |
-| [`src/setup.ts:80`](../src/setup.ts#L80) | `setupCommand`: shows the plan (`planSetup`, L34), asks once, then `setup` (L50) registers and allows. `launchCommand` (L9) picks how agents start reasonBoard: this copy's path, or `npx` when run from it |
-| [`src/allow.ts:150`](../src/allow.ts#L150) | `AGENTS`: for each of the eight agents, how to find it, register reasonBoard in it and write the rule. `allow` (L282) applies the rule |
+| [`src/index.ts:381`](../src/index.ts#L381) | The same file is the command line: `setup`, `allow` and `uninstall` run and exit; with no argument, it's the server |
+| [`src/setup.ts:97`](../src/setup.ts#L97) | `setupCommand`: shows the plan (`planSetup`, L36), asks to register and, separately, to allow the tools, then `setup` (L53) does what was accepted. `launchCommand` (L9) picks how agents start reasonBoard: this copy's path, or `npx` when run from it |
+| [`src/allow.ts:241`](../src/allow.ts#L241) | `AGENTS`: for each of the eight agents, how to find it, register reasonBoard in it, write the rule, and take both out. `allow` (L417) applies the rule |
+| [`src/uninstall.ts:81`](../src/uninstall.ts#L81) | `uninstallCommand`: the reverse of `setup`. `planUninstall` (L22) looks for what is there, installed agent or not |
 | [Configuration](configuration.md) | The same by hand, e.g. `claude mcp add … npx -y reasonboard` |
-| [`src/index.ts:388`](../src/index.ts#L388) | `serveStdio(createServer)`: the agent starts reasonBoard as a child process and talks JSON-RPC over stdin/stdout |
+| [`src/index.ts:391`](../src/index.ts#L391) | `serveStdio(createServer)`: the agent starts reasonBoard as a child process and talks JSON-RPC over stdin/stdout |
 | [`src/index.ts:14`](../src/index.ts#L14) | Why there's never a `console.log`: stdout **is** the protocol. Logs go to stderr |
 | [`src/index.ts:55`](../src/index.ts#L55) | `INSTRUCTIONS`: when the agent opens a view by itself, sent as the MCP server instructions; the start of `request_decision`'s description repeats it for clients that only show tools |
 | [`src/index.ts:77`](../src/index.ts#L77) | `createServer()` registers the five tools: `get_block_catalog` (L81), `request_decision` (L96), `continue_decision` (L142), `wait_decision` (L159), `close_decision` (L178) |

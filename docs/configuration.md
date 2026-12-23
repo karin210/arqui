@@ -13,45 +13,69 @@ npx reasonboard setup
 
 There is nothing to clone or build, and your projects can be in any language: Node only runs the server.
 
-It finds the coding agents on this machine, shows what it would change, asks once, and then for each one:
+It finds the coding agents on this machine, shows what it would change, and asks two separate questions:
 
-1. **registers reasonBoard** for all your projects (an existing registration is kept as it is);
-2. **allows reasonBoard's tools**, so the agent doesn't ask before every call. See [why that matters](#allow-reasonboards-tools-once).
+1. **Register reasonBoard** for all your projects? (An existing registration is kept as it is.)
+2. **Allow reasonBoard's tools?** This one is optional. It shows the exact rule and the file it goes in for each agent. If you say no,
+   reasonBoard works the same, but the agent may ask you before each call: see [why that matters](#allow-reasonboards-tools-once).
 
 It covers Antigravity CLI, Claude Code, Codex, Cursor, Gemini CLI, Cline CLI, Zed and OpenCode. Comments and
 other settings in their files are kept, a file that doesn't parse is left alone, and running it again changes
 nothing. Then start a new session in each agent.
 
 ```
-reasonBoard can be set up in these agents:
+reasonBoard can be registered in these agents:
 
-  Claude Code  already registered, allow its tools
-  Codex        register reasonBoard, allow its tools
-  OpenCode     already registered, its tools are allowed
+  Claude Code  already registered
+  Codex        register reasonBoard
 
-With its tools allowed, an agent opens and updates the decision view without asking you each time.
-The rule covers only reasonBoard: everything else your agents do is asked as before.
+Register reasonBoard in these agents? [y/N] y
 
-Go ahead? [y/N]
+Optional: let them use reasonBoard's 5 tools without asking each time. It covers only reasonBoard's tools:
+everything else your agents do is asked as before. This is what would be added:
+
+  Claude Code  mcp__reasonboard__* in permissions.allow
+               /home/you/.claude/settings.json
+  Codex        default_tools_approval_mode = "approve" in [mcp_servers.reasonboard]
+               /home/you/.codex/config.toml
+
+Allow reasonBoard's tools? [y/N]
 ```
 
 | Option | Effect |
 |---|---|
 | `setup codex zed` | Only the agents you name: `antigravity`, `claude`, `codex`, `cursor`, `gemini`, `cline`, `zed`, `opencode` |
 | `--dry-run` | Show the changes and stop |
-| `--yes` | Don't ask (for scripts) |
-| `--no-allow` | Only register: the agents keep asking before each tool |
+| `--yes` | Don't ask (for scripts). Only registers, unless you add `--allow` |
+| `--allow` | Allow reasonBoard's tools too, without the second question |
+| `--no-allow` | Don't allow them, and skip the second question |
 
 Cursor gets a question of its own: the rule goes in a file whose list replaces the one in Cursor's settings.
 
 An agent counts as installed when its command is on the PATH or its settings folder exists. reasonBoard is registered
 as `npx -y reasonboard`.
 
-**To undo it**, remove the `reasonboard` server from the agent (`claude mcp remove --scope user reasonboard` in Claude Code,
-its entry in the settings file elsewhere) and the rule from [the table below](#allow-reasonboards-tools-once). reasonBoard
-has no command for it, and changes nothing else.
+**To undo it**, see [Uninstall](#uninstall).
 
 The sections below do the same by hand.
+
+## Uninstall
+
+```bash
+npx reasonboard uninstall
+```
+
+It shows what it will remove, asks, and takes out of each agent reasonBoard's registration and the rules that allow its tools,
+including ones you added by hand to the same lists. Everything else in those files stays, comments included, and so do the decision
+records in your projects. It takes agent names, `--dry-run` and `--yes`, like `setup`.
+
+What it leaves for you, and says so when it finds it:
+
+- **Registrations inside a project**, like a `.mcp.json`: it doesn't search your projects.
+- **A settings file that doesn't parse**, or a Codex entry written in a form it doesn't edit.
+
+If you installed the package globally, also run `npm uninstall -g reasonboard`. To remove only the rule and keep reasonBoard, delete
+it from the file in [the table below](#allow-reasonboards-tools-once).
 
 ## Register with Claude Code
 
@@ -172,8 +196,8 @@ Many clients ask before each MCP tool call. With reasonBoard that is a lot of pr
 agent calls `wait_decision` again every 45 seconds, and every answer or deep dive is a call too. The prompt
 appears in the client, not in the view, so the agent looks stuck until you go and approve it.
 
-Only you can allow the tools: a server can't do it for itself. `setup` does it, after asking. If you registered
-reasonBoard by hand, this adds only the rule, wherever reasonBoard is registered in your user settings:
+Only you can allow the tools: a server can't do it for itself. `setup` offers it as an optional question. If you said no there,
+or registered reasonBoard by hand, this adds only the rule, wherever reasonBoard is registered in your user settings:
 
 ```bash
 npx reasonboard allow

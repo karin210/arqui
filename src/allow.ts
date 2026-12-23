@@ -1,15 +1,16 @@
 // The coding agents reasonBoard knows how to set up: where each keeps its settings, how reasonBoard is registered
-// there, and the rule that lets it use reasonBoard's tools without asking before every call. `reasonboard allow` writes
-// the rule where reasonBoard is registered already; `reasonboard setup` (setup.ts) does both. The developer runs them: a
+// there, the rule that lets it use reasonBoard's tools without asking before every call, and how to take both out. `reasonboard
+// allow` writes the rule where reasonBoard is registered already; `reasonboard setup` (setup.ts) registers it and offers the
+// rule; `reasonboard uninstall` (uninstall.ts) removes both. The developer runs them: a
 // server must not approve itself, so nothing here runs when reasonBoard serves a client.
 // Edits keep the file's comments and everything else in it. A file that doesn't parse is left alone.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { applyEdits, modify, parse, type JSONPath, type ParseError } from 'jsonc-parser';
+import { applyEdits, createScanner, findNodeAtLocation, modify, parse, parseTree, SyntaxKind, type JSONPath, type ParseError } from 'jsonc-parser';
 
-const TOOLS = ['get_block_catalog', 'request_decision', 'continue_decision', 'wait_decision', 'close_decision'];
+export const TOOLS = ['get_block_catalog', 'request_decision', 'continue_decision', 'wait_decision', 'close_decision'];
 
 export interface Machine {
   home?: string;
@@ -56,7 +57,19 @@ interface Agent {
   register: (w: Where, l: Launch) => void;
   /** Is reasonBoard registered for the user? Project-level registrations aren't searched. */
   registered: (w: Where) => boolean;
+  /** The settings file the rule goes in. */
   file: (w: Where) => string;
+  /** What the rule says there, for the developer to read before accepting it. */
+  rule: string;
+  /** The settings file it is registered in. */
+  serverFile: (w: Where) => string;
+  unregister: {
+    present: (w: Where) => boolean; // throws when the file can't be read
+    remove: (w: Where) => void;
+    note?: (w: Where) => string | undefined; // what it can't remove
+  };
+  /** The rule file's text without reasonBoard's rules. Left out where the rule is part of the registration. */
+  disallow?: (text: string) => string;
   /** The file's new text (the same text: the rule is already there), or why it takes a manual step. */
   edit: (text: string, w: Where) => string | { manual: string };
 }
@@ -95,6 +108,32 @@ function set(text: string, path: JSONPath, value: unknown, isArrayInsertion = fa
   const formattingOptions = { insertSpaces: !/^\t/m.test(text), tabSize: /^ {4}\S/m.test(text) && !/^ {2}\S/m.test(text) ? 4 : 2, eol: text.includes('\r\n') ? '\r\n' : '\n' };
   return applyEdits(text, modify(text, path, value, { formattingOptions, isArrayInsertion }));
 }
+/**
+ * Take out the property or list item at `path`, with its comma. Comments around it stay. (jsonc-parser's own removal
+ * leaves invalid JSON behind for the last item of a list, and next to trailing commas.)
+ */
+export function remove(text: string, path: JSONPath): string {
+  const value = findNodeAtLocation(parseTree(text, [], PARSE)!, path);
+  if (!value) return text;
+  const node = typeof path.at(-1) === 'number' ? value : value.parent!;
+  const siblings = node.parent!.children!;
+  const i = siblings.indexOf(node);
+  const comma = (from: number) => {
+    const scan = createScanner(text, true);
+    scan.setPosition(from);
+    return scan.scan() === SyntaxKind.CommaToken ? scan.getTokenOffset() : -1;
+  };
+  let start = node.offset;
+  let end = start + node.length;
+  const after = comma(end);
+  if (after >= 0) end = after + 1;
+  if (after >= 0 && i < siblings.length - 1) return text.slice(0, start) + text.slice(end).replace(/^\s+/, ''); // the next one takes its place
+  // The last one: close the gap before it, unless that would pull what follows into a line comment.
+  if (/^\s*?(?:\n|$)/.test(text.slice(end)) || !/\n\s*$/.test(text.slice(0, start))) start = text.slice(0, start).trimEnd().length;
+  const prev = siblings[i - 1];
+  const before = after < 0 && prev ? comma(prev.offset + prev.length) : -1;
+  return (before < 0 ? text.slice(0, start) : text.slice(0, before) + text.slice(before + 1, start)) + text.slice(end);
+}
 const at = (o: any, path: JSONPath) => path.reduce<any>((v, k) => v?.[k], o);
 
 /** Add values to the list at `path`, creating it if needed. */
@@ -108,7 +147,15 @@ function addToList(text: string, path: JSONPath, values: string[]): string {
   return text;
 }
 
-const read = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8').replace(/^\uFEFF/, '') : '');
+/** Drop from the list at `path` the entries that only name reasonBoard, written by us or by hand. */
+function removeFromList(text: string, path: JSONPath, own: (entry: string) => boolean): string {
+  const list = at(parseJson(text), path);
+  if (!Array.isArray(list)) return text;
+  for (let i = list.length - 1; i >= 0; i--) if (typeof list[i] === 'string' && own(list[i])) text = remove(text, [...path, i]);
+  return text;
+}
+
+export const read = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8').replace(/^\uFEFF/, '') : '');
 function has(file: string, path: JSONPath): boolean {
   try {
     return at(parseJson(read(file)), path) !== undefined;
@@ -117,7 +164,7 @@ function has(file: string, path: JSONPath): boolean {
   }
 }
 
-function write(file: string, text: string): void {
+export function write(file: string, text: string): void {
   if (!file.endsWith('.toml')) parseJson(text); // never write a file its agent couldn't read
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, text);
@@ -130,6 +177,29 @@ function addServer(file: string, path: JSONPath, entry: unknown): void {
   write(file, set(text || '{}\n', [...path, 'reasonboard'], entry));
 }
 
+export const mentionsReasonBoard = (file: string) => {
+  try {
+    return /reasonboard/i.test(read(file));
+  } catch {
+    return true; // it exists and can't be read: worth saying
+  }
+};
+/** Unregister from a JSON settings file, wherever reasonBoard is among `paths`. */
+const jsonServer = (file: (w: Where) => string, ...paths: JSONPath[]) => {
+  const own = paths.map((p) => [...p, 'reasonboard']);
+  return {
+    serverFile: file,
+    unregister: {
+      present: (w: Where) => own.some((p) => at(parseJson(read(file(w))), p) !== undefined),
+      remove: (w: Where) => {
+        let text = read(file(w));
+        for (const p of own) if (at(parseJson(text), p) !== undefined) text = remove(text, p);
+        write(file(w), text);
+      },
+    },
+  };
+};
+
 // ---------- the agents ----------
 const antigravityMcp = (w: Where) => join(w.home, '.gemini', 'config', 'mcp_config.json');
 const cursorMcp = (w: Where) => join(w.home, '.cursor', 'mcp.json');
@@ -139,12 +209,33 @@ function openCodeFile(w: Where): string {
   return existsSync(jsonc) ? jsonc : join(dir, 'opencode.json');
 }
 const claudeDir = (w: Where) => w.env.CLAUDE_CONFIG_DIR || join(w.home, '.claude');
+const claudeJson = (w: Where) => join(w.env.CLAUDE_CONFIG_DIR || w.home, '.claude.json');
 const geminiFile = (w: Where) => join(w.home, '.gemini', 'settings.json');
 const clineFile = (w: Where) => w.env.CLINE_MCP_SETTINGS_PATH || join(w.home, '.cline', 'data', 'settings', 'cline_mcp_settings.json');
 const zedFile = (w: Where) =>
   w.platform === 'win32' ? join(w.env.APPDATA || join(w.home, 'AppData', 'Roaming'), 'Zed', 'settings.json') : join(w.home, '.config', 'zed', 'settings.json');
 const codexFile = (w: Where) => join(w.env.CODEX_HOME || join(w.home, '.codex'), 'config.toml');
 const CODEX_TABLE = /^[ \t]*\[[ \t]*mcp_servers[ \t]*\.[ \t]*(?:reasonboard|"reasonboard"|'reasonboard')[ \t]*\][ \t]*(?:#.*)?$/m;
+// Any table header, and the ones that are reasonBoard's: its table and the ones under it (env, tools...).
+const TOML_HEADER = /^[ \t]*\[{1,2}[ \t]*[A-Za-z0-9_"'-][^\r\n]*\][ \t]*(?:#.*)?$/gm;
+const CODEX_OWN = /^[ \t]*\[{1,2}[ \t]*mcp_servers[ \t]*\.[ \t]*(?:reasonboard|"reasonboard"|'reasonboard')[ \t]*[.\]]/;
+/** config.toml without reasonBoard's tables. Comments above the next table stay with it. */
+function removeCodexTables(text: string): string {
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  for (;;) {
+    const heads = [...text.matchAll(TOML_HEADER)];
+    const i = heads.findIndex((h) => CODEX_OWN.test(h[0]));
+    if (i < 0) return text;
+    const start = heads[i]!.index;
+    const section = text.slice(start, heads[i + 1]?.index);
+    if (/"""|'''/.test(section)) throw new Error('its entry has text on several lines, which reasonBoard does not edit: run "codex mcp remove reasonboard" instead');
+    const lines = section.split(/(?<=\n)/);
+    while (/^\s*(?:#.*)?$/.test(lines.at(-1)!.trimEnd())) lines.pop();
+    const before = text.slice(0, start).trimEnd();
+    const after = text.slice(start + lines.join('').length).replace(/^(?:[ \t]*\r?\n)+/, '');
+    text = !before ? after : after.trim() ? `${before}${eol}${eol}${after}` : `${before}${eol}`;
+  }
+}
 const NOT_IN_FILE = 'reasonBoard is not registered in this file: register it first';
 
 const AGENTS: Agent[] = [
@@ -155,7 +246,10 @@ const AGENTS: Agent[] = [
     registered: (w) => has(antigravityMcp(w), ['mcpServers', 'reasonboard']),
     // eager: otherwise the model sees only the tool's name, not when to use it
     register: (w, l) => addServer(antigravityMcp(w), ['mcpServers'], { ...l, tools: { request_decision: { eager: true } } }),
+    ...jsonServer(antigravityMcp, ['mcpServers']),
     file: (w) => join(w.home, '.gemini', 'antigravity-cli', 'settings.json'),
+    rule: 'mcp(reasonboard/*) in permissions.allow',
+    disallow: (t) => removeFromList(t, ['permissions', 'allow'], (e) => e.startsWith('mcp(reasonboard/')),
     edit: (t) => addToList(t, ['permissions', 'allow'], ['mcp(reasonboard/*)']),
   },
   {
@@ -168,15 +262,29 @@ const AGENTS: Agent[] = [
       if (!r.ok) throw new Error(`"claude mcp add" failed: ${r.out.slice(0, 300)}`);
     },
     registered: (w) => {
-      const file = w.env.CLAUDE_CONFIG_DIR ? join(w.env.CLAUDE_CONFIG_DIR, '.claude.json') : join(w.home, '.claude.json');
       try {
-        const c = parseJson(read(file));
+        const c = parseJson(read(claudeJson(w)));
         return !!c.mcpServers?.reasonboard || Object.values<any>(c.projects ?? {}).some((p) => p?.mcpServers?.reasonboard);
       } catch {
         return false;
       }
     },
+    serverFile: claudeJson,
+    unregister: {
+      present: (w) => !!parseJson(read(claudeJson(w))).mcpServers?.reasonboard,
+      remove: (w) => {
+        const r = w.run('claude', ['mcp', 'remove', '--scope', 'user', 'reasonboard']);
+        if (!r.ok) throw new Error(`"claude mcp remove --scope user reasonboard" failed: ${r.out.slice(0, 300)}`);
+      },
+      // The "local" scope belongs to a folder, and its command only works from inside it.
+      note: (w) => {
+        const projects = Object.entries<any>(parseJson(read(claudeJson(w))).projects ?? {}).filter(([, p]) => p?.mcpServers?.reasonboard).map(([dir]) => dir);
+        return projects.length ? `run "claude mcp remove --scope local reasonboard" in ${projects.join(', ')}` : undefined;
+      },
+    },
     file: (w) => join(claudeDir(w), 'settings.json'),
+    rule: 'mcp__reasonboard__* in permissions.allow',
+    disallow: (t) => removeFromList(t, ['permissions', 'allow'], (e) => e === 'mcp__reasonboard' || e.startsWith('mcp__reasonboard__')),
     edit: (t) => addToList(t, ['permissions', 'allow'], ['mcp__reasonboard__*']),
   },
   {
@@ -192,7 +300,14 @@ const AGENTS: Agent[] = [
       write(file, text.trim() ? `${text.replace(/\s*$/, '')}${eol}${eol}${table}` : table);
     },
     registered: (w) => CODEX_TABLE.test(read(codexFile(w))),
+    serverFile: codexFile,
+    unregister: {
+      present: (w) => removeCodexTables(read(codexFile(w))) !== read(codexFile(w)),
+      remove: (w) => write(codexFile(w), removeCodexTables(read(codexFile(w)))),
+      note: (w) => (/^[ \t]*(?:mcp_servers[ \t]*\.[ \t]*)?["']?reasonboard["']?[ \t]*[.=]/m.test(read(codexFile(w))) ? `run "codex mcp remove reasonboard": ${codexFile(w)} registers it in a form reasonBoard does not edit` : undefined),
+    },
     file: codexFile,
+    rule: 'default_tools_approval_mode = "approve" in [mcp_servers.reasonboard]',
     // TOML: one line in reasonBoard's own table. No parser needed, and the rest of the file isn't touched.
     edit: (t) => {
       const head = CODEX_TABLE.exec(t);
@@ -212,7 +327,14 @@ const AGENTS: Agent[] = [
     installed: (w) => onPath(w, 'cursor', 'cursor-agent') || existsSync(join(w.home, '.cursor')),
     registered: (w) => has(cursorMcp(w), ['mcpServers', 'reasonboard']),
     register: (w, l) => addServer(cursorMcp(w), ['mcpServers'], l),
+    ...jsonServer(cursorMcp, ['mcpServers']),
     file: (w) => join(w.home, '.cursor', 'permissions.json'),
+    rule: 'reasonboard:* in mcpAllowlist',
+    // An empty list would still replace the one in Cursor's settings: when only reasonBoard was in it, the list goes too.
+    disallow: (t) => {
+      const after = removeFromList(t, ['mcpAllowlist'], (e) => e.startsWith('reasonboard:'));
+      return after !== t && !parseJson(after).mcpAllowlist.length ? remove(after, ['mcpAllowlist']) : after;
+    },
     // The list in this file REPLACES the one kept in Cursor's settings: starting it could undo approvals.
     edit: (t, w) =>
       w.startCursorList || parseJson(t).mcpAllowlist !== undefined
@@ -225,7 +347,9 @@ const AGENTS: Agent[] = [
     installed: (w) => onPath(w, 'gemini'), // ~/.gemini alone may be Antigravity's
     register: (w, l) => addServer(geminiFile(w), ['mcpServers'], l),
     registered: (w) => has(geminiFile(w), ['mcpServers', 'reasonboard']),
+    ...jsonServer(geminiFile, ['mcpServers']),
     file: geminiFile,
+    rule: '"trust": true in mcpServers.reasonboard',
     edit: (t) => {
       const server = at(parseJson(t), ['mcpServers', 'reasonboard']);
       if (!server) return { manual: NOT_IN_FILE };
@@ -238,7 +362,9 @@ const AGENTS: Agent[] = [
     installed: (w) => onPath(w, 'cline') || existsSync(clineFile(w)),
     register: (w, l) => addServer(clineFile(w), ['mcpServers'], l),
     registered: (w) => has(clineFile(w), ['mcpServers', 'reasonboard']),
+    ...jsonServer(clineFile, ['mcpServers']),
     file: clineFile,
+    rule: 'the names of its 5 tools in mcpServers.reasonboard.autoApprove',
     edit: (t) => (at(parseJson(t), ['mcpServers', 'reasonboard']) ? addToList(t, ['mcpServers', 'reasonboard', 'autoApprove'], TOOLS) : { manual: NOT_IN_FILE }),
   },
   {
@@ -247,7 +373,14 @@ const AGENTS: Agent[] = [
     installed: (w) => onPath(w, 'zed', 'zeditor') || existsSync(zedFile(w)),
     register: (w, l) => addServer(zedFile(w), ['context_servers'], { ...l, env: {} }),
     registered: (w) => has(zedFile(w), ['context_servers', 'reasonboard']),
+    ...jsonServer(zedFile, ['context_servers']),
     file: zedFile,
+    rule: '"allow" for each of its 5 tools in agent.tool_permissions.tools',
+    disallow: (t) => {
+      const path = ['agent', 'tool_permissions', 'tools'];
+      for (const key of Object.keys(at(parseJson(t), path) ?? {})) if (key.startsWith('mcp:reasonboard:')) t = remove(t, [...path, key]);
+      return t;
+    },
     edit: (t) => {
       for (const tool of TOOLS) {
         const path = ['agent', 'tool_permissions', 'tools', `mcp:reasonboard:${tool}`, 'default'];
@@ -268,7 +401,9 @@ const AGENTS: Agent[] = [
       const entry = { type: 'local', command: [l.command, ...l.args] };
       addServer(file, v2 ? ['mcp', 'servers'] : ['mcp'], v2 ? entry : { ...entry, enabled: true });
     },
+    ...jsonServer(openCodeFile, ['mcp'], ['mcp', 'servers']),
     file: openCodeFile,
+    rule: 'none: it allows tools by default',
     // It allows tools by default, so there is no rule to add.
     edit: (t) => {
       const c = parseJson(t);

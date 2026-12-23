@@ -71,10 +71,11 @@ Every string in a decision was written by an LLM, which can be influenced by wha
 
 ## Agent settings
 
-`reasonboard setup` and `reasonboard allow` (`src/setup.ts`, `src/allow.ts`) edit the settings of your coding agents: they
-register reasonBoard, and add the rule that stops the agents asking before reasonBoard's tools. It's the only code in reasonBoard
+`reasonboard setup`, `reasonboard allow` and `reasonboard uninstall` (`src/setup.ts`, `src/allow.ts`, `src/uninstall.ts`) edit the
+settings of your coding agents: they register reasonBoard, add the rule that stops the agents asking before reasonBoard's tools, and
+remove both. It's the only code in reasonBoard
 that writes outside its own folder, and it runs only when someone types the command. `setup` shows the changes
-and asks first: the MCP server never does it, no tool can trigger it, and no agent-sent text reaches it. The rule names
+and asks first, with a separate question for the rule, which is optional (`--yes` alone doesn't add it): the MCP server never does it, no tool can trigger it, and no agent-sent text reaches it. The rule names
 reasonBoard's tools and nothing else. A file that doesn't parse is left as it is. What the rule gives up is described in
 [Allow reasonBoard's tools once](configuration.md#allow-reasonboards-tools-once).
 

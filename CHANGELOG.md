@@ -8,6 +8,10 @@
 - **Record decision:** a switch in the decision bar turns the record off for that decision, and folds the reason's box away.
 - **Asks before building:** if your choice changes what the project has today, the agent asks in its chat before it starts.
 - **Recommendation:** the agent's recommendation stands out in blue, as does the **Recommended** tag on its option.
+- **Setup asks about permissions separately:** `reasonboard setup` first asks to register reasonBoard, then, as an optional question, to
+  allow its tools, showing the exact rule and file for each agent. **Changed:** `--yes` now only registers; add `--allow` to allow the
+  tools too.
+- **`reasonboard uninstall`:** removes reasonBoard's registration and rules from your agents, after asking, and nothing else.
 
 ## 0.1.0-beta.3 (2026-12-22)
 

@@ -114,8 +114,9 @@ While a decision is open, the agent is in one of three states:
 | `src/schema.ts` | zod schemas: the decision request, submissions, developer messages, `continue_decision` input |
 | `src/blocks.ts` | The deep-dive block catalog: each kind's schema and the spec the agent is sent, the page structure, validation |
 | `src/common.ts` | Shared schema pieces: ids, change marks, graph checks, project paths |
-| `src/allow.ts` | The coding agents reasonBoard can set up: how reasonBoard is registered in each, and the "don't ask for reasonBoard's tools" rule. `reasonboard allow` adds the rule. Only runs from the command line |
-| `src/setup.ts` | `reasonboard setup`: registers reasonBoard and adds the rule in every agent found, after one question |
+| `src/allow.ts` | The coding agents reasonBoard can set up: how reasonBoard is registered in each, and the "don't ask for reasonBoard's tools" rule. `reasonboard allow` adds the rule. Also how to take both out. Only runs from the command line |
+| `src/setup.ts` | `reasonboard setup`: registers reasonBoard in every agent found and, if you accept a second question, adds the rule |
+| `src/uninstall.ts` | `reasonboard uninstall`: removes the registration and the rules from every agent, after asking |
 | `src/store.ts` | In-memory decisions, threads, outcomes, limits, waiting logic, revisions |
 | `src/record.ts` | What the agent is told after a decision: how to record it in the project, what the view showed, and to ask before building |
 | `src/handoff.ts` | Opens the decision, opens the browser, heartbeats, `continueDecision` rules |

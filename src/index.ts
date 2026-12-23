@@ -377,13 +377,16 @@ function describe(d: PendingDecision, outcome: WaitResult): string {
   }
 }
 
-// `setup` and `allow` are run by the developer in a terminal, not by an MCP client: stdout is theirs to read.
+// `setup`, `allow` and `uninstall` are run by the developer in a terminal, not by an MCP client: stdout is theirs to read.
 if (process.argv[2] === 'setup') {
   const { setupCommand } = await import('./setup.js');
   process.exitCode = await setupCommand(process.argv.slice(3));
 } else if (process.argv[2] === 'allow') {
   const { allowCommand } = await import('./allow.js');
   process.exitCode = allowCommand(process.argv.slice(3));
+} else if (process.argv[2] === 'uninstall') {
+  const { uninstallCommand } = await import('./uninstall.js');
+  process.exitCode = await uninstallCommand(process.argv.slice(3));
 } else {
   void serveStdio(createServer);
   console.error('reasonboard MCP server running on stdio');
