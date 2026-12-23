@@ -216,8 +216,8 @@ Once you choose, in the view or in the chat, the agent is told to document the d
 
 - **Where:** wherever your project keeps its decision records, with their naming, numbering and template. If the agent finds
   no convention, it writes a Markdown file in the documentation folder (usually `docs/`), and creates `docs/` if there is none.
-- **Why:** your reason comes first, highlighted and in your own words, and the agent develops it for your project.
-  Without a reason, the decision is recorded all the same: the record says so and explains the choice from the comparison.
+- **Why:** the agent builds the reasoning on what you wrote and develops it for your project, without quoting you or saying it came
+  from you. If you left it empty, the record explains the choice from the comparison and doesn't mention that there was no reason.
 - **The rest, in short:** the other criteria that weighed most, the trade-offs you accepted, and why not the other options.
 - **Revisiting a decision:** the old record isn't rewritten. The agent writes a new one, marks the old one as superseded and links
   them, unless your project does it another way.

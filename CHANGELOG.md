@@ -4,7 +4,7 @@
 
 - **Why, if you like:** the decision bar has an optional text box for your reason, to the left of your choice.
 - **Decision records (ADRs):** once you choose, the agent documents the decision in your project, following its conventions, or as a
-  Markdown file in `docs/` if it has none. It highlights your reason, develops it, and sums up the other criteria that weighed most.
+  Markdown file in `docs/` if it has none. It builds the reasoning on what you wrote, without quoting you, and sums up the other criteria that weighed most.
 - **Record decision:** a switch in the decision bar turns the record off for that decision, and folds the reason's box away.
 - **Asks before building:** if your choice changes what the project has today, the agent asks in its chat before it starts.
 - **Recommendation:** the agent's recommendation stands out in blue, as does the **Recommended** tag on its option.

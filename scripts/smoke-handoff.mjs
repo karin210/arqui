@@ -68,9 +68,10 @@ const check = (name, ok, extra = '') => {
   const chosen = payload.options.find((o) => o.id === 'jotai');
   const top = [...payload.criteria].sort((a, b) => (b.weight ?? 3) - (a.weight ?? 3))[0];
   check('record: project, conventions and the docs/ fallback', text.includes(decision.projectRoot) && text.includes("project's conventions") && text.includes('create docs/'));
-  check('record: develop the reason, not only transcribe it', text.includes("don't stop at transcribing it"));
+  check('record: built on the reason, without quoting or attributing it', text.includes('do not quote it') && text.includes('Never "the user/developer chose"') && !text.includes('blockquote'));
   check('record: the pros, cons and top criterion shown in the view', text.includes(chosen.pros[0]) && text.includes(chosen.cons[0]) && text.includes(`- ${top.name} (importance`), text);
-  check('record: without a reason, none is invented', recordInstructions(decision, { ...outcome, rationale: undefined }).includes('never invent a reason'));
+  const bare = recordInstructions(decision, { ...outcome, rationale: undefined });
+  check('record: without a reason, still recorded, and the record does not mention it', bare.startsWith('RECORD THE DECISION') && bare.includes('do not mention in the record that none was given'));
   check('outcome decided with the option, from the view',
     outcome.status === 'decided' && outcome.optionId === 'jotai' && outcome.via === 'view', JSON.stringify(outcome));
   check('status is decided afterwards', (await http('GET', `/api/decisions/${info.id}`, { token: info.token })).json?.status === 'decided');

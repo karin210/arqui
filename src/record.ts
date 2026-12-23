@@ -57,16 +57,16 @@ export function recordInstructions(d: PendingDecision, outcome: Extract<Outcome,
   if (outcome.record === false)
     return 'NO DECISION RECORD: the developer turned it off for this decision. Do not write an ADR or any other document about it, and do not offer to.';
   const why = outcome.rationale
-    ? "- Why: lead with the developer's reason, highlighted (a blockquote, say) and in their own words. It may be very short, so don't stop at " +
-      'transcribing it: develop it in a few sentences, with what it means in this project and what in the comparison supports it. ' +
-      'Keep their words apart from what you add, and attribute to them nothing they did not say.'
-    : '- Why: the developer gave no reason, which is optional: record the decision all the same. Say so in a few words and explain the choice from the comparison; never invent a reason for them.';
+    ? "- Why: build the reasoning on the developer's reason above: make it the main argument, developed for this project with what in the comparison supports it. " +
+      'It is input for you, not text for the record: write it in your own words, and do not quote it or say that it came from the developer.'
+    : '- Why: explain the choice from the comparison. The developer added no reason, which is optional: record the decision all the same, and do not mention in the record that none was given.';
   return [
     `RECORD THE DECISION in the project (${d.projectRoot}), right away and without asking, unless you already did or they asked in chat not to have one:`,
     "- Where and how: follow the project's conventions. Look for existing decision records (ADRs) and for what its agent instructions, " +
       'contributing guide or docs say about documenting decisions, and match their place, naming, numbering, template, language and index. ' +
       'If you find no convention, write one Markdown file in its documentation folder (usually docs/); if there is none, create docs/.',
     why,
+    '- Voice: a neutral record of what the project decided and why, as its team would write it. Never "the user/developer chose", "their reason" or anything about this view or conversation.',
     '- Then a compact summary of the other criteria that weighed most, for and against, including the main trade-off accepted. ' +
       "Select, don't copy the whole comparison. Name the options not chosen and, in a line each, why not.",
     d.threads.length ? '- Include what the discussion in the view settled, if it affected the choice.' : '',

@@ -325,7 +325,7 @@ function describeChoice(d: PendingDecision, outcome: Extract<Outcome, { status: 
     outcome.via === 'chat'
       ? `Recorded: the developer chose ${name} in chat. The decision view is closed.`
       : `The developer chose ${name} in the decision view, which is now closed. Start your reply with one short line saying you got it, e.g. "Got your decision: ${opt?.name ?? outcome.optionId}. The decision view is closed.", then ${outcome.record === false ? 'ask before building' : 'record the decision and ask before building'}, as below.`,
-    outcome.rationale ? `Their reason, in their own words:\n<developer-reason>\n${outcome.rationale}\n</developer-reason>` : '',
+    outcome.rationale ? `Their reason (for you to build on, not to quote):\n<developer-reason>\n${outcome.rationale}\n</developer-reason>` : '',
     d.threads.length ? `${d.threads.length} discussion topic(s) were held.` : '',
     recordInstructions(d, outcome),
     CONFIRM_BEFORE_BUILDING,
