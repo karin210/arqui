@@ -107,7 +107,8 @@ graph per option keeps the payload small: in a real session, the diagrams were 4
 - Two **built-ins** can be placed, each alone in its section: `{ "kind": "comparison" }` (the criteria
   matrix) and `{ "kind": "diagram" }` (the topology). The section title becomes their heading. A comparison
   that isn't placed comes after the agent's sections. A diagram that isn't placed is shown only when the agent sent
-  no section below the cards: it picks what shows the difference best, often a small code snippet before and after.
+  no section below the cards: it leads with the visual for what you need to understand to choose. How data moves (state, caching,
+  events): a graph per option, following the same action. What it's like to write: code per option, never setup code. How much: numbers.
 - Sections go **below the option cards**. A section with `"placement": "before"` goes **above** them: it
   is for what applies whatever the developer picks (prerequisites, setup, warnings), so its blocks use
   `data` only (no `perOption`) and it can't hold a built-in. Comparisons always come after the cards. The

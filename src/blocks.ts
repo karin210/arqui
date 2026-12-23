@@ -430,16 +430,22 @@ export function parseBlockData(kind: string, data: unknown): unknown {
 
 // ---------- what the agent is told, only when it needs it ----------
 
-/** The visuals fit the answer: without this, agents send a diagram for every decision. */
+/**
+ * The visuals fit the answer. Without this, agents send a diagram for every decision; told to look at what changes
+ * in the code, they send a snippet for every decision. So they start from what the developer has to understand.
+ */
 const PICK_VISUALS =
-  'Pick what makes THIS difference easiest to see; a diagram is not the default. The code the developer writes changes (API, syntax, pattern, config, query): ' +
-  'code, the same small piece of this project before and after (about 5-20 lines; in the overview use perOption, so the options compare). ' +
-  'Numbers change: metrics or chart. Order of calls: sequence. Files move: tree. Data shapes: entities. ' +
-  'Only when boxes or connections between parts change: graph or diagram. A few changed lines often say more than a diagram.';
+  'First ask what the developer must UNDERSTAND to choose between these options, then lead with the visual that shows it. Neither a diagram nor code is the default. ' +
+  'How data or control moves (state, caching, events, rendering, jobs): graph, one per option with perOption, all following the SAME real action of this project ' +
+  'from its trigger to its effect (e.g. add to cart > store > what re-renders), so the tabs differ only where the options do. ' +
+  'What it is like to write (API, syntax, query, config): code, the same small piece of this project per option (about 5-20 lines). ' +
+  'Who calls whom, and when: sequence. How much: metrics or chart. Where files go: tree. Data shapes: entities. Which parts exist or connect: graph or diagram. ' +
+  'Code must show the part that differs in daily use, never installation or setup boilerplate (creating a store, a provider, a client): it looks alike in every option.';
 
 /** Which blocks tend to explain which kind of decision. A hint, not a rule. */
 const ARCHETYPES = [
-  'library/framework adoption: code (the same piece before and after), metrics (size, speed), risks, files, graph (only if the dependencies or the state flow change)',
+  'state management, data fetching, caching, events, reactivity: graph per option (the same action through each), then metrics (re-renders, size), code (reading and updating, only if writing it differs too)',
+  'other library/framework adoption: code (the same piece in each option), metrics (size, speed), risks, files, graph (only if the dependencies change)',
   'repo layout, monorepo, build: tree, graph (build/CI pipeline), metrics (build time), table (ownership), timeline',
   'services, infra, deployment, cloud: graph (topology), sequence (request path), metrics or chart (latency, cost at scale), risks',
   'databases, data models, migrations: entities, graph (data flow), steps (migration runbook), metrics, risks',

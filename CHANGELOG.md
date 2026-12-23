@@ -8,6 +8,8 @@
 - **Record decision:** a switch in the decision bar turns the record off for that decision, and folds the reason's box away.
 - **Asks before building:** if your choice changes what the project has today, the agent asks in its chat before it starts.
 - **Recommendation:** the agent's recommendation stands out in blue, as does the **Recommended** tag on its option.
+- **Visuals that explain the choice:** the agent starts from what you need to understand to choose. For state managers, caching or events it
+  leads with a data-flow graph per option, following the same action through each, instead of a snippet of the setup code.
 - **Setup asks about permissions separately:** `reasonboard setup` first asks to register reasonBoard, then, as an optional question, to
   allow its tools, showing the exact rule and file for each agent. **Changed:** `--yes` now only registers; add `--allow` to allow the
   tools too.
