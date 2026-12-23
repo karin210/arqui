@@ -321,7 +321,7 @@ h2 { font-size: 18px; letter-spacing: -0.01em; }
 .choice-select option { background: var(--panel); color: var(--ink); font-size: 14px; font-weight: 500; } /* the open list keeps the page's colors */
 .bar-choice:not(:has(option[value=""]:checked)) .bar-label { font-size: 12px; color: var(--ink); }
 .bar-choice:not(:has(option[value=""]:checked)) .bar-label::before { content: "✓ " / ""; }
-.choice-dock:has(select:focus) { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+.choice-dock.choice-dock:has(select:focus) { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
 .bar-actions { display: flex; justify-content: flex-end; gap: 14px; }
 .bar-error { grid-column: 1 / -1; margin: 0; color: var(--bad); font-size: 13px; }
 /* After sending the decision or stopping the task: the bar turns into what happened (ui/decision-bar.js receipt). */
@@ -368,6 +368,9 @@ h2 { font-size: 18px; letter-spacing: -0.01em; }
   flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 9px 10px 16px;
   border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer;
 }
+/* The focus ring goes around the whole frame: around the button alone it would cut through, before the "?". */
+:is(.dock, .disc-dock) > :is(button, select):focus-visible { outline: none; }
+:is(.dock, .disc-dock):has(> :is(button, select):focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .dock > select + .help-link { margin-left: 6px; }
 .dock > button:disabled { opacity: 0.55; cursor: not-allowed; }
 .dock:has(> .help-link[hidden]) { padding: 0; }

@@ -9,6 +9,7 @@
 - **Visuals that fit the decision:** the page no longer ends with a diagram every time. The agent picks what shows the
   difference best, often a small code snippet before and after for each option.
 - **Discussion panel:** it slides in and out, and the page moves with it (at once if your system asks for reduced motion).
+- **Focus outline:** it goes around the whole control, instead of cutting it before its **?**.
 - **Fixed:** picking something on the page to add to a discussion message failed, and nothing was added.
 
 ## 0.1.0-beta.2 (2026-12-22)
