@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-beta.3 (2026-12-22)
 
 - **Link in the chat:** the agent writes the decision view's link in its chat as soon as it opens, so you can get back to
   the page if you close its tab.
