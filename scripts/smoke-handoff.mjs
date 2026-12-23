@@ -62,6 +62,7 @@ const check = (name, ok, extra = '') => {
   const r = await post(info, 'submit', { optionId: 'jotai', rationale: '  because atoms  ' });
   check('submit -> 200', r.status === 200, r.text);
   const { outcome, decision } = await s.run;
+  check('the record is on unless turned off', outcome.record === undefined);
   check('the reason arrives trimmed', outcome.rationale === 'because atoms', JSON.stringify(outcome));
   const text = recordInstructions(decision, outcome);
   const chosen = payload.options.find((o) => o.id === 'jotai');
@@ -124,11 +125,14 @@ const check = (name, ok, extra = '') => {
   check('cancelled call -> away (detached), not settled', outcome.status === 'away' && outcome.reason === 'detached', JSON.stringify(outcome));
   const st = (await http('GET', `/api/decisions/${info.id}`, { token: info.token })).json;
   check('still pending, shown as agent away', st.status === 'pending' && st.agentAway === true && st.agentWaiting === false);
-  const click = await post(info, 'submit', { optionId: 'jotai', rationale: '   ' });
+  check('a record setting that is not true or false -> 400', (await post(info, 'submit', { optionId: 'jotai', record: 'no' })).status === 400);
+  const click = await post(info, 'submit', { optionId: 'jotai', rationale: '   ', record: false });
   check('click after the cancel still records the choice, and says the agent is not listening', click.status === 200 && click.json?.agentListening === false, click.text);
   const w = await waitDecision(info.id);
   check('wait_decision then returns the choice at once', w.ok && w.outcome.status === 'decided' && w.outcome.via === 'view');
   check('a blank reason counts as none', w.ok && w.outcome.rationale === undefined);
+  const off = recordInstructions(w.decision, w.outcome);
+  check('the record turned off: the agent is told not to write one', w.outcome.record === false && off.startsWith('NO DECISION RECORD') && !off.includes('RECORD THE DECISION'), off);
 }
 {
   const ac = new AbortController();

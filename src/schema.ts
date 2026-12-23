@@ -189,6 +189,7 @@ export const DecisionRequest = z
 export const DecisionSubmission = z.object({
   optionId: Id,
   rationale: z.string().trim().max(2000).optional(), // why, in their own words: optional in the decision bar
+  record: z.boolean().optional(), // false: they turned the decision record off
 });
 
 // The browser asks for a deep dive of one option.

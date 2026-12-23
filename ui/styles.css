@@ -1,7 +1,8 @@
 /* reasonBoard decision view */
 /* The identity is the website's (its src/styles/app.css and docs/design-decisions.md): flat surfaces, clear lines,
    small corners, navy neutrals. Orange marks what is chosen or clickable: --accent for fills and lines,
-   --accent-text for words, --accent-ink for words on an --accent fill. Its fonts are served from here (ui/fonts). */
+   --accent-text for words, --accent-ink for words on an --accent fill. Blue (--rec) is only the agent's recommendation:
+   not orange, since it is never chosen for the developer. Its fonts are served from here (ui/fonts). */
 @font-face { font-family: "Inter Variable"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("/assets/fonts/inter-latin-ext-wght-normal.woff2") format("woff2"); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF; }
 @font-face { font-family: "Inter Variable"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("/assets/fonts/inter-latin-wght-normal.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 @font-face { font-family: "JetBrains Mono Variable"; font-style: normal; font-weight: 100 800; font-display: swap; src: url("/assets/fonts/jetbrains-mono-latin-ext-wght-normal.woff2") format("woff2"); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF; }
@@ -23,8 +24,9 @@
   --accent-soft: #fdeee5;
   --band: #1d232e;
   --band-ink: #eef1f5;
-  --band-muted: #b9c1ce;
-  --band-line: #1d232e;
+  --rec: #1f57d6;
+  --rec-ink: #ffffff;
+  --rec-soft: #eaf1ff;
   --good: #1b7434;
   --good-soft: #e6f5ea;
   --mid: #7d5800;
@@ -53,7 +55,8 @@
     --accent-ink: #12161e;
     --accent-soft: #33201a;
     --band: #2c3443;
-    --band-line: #55607a;
+    --rec: #2f66e8;
+    --rec-soft: #14233f;
     --good: #5fd27a;
     --good-soft: #162b20;
     --mid: #f0c650;
@@ -137,11 +140,11 @@ h2 { font-size: 18px; letter-spacing: -0.01em; }
 .banner .banner-detail { margin-top: 2px; font-weight: 400; color: var(--muted); }
 
 /* ---------- recommendation ---------- */
-.rec { margin-top: 22px; max-width: 78ch; overflow: hidden; border-radius: var(--radius); background: var(--panel); border: 1.5px solid var(--band-line); }
-.rec-head { display: flex; align-items: flex-start; gap: 12px; padding: 16px 20px; background: var(--band); color: var(--band-ink); }
+.rec { margin-top: 22px; max-width: 78ch; overflow: hidden; border-radius: var(--radius); background: var(--rec-soft); border: 2px solid var(--rec); }
+.rec-head { display: flex; align-items: flex-start; gap: 12px; padding: 16px 20px; background: var(--rec); color: var(--rec-ink); }
 .rec-icon { flex: none; width: 26px; height: 26px; fill: currentColor; }
 .rec-head > div { min-width: 0; }
-.rec-label { margin: 0; font-size: 13px; font-weight: 700; color: var(--band-muted); }
+.rec-label { margin: 0; font-size: 13px; font-weight: 700; color: inherit; }
 .rec-choice { margin: 4px 0 0; font-size: 21px; line-height: 1.3; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: break-word; }
 .rec-body { margin: 0; padding: 16px 20px 18px; font-size: 17px; line-height: 1.55; color: var(--ink); overflow-wrap: break-word; }
 .rec-body code { background: color-mix(in srgb, var(--ink) 10%, transparent); }
@@ -162,7 +165,7 @@ h2 { font-size: 18px; letter-spacing: -0.01em; }
 .card.is-selected { border-color: var(--accent); background: var(--accent-soft); }
 .card-top { display: flex; align-items: flex-start; gap: 10px; }
 .card-top h3 { font-size: 16px; flex: 1; }
-.tag-rec { font-size: 12px; font-weight: 600; color: var(--ink); border: 1px solid var(--line-strong); padding: 1px 7px; border-radius: var(--radius-xs); white-space: nowrap; }
+.tag-rec { font-size: 12px; font-weight: 600; color: var(--rec-ink); background: var(--rec); border: 1px solid var(--rec); padding: 1px 7px; border-radius: var(--radius-xs); white-space: nowrap; }
 .tag-choice { font-size: 12px; font-weight: 600; color: var(--accent-ink); background: var(--accent); padding: 2px 7px; border-radius: var(--radius-xs); white-space: nowrap; }
 .tag-choice::before { content: "✓ " / ""; }
 .summary { margin: 0; color: var(--muted); }
@@ -299,23 +302,50 @@ h2 { font-size: 18px; letter-spacing: -0.01em; }
   border-top: 1.5px solid var(--frame); container-type: inline-size;
 }
 .bar .bar-label { color: var(--muted); }
-/* What to do, then the controls that finish: why (optional), the choice, and on its right Stop task and Submit decision. */
-.bar-inner { max-width: 1180px; margin: 0 auto; padding: 14px 24px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px 16px; align-items: end; }
-/* Little room (a narrow window, or the discussion panel open beside it): the reason gets its own row. */
+/* What to do, then the controls that finish: the decision record's switch, why (optional), the choice, and on its right
+   Stop task and Submit decision. The space between columns is in the items' margins, not a gap, so the reason can fold
+   away to nothing when the switch is off. */
+.bar-inner { max-width: 1180px; margin: 0 auto; padding: 14px 24px; display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; transition: grid-template-columns 0.24s ease-out; }
+.bar-why, .bar-choice, .bar-actions { margin: 10px 0 0 16px; }
+.bar-record { margin-top: 10px; }
+@container not (max-width: 900px) {
+  .bar-inner:has(.record-switch:not(:checked)) { grid-template-columns: auto minmax(0, 0fr) minmax(0, 1fr) auto; }
+}
+/* Little room (a narrow window, or the discussion panel open beside it): the switch and the reason get their own rows. */
 @container (max-width: 900px) {
   .bar-inner { grid-template-columns: minmax(0, 1fr) auto; }
-  .bar-why { grid-column: 1 / -1; }
+  .bar-record, .bar-why { grid-column: 1 / -1; }
+  .bar-record { justify-self: start; grid-auto-flow: column; align-items: center; gap: 10px; }
+  .bar-record .record-switch { margin: 0; }
+  .bar-why, .bar-choice { margin-left: 0; }
 }
 .bar-help { grid-column: 1 / -1; margin: 0; font-size: 14px; }
 .bar-help-step { color: var(--accent-text); }
-.bar-choice { margin: 0; display: grid; min-width: 0; }
+.bar-choice { display: grid; min-width: 0; }
 .bar-label { font-size: 12px; font-weight: 600; color: var(--faint); }
-.bar-why { display: grid; min-width: 0; }
+.bar-record { display: grid; justify-items: start; cursor: pointer; white-space: nowrap; }
+.record-switch {
+  appearance: none; position: relative; width: 38px; height: 22px; margin: 11px 0; border-radius: 11px; cursor: pointer;
+  border: 1px solid var(--line-strong); background: var(--bg); transition: background 0.15s, border-color 0.15s;
+}
+.record-switch::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--muted); transition: transform 0.15s, background 0.15s;
+}
+.record-switch:checked { background: var(--accent); border-color: var(--accent); }
+.record-switch:checked::after { transform: translateX(16px); background: var(--accent-ink); }
+.record-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.record-switch:disabled { opacity: 0.45; cursor: not-allowed; }
+/* Folds in both directions: its column narrows (wide bar) and its row closes, so the bar's height follows. Hidden at the
+   end, which also takes the box out of the tab order. */
+.bar-why { display: grid; grid-template-rows: minmax(0, 1fr); min-width: 0; transition: grid-template-rows 0.24s ease-out, margin 0.24s ease-out, opacity 0.24s ease-out, visibility 0.24s; }
+.bar-why-in { min-width: 0; min-height: 0; overflow: hidden; }
+.bar-inner:has(.record-switch:not(:checked)) .bar-why { grid-template-rows: minmax(0, 0fr); margin-top: 0; margin-left: 0; opacity: 0; visibility: hidden; }
 .why-input {
-  width: 100%; margin-top: 3px; padding: 8px 10px; resize: vertical; min-height: 40px; max-height: 160px;
+  display: block; width: 100%; margin-top: 3px; padding: 8px 10px; resize: vertical; min-height: 40px; max-height: 160px;
   border: 1px solid var(--line-strong); border-radius: var(--radius-s); background: var(--bg); color: var(--ink); font: inherit; font-size: 14px;
 }
-.why-input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+.why-input:focus { outline: 2px solid var(--accent); outline-offset: -2px; border-color: transparent; } /* inside: the fold clips */
 .choice-dock {
   min-width: 0; margin-top: 3px; border-radius: var(--radius-s); border: 1px solid var(--line-strong); background: var(--bg); color: var(--ink);
 }
@@ -334,7 +364,7 @@ h2 { font-size: 18px; letter-spacing: -0.01em; }
 .bar-choice:not(:has(option[value=""]:checked)) .bar-label::before { content: "✓ " / ""; }
 .choice-dock.choice-dock:has(select:focus) { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
 .bar-actions { display: flex; justify-content: flex-end; gap: 14px; }
-.bar-error { grid-column: 1 / -1; margin: 0; color: var(--bad); font-size: 13px; }
+.bar-error { grid-column: 1 / -1; margin: 10px 0 0; color: var(--bad); font-size: 13px; }
 /* After sending the decision or stopping the task: the bar turns into what happened (ui/decision-bar.js receipt). */
 .bar-done { max-width: 1180px; margin: 0 auto; padding: 16px 24px; display: flex; align-items: center; gap: 14px; outline: none; }
 .bar-done-icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-weight: 700; font-size: 18px; }
@@ -801,7 +831,8 @@ body.closed .card:not(.is-selected) { opacity: 0.6; }
   .topbar .crumb { display: none; } /* the line above the title says it too */
   .wrap { padding: 24px 16px 300px; }
   h1 { font-size: 23px; }
-  .bar-inner { grid-template-columns: 1fr; gap: 10px; padding: 12px 16px; }
+  .bar-inner { grid-template-columns: 1fr; padding: 12px 16px; }
+  .bar-actions { margin-left: 0; }
   .bar-actions .btn { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) {

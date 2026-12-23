@@ -1,7 +1,7 @@
 // reasonBoard decision bar: the same at the bottom of every page of a decision (the decision page and each
 // deep dive), and the only place where the developer finishes: they choose an option and send it to the
 // agent, or stop the task, from whichever page they are on.
-// The choice, and the optional reason for it, are shared by the decision's tabs (localStorage, per
+// The choice, the optional reason for it, and whether to record the decision are shared by the decision's tabs (localStorage, per
 // decision), so what is picked or written on one page shows on the others.
 // SECURITY: option names were written by an LLM: text nodes only (h()), never HTML.
 import { h, s, api, decisionId, withHelp } from './shared.js';
@@ -32,6 +32,8 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onStopped, onCl
   let busy = false; // sending the decision, or stopping the task
 
   const choice = h('select', { id: 'choice', class: 'choice-select', 'aria-labelledby': 'choice-label', 'aria-describedby': 'bar-help' });
+  // Off: the agent writes no decision record, so there is no use for the reason and its box folds away (CSS, from :checked).
+  const record = h('input', { type: 'checkbox', role: 'switch', id: 'record', class: 'record-switch', checked: true });
   const why = h('textarea', { id: 'why', class: 'why-input', rows: 2, maxlength: 2000, placeholder: tr('bar.why.placeholder') });
   const confirm = h('button', { type: 'submit', id: 'confirm', disabled: true }, tr('bar.confirm'));
   const stopLabel = h('span', {}, tr('bar.stop'));
@@ -55,7 +57,8 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onStopped, onCl
     'div',
     { class: 'bar-inner' },
     help,
-    h('div', { class: 'bar-why' }, h('label', { class: 'bar-label', for: 'why' }, tr('bar.why')), why),
+    h('label', { class: 'bar-record', title: tr('bar.record.tip') }, h('span', { class: 'bar-label' }, tr('bar.record')), record),
+    h('div', { class: 'bar-why' }, h('div', { class: 'bar-why-in' }, h('label', { class: 'bar-label', for: 'why' }, tr('bar.why')), why)),
     h('div', { class: 'bar-choice' }, h('span', { class: 'bar-label', id: 'choice-label' }, tr('bar.choice')), withHelp(choice, 'choice', 'choice-dock')),
     h('div', { class: 'bar-actions' }, withHelp(stopBtn, 'stop', 'btn btn-stop'), withHelp(confirm, 'confirm', 'btn btn-primary')),
     error
@@ -75,7 +78,7 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onStopped, onCl
   };
   const save = () => {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ optionId: selected, why: why.value }));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ optionId: selected, why: why.value, record: record.checked }));
     } catch {
       /* private mode or full: the choice just stays on this page */
     }
@@ -84,6 +87,7 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onStopped, onCl
     if (e.key !== STORE_KEY || e.newValue == null || closed) return;
     const s = load();
     why.value = s.why ?? '';
+    record.checked = s.record !== false;
     if ((s.optionId ?? null) === selected) return;
     set(s.optionId ?? null);
     onSelect(selected, { remote: true });
@@ -101,6 +105,7 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onStopped, onCl
     onSelect(selected, { remote: false });
   });
   why.addEventListener('input', save);
+  record.addEventListener('change', save);
   el.addEventListener('submit', (e) => {
     e.preventDefault();
     if (selected) send();
@@ -112,11 +117,11 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onStopped, onCl
     disarm();
     setBusy(true);
     confirm.textContent = tr('bar.sending');
-    const r = await post('/submit', { optionId: selected, rationale: why.value }, 'bar.error.send');
+    const r = await post('/submit', record.checked ? { optionId: selected, rationale: why.value } : { optionId: selected, record: false }, 'bar.error.send');
     confirm.textContent = tr('bar.confirm');
     if (!r) return;
     const name = options.find((o) => o.id === selected)?.name ?? selected;
-    finish(onSent, tr(r.listening ? 'bar.sent' : 'bar.saved', { option: name }), r.listening ? tr('bar.sent.detail') : PAUSED());
+    finish(onSent, tr(r.listening ? 'bar.sent' : 'bar.saved', { option: name }), r.listening ? tr(record.checked ? 'bar.sent.detail' : 'bar.sent.detail.norecord') : PAUSED());
   }
 
   // Two clicks (no browser dialog): the first arms the button for a few seconds, the second stops.
@@ -163,7 +168,7 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onStopped, onCl
   function setBusy(on) {
     busy = on;
     confirm.disabled = on || !selected;
-    choice.disabled = why.disabled = stopBtn.disabled = on;
+    choice.disabled = why.disabled = record.disabled = stopBtn.disabled = on;
   }
 
   function finish(closePage, title, detail) {
@@ -216,6 +221,7 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onStopped, onCl
       if (first) {
         const s = load();
         why.value = s.why ?? '';
+        record.checked = s.record !== false;
         set(s.optionId ?? null);
       } else set(selected);
       if (!closed) el.hidden = false;

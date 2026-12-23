@@ -41,15 +41,28 @@ function shownInView(d: PendingDecision, optionId: string): string {
     .join('\n');
 }
 
+/**
+ * Choosing an option is not permission to build it: the agent asks first whenever the choice changes the project.
+ * Only the agent can tell whether it does (it read the code), so the rule covers both cases.
+ */
+export const CONFIRM_BEFORE_BUILDING =
+  'ASK BEFORE BUILDING. If the chosen option differs in any way from what the project has today, do not start implementing it: no code or ' +
+  'configuration changes, installs or migrations. Say in a line or two what you would change first, ask the developer ' +
+  'whether to start, and end your turn (after writing the record, if one is due). Start only after they say yes in the chat. Their choice, their reason, a yes to closing the view, or ' +
+  'an earlier request to build it do not count as that yes. Only if the choice keeps the project as it is today is there nothing to ask: ' +
+  'carry on with the rest of the task, if any. If you are not sure, ask.';
+
 /** The instructions for recording a decision, with the developer's reasons and what the view showed. */
 export function recordInstructions(d: PendingDecision, outcome: Extract<Outcome, { status: 'decided' }>): string {
+  if (outcome.record === false)
+    return 'NO DECISION RECORD: the developer turned it off for this decision. Do not write an ADR or any other document about it, and do not offer to.';
   const why = outcome.rationale
     ? "- Why: lead with the developer's reason, highlighted (a blockquote, say) and in their own words. It may be very short, so don't stop at " +
       'transcribing it: develop it in a few sentences, with what it means in this project and what in the comparison supports it. ' +
       'Keep their words apart from what you add, and attribute to them nothing they did not say.'
     : '- Why: the developer gave no reason, which is optional: record the decision all the same. Say so in a few words and explain the choice from the comparison; never invent a reason for them.';
   return [
-    `RECORD THE DECISION in the project (${d.projectRoot}), before you carry on with the task, unless you already did:`,
+    `RECORD THE DECISION in the project (${d.projectRoot}), right away and without asking, unless you already did or they asked in chat not to have one:`,
     "- Where and how: follow the project's conventions. Look for existing decision records (ADRs) and for what its agent instructions, " +
       'contributing guide or docs say about documenting decisions, and match their place, naming, numbering, template, language and index. ' +
       'If you find no convention, write one Markdown file in its documentation folder (usually docs/); if there is none, create docs/.',

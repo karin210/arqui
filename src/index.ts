@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { McpServer } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
-import { recordInstructions } from './record.js';
+import { CONFIRM_BEFORE_BUILDING, recordInstructions } from './record.js';
 import { CloseDecision, ContinueDecision, DecisionRequest, WaitDecision } from './schema.js';
 import type { Outcome, PendingDecision, Question, QuestionResult, WaitResult } from './store.js';
 import { archetypesText, catalogText, DIVE_SHOWS, fullCatalogText, MAX_DIVE_BLOCKS, NO_TIME_ESTIMATES, STREAM_DIVES } from './blocks.js';
@@ -324,10 +324,11 @@ function describeChoice(d: PendingDecision, outcome: Extract<Outcome, { status: 
   return [
     outcome.via === 'chat'
       ? `Recorded: the developer chose ${name} in chat. The decision view is closed.`
-      : `The developer chose ${name} in the decision view, which is now closed. Start your reply with one short line saying you got it, e.g. "Got your decision: ${opt?.name ?? outcome.optionId}. The decision view is closed.", then record the decision as below and carry on.`,
+      : `The developer chose ${name} in the decision view, which is now closed. Start your reply with one short line saying you got it, e.g. "Got your decision: ${opt?.name ?? outcome.optionId}. The decision view is closed.", then ${outcome.record === false ? 'ask before building' : 'record the decision and ask before building'}, as below.`,
     outcome.rationale ? `Their reason, in their own words:\n<developer-reason>\n${outcome.rationale}\n</developer-reason>` : '',
     d.threads.length ? `${d.threads.length} discussion topic(s) were held.` : '',
     recordInstructions(d, outcome),
+    CONFIRM_BEFORE_BUILDING,
   ]
     .filter(Boolean)
     .join('\n');

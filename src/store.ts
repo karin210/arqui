@@ -25,7 +25,7 @@ export const MAX_SUGGESTION_REQUESTS = 20; // guardrail: context picks the agent
 // (recorded by close_decision after they confirmed it).
 export type Via = 'view' | 'chat';
 export type Outcome =
-  | { status: 'decided'; optionId: string; rationale?: string; decidedAt: number; via: Via; developerWords?: string }
+  | { status: 'decided'; optionId: string; rationale?: string; record?: false; decidedAt: number; via: Via; developerWords?: string }
   | { status: 'cancelled'; via: 'chat'; developerWords?: string } // the developer declined to choose, in the agent's chat
   | { status: 'stopped' } // the developer stopped the whole task ("Stop task")
   | { status: 'timeout' }; // only if REASONBOARD_TIMEOUT_MS is set

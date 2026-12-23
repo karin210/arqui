@@ -46,7 +46,7 @@ The decision title (always a sentence, never a question) and its context. The co
 blocks. Long context collapses, fading out at the bottom of the box, behind **Show full context** (below the
 box) so the options stay on the first screen.
 
-The agent's **recommendation** appears as a callout with a highlighted header naming the option, in a column
+The agent's **recommendation** appears as a blue callout naming the option (its card has a **Recommended** tag in the same blue), in a column
 beside the title and context (below them on narrow screens). It's never preselected.
 
 ## Project references
@@ -197,6 +197,8 @@ The final step, and the only place to finish. It's pinned at the bottom of every
 dives included, and tinted so it isn't mistaken for the discussion panel's message box
 beside it. A line at its top says how to finish:
 
+- **Record decision**: on by default. Turn it off and the agent writes no [decision record](#decision-record) for this decision; the
+  **Why?** box folds away, and what you wrote there comes back if you turn it on again. It applies to this decision only.
 - **Why? (optional)**: your reason, as short as you like (up to 2,000 characters). It goes to the agent with your choice, for
   the [decision record](#decision-record), and is shared by the decision's tabs too.
 - **Your choice**, then **Submit decision**: pick an option from the list and send it to the agent. The choice is
@@ -210,8 +212,7 @@ recording a choice. To drop the work altogether, use **Stop task**.
 
 ## Decision record
 
-Once you choose, in the view or in the chat, the agent is told to document the decision (an ADR) in your project before it
-carries on:
+Once you choose, in the view or in the chat, the agent is told to document the decision (an ADR) in your project right away:
 
 - **Where:** wherever your project keeps its decision records, with their naming, numbering and template. If the agent finds
   no convention, it writes a Markdown file in the documentation folder (usually `docs/`), and creates `docs/` if there is none.
@@ -221,14 +222,26 @@ carries on:
 - **Revisiting a decision:** the old record isn't rewritten. The agent writes a new one, marks the old one as superseded and links
   them, unless your project does it another way.
 
+With **Record decision** off in the bar, nothing is recorded. If you decide in the chat instead of the view, tell the agent there
+that you don't want a record: the switch only counts when you submit from the view.
+
 If you end without choosing (**Stop task**, or declining in the chat), nothing is recorded.
 
 reasonBoard itself writes no files: the agent does, with its usual permissions.
 
+## Before building
+
+Submitting a decision doesn't start the work. If the option you chose is different from what your project has today, the agent
+writes the record (unless you turned it off), says what it would change first, and asks in its chat whether to start. It changes no code, configuration or
+dependencies until you say yes there. If you chose to keep things as they are, there is nothing to build, so it doesn't ask.
+
+This is an instruction to the agent, like the rest of what reasonBoard sends it: your agent's own permissions still apply.
+
 ## After it closes
 
 When you confirm, the decision bar turns into the answer, right where you clicked: **Decision sent:
-*option*** and "The agent has it and is carrying on." If the agent wasn't waiting on the page (after Esc,
+*option*** and "The agent has it. It documents the decision, and asks you in its chat before changing your project" (without the
+part about documenting it if you turned the record off). If the agent wasn't waiting on the page (after Esc,
 say), it's **Decision saved: *option*** and a line saying to say **continue** to it in your terminal. Either
 way, the last line is in bold: **You can close this tab and continue with the agent in your terminal.** The
 status pill says it too ("Decided · you can close this tab"), the label above the title changes from
@@ -237,7 +250,8 @@ status pill says it too ("Decided · you can close this tab"), the label above t
 **Stop task** ends the same way, with **Task stopped** in the bar.
 
 The agent also says it in its chat: one line that it got your decision and the view is closed (or that
-it stopped), before it carries on.
+it stopped). Then it writes the [decision record](#decision-record) and, if your choice changes the project,
+[asks before building](#before-building).
 
 Other endings show a banner at the top: **Decided in the terminal: *option*** (or
 **Dismissed in the terminal**) if you answered in the chat, with the card showing which option it was; and
