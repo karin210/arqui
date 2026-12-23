@@ -10,6 +10,7 @@ process.env.REASONBOARD_NO_OPEN = '1';
 process.env.REASONBOARD_REWAIT_MS = '300'; // how long the agent's next call may take before the page says so
 process.env.REASONBOARD_BUSY_MS = '300';
 const { runDecision, continueDecision, waitDecision, closeDecision } = await import('../dist/handoff.js');
+const { recordInstructions } = await import('../dist/record.js');
 const { getOrigin, stopServer } = await import('../dist/http.js');
 
 const payload = JSON.parse(readFileSync(new URL('../examples/zustand-to-jotai.json', import.meta.url), 'utf8'));
@@ -57,9 +58,18 @@ const check = (name, ok, extra = '') => {
   const info = await s.ready;
   const st = await http('GET', `/api/decisions/${info.id}`, { token: info.token });
   check('status is pending before the click', st.json?.status === 'pending');
-  const r = await post(info, 'submit', { optionId: 'jotai' });
+  check('a reason over 2000 characters -> 400', (await post(info, 'submit', { optionId: 'jotai', rationale: 'x'.repeat(2001) })).status === 400);
+  const r = await post(info, 'submit', { optionId: 'jotai', rationale: '  because atoms  ' });
   check('submit -> 200', r.status === 200, r.text);
-  const { outcome } = await s.run;
+  const { outcome, decision } = await s.run;
+  check('the reason arrives trimmed', outcome.rationale === 'because atoms', JSON.stringify(outcome));
+  const text = recordInstructions(decision, outcome);
+  const chosen = payload.options.find((o) => o.id === 'jotai');
+  const top = [...payload.criteria].sort((a, b) => (b.weight ?? 3) - (a.weight ?? 3))[0];
+  check('record: project, conventions and the docs/ fallback', text.includes(decision.projectRoot) && text.includes("project's conventions") && text.includes('create docs/'));
+  check('record: develop the reason, not only transcribe it', text.includes("don't stop at transcribing it"));
+  check('record: the pros, cons and top criterion shown in the view', text.includes(chosen.pros[0]) && text.includes(chosen.cons[0]) && text.includes(`- ${top.name} (importance`), text);
+  check('record: without a reason, none is invented', recordInstructions(decision, { ...outcome, rationale: undefined }).includes('never invent a reason'));
   check('outcome decided with the option, from the view',
     outcome.status === 'decided' && outcome.optionId === 'jotai' && outcome.via === 'view', JSON.stringify(outcome));
   check('status is decided afterwards', (await http('GET', `/api/decisions/${info.id}`, { token: info.token })).json?.status === 'decided');
@@ -114,10 +124,11 @@ const check = (name, ok, extra = '') => {
   check('cancelled call -> away (detached), not settled', outcome.status === 'away' && outcome.reason === 'detached', JSON.stringify(outcome));
   const st = (await http('GET', `/api/decisions/${info.id}`, { token: info.token })).json;
   check('still pending, shown as agent away', st.status === 'pending' && st.agentAway === true && st.agentWaiting === false);
-  const click = await post(info, 'submit', { optionId: 'jotai' });
+  const click = await post(info, 'submit', { optionId: 'jotai', rationale: '   ' });
   check('click after the cancel still records the choice, and says the agent is not listening', click.status === 200 && click.json?.agentListening === false, click.text);
   const w = await waitDecision(info.id);
   check('wait_decision then returns the choice at once', w.ok && w.outcome.status === 'decided' && w.outcome.via === 'view');
+  check('a blank reason counts as none', w.ok && w.outcome.rationale === undefined);
 }
 {
   const ac = new AbortController();

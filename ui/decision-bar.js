@@ -1,8 +1,8 @@
 // reasonBoard decision bar: the same at the bottom of every page of a decision (the decision page and each
 // deep dive), and the only place where the developer finishes: they choose an option and send it to the
 // agent, or stop the task, from whichever page they are on.
-// The choice is shared by the decision's tabs (localStorage, per decision), so picking on one page
-// shows on the others.
+// The choice, and the optional reason for it, are shared by the decision's tabs (localStorage, per
+// decision), so what is picked or written on one page shows on the others.
 // SECURITY: option names were written by an LLM: text nodes only (h()), never HTML.
 import { h, s, api, decisionId, withHelp } from './shared.js';
 import { tr, rich, serverText } from './i18n.js';
@@ -32,6 +32,7 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onStopped, onCl
   let busy = false; // sending the decision, or stopping the task
 
   const choice = h('select', { id: 'choice', class: 'choice-select', 'aria-labelledby': 'choice-label', 'aria-describedby': 'bar-help' });
+  const why = h('textarea', { id: 'why', class: 'why-input', rows: 2, maxlength: 2000, placeholder: tr('bar.why.placeholder') });
   const confirm = h('button', { type: 'submit', id: 'confirm', disabled: true }, tr('bar.confirm'));
   const stopLabel = h('span', {}, tr('bar.stop'));
   const stopBtn = h(
@@ -54,6 +55,7 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onStopped, onCl
     'div',
     { class: 'bar-inner' },
     help,
+    h('div', { class: 'bar-why' }, h('label', { class: 'bar-label', for: 'why' }, tr('bar.why')), why),
     h('div', { class: 'bar-choice' }, h('span', { class: 'bar-label', id: 'choice-label' }, tr('bar.choice')), withHelp(choice, 'choice', 'choice-dock')),
     h('div', { class: 'bar-actions' }, withHelp(stopBtn, 'stop', 'btn btn-stop'), withHelp(confirm, 'confirm', 'btn btn-primary')),
     error
@@ -73,7 +75,7 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onStopped, onCl
   };
   const save = () => {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ optionId: selected }));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ optionId: selected, why: why.value }));
     } catch {
       /* private mode or full: the choice just stays on this page */
     }
@@ -81,6 +83,7 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onStopped, onCl
   window.addEventListener('storage', (e) => {
     if (e.key !== STORE_KEY || e.newValue == null || closed) return;
     const s = load();
+    why.value = s.why ?? '';
     if ((s.optionId ?? null) === selected) return;
     set(s.optionId ?? null);
     onSelect(selected, { remote: true });
@@ -97,6 +100,7 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onStopped, onCl
     save();
     onSelect(selected, { remote: false });
   });
+  why.addEventListener('input', save);
   el.addEventListener('submit', (e) => {
     e.preventDefault();
     if (selected) send();
@@ -108,7 +112,7 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onStopped, onCl
     disarm();
     setBusy(true);
     confirm.textContent = tr('bar.sending');
-    const r = await post('/submit', { optionId: selected }, 'bar.error.send');
+    const r = await post('/submit', { optionId: selected, rationale: why.value }, 'bar.error.send');
     confirm.textContent = tr('bar.confirm');
     if (!r) return;
     const name = options.find((o) => o.id === selected)?.name ?? selected;
@@ -159,7 +163,7 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onStopped, onCl
   function setBusy(on) {
     busy = on;
     confirm.disabled = on || !selected;
-    choice.disabled = stopBtn.disabled = on;
+    choice.disabled = why.disabled = stopBtn.disabled = on;
   }
 
   function finish(closePage, title, detail) {
@@ -210,7 +214,9 @@ export function createDecisionBar({ onSelect = () => {}, onSent, onStopped, onCl
       options = opts;
       choice.replaceChildren(h('option', { value: '' }, tr('bar.select')), ...opts.map((o, i) => h('option', { value: o.id }, `${i + 1}. ${o.name}`)));
       if (first) {
-        set(load().optionId ?? null);
+        const s = load();
+        why.value = s.why ?? '';
+        set(s.optionId ?? null);
       } else set(selected);
       if (!closed) el.hidden = false;
     },

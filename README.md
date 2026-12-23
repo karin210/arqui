@@ -28,6 +28,7 @@ options in reasonBoard".
 ## What you get
 
 - **You decide.** The agent's recommendation is shown, never preselected.
+- **On record.** Add why you chose it, if you like. The agent develops your reason and documents the decision (an ADR) following your project's conventions, or in `docs/`.
 - **Discussion.** Ask questions next to the options. The agent can read your code, revise the options or add new ones.
 - **Deep dives.** Open any option in its own tab, with diagrams, data models, code and risks.
 - **Your language.** Ask in Spanish and the whole view is in Spanish, buttons included.
@@ -41,7 +42,7 @@ This is a beta: the tools and settings may still change between versions.
 - The view's own buttons and labels are in English and Spanish. In other languages the agent's text is in yours, and
   the rest in English. [Adding a language](docs/languages.md#adding-a-language) takes one file.
 - Node.js 20 or later is required, whatever language your project is in.
-- The decision goes back to the agent, but isn't saved as a document (ADR) yet.
+- The decision record (ADR) is written by your agent, not by reasonBoard: check it like any other change it makes.
 - Over plain SSH, or without a desktop, the page doesn't open by itself: see
   [Remote machines](docs/configuration.md#macos-linux-wsl-and-remote-machines).
 - On WSL, links to project files don't open an editor on Windows yet.

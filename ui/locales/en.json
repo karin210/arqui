@@ -105,6 +105,8 @@
   "bar.help": {"text": "{step} choose an option here, then click {confirm} to send it to the agent and finish. To end the task without choosing, click {stop}.", "note": "{step} is bar.step; {confirm} and {stop} are the names of the two buttons"},
   "bar.step": {"text": "Final step:", "note": "Start of bar.help, in bold"},
   "bar.choice": {"text": "Your choice"},
+  "bar.why": {"text": "Why? (optional)", "note": "Label of the text box beside the choice: the developer's reason for it"},
+  "bar.why.placeholder": {"text": "Your reason, in a few words. The agent develops it when it records the decision."},
   "bar.select": {"text": "Select an option"},
   "bar.confirm": {"text": "Submit decision", "note": "Main button: sends the chosen option to the agent. Must read as final. Max ~24 characters"},
   "bar.sending": {"text": "Sending…"},

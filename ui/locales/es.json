@@ -105,6 +105,8 @@
   "bar.help": "{step} elige una opción aquí y haz clic en {confirm} para enviársela al agente y terminar. Para terminar la tarea sin elegir, haz clic en {stop}.",
   "bar.step": "Último paso:",
   "bar.choice": "Tu elección",
+  "bar.why": "¿Por qué? (opcional)",
+  "bar.why.placeholder": "Tu razón, en pocas palabras. El agente la desarrolla al documentar la decisión.",
   "bar.select": "Selecciona una opción",
   "bar.confirm": "Enviar decisión",
   "bar.sending": "Enviando…",

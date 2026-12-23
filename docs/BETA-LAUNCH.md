@@ -71,8 +71,8 @@ Steps 4, 5 and 7 can follow during the beta.
 
 ## 6. Clean up before release
 
-- [x] Remove the "(ADR generation arrives in the next step.)" line from the tool result. ADRs stay planned in
-      `docs/README.md`.
+- [x] Remove the "(ADR generation arrives in the next step.)" line from the tool result. ADRs came
+      later: the agent writes them (`src/record.ts`).
 - [x] Delete the stray `request_decision_args.json` at the root.
 - [x] Add a `LICENSE` file (ISC).
 - [x] Add a `CHANGELOG`. Set the date of 0.1.0-beta.1 when it is released.

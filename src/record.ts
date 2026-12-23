@@ -1,0 +1,67 @@
+import type { Outcome, PendingDecision } from './store.js';
+
+// What the agent is told once the developer has chosen: write the decision down in the project (an ADR).
+// reasonBoard writes no files itself. The agent does, because only it can follow the project's conventions.
+// This travels in the "decided" result only, so it costs no tokens before there is a decision.
+
+const TOP_CRITERIA = 5;
+
+/** The decision as the view last showed it (revisions applied): the agent's own copy may be outdated or summarized away. */
+function shownInView(d: PendingDecision, optionId: string): string {
+  const { options, criteria, recommendation } = d.request;
+  const chosen = options.find((o) => o.id === optionId);
+  if (!chosen) return '';
+  const others = options.filter((o) => o.id !== optionId);
+  const scoreOf = (o: (typeof options)[number], criterionId: string) => o.scores.find((s) => s.criterionId === criterionId);
+  const scores = [...criteria]
+    .sort((a, b) => b.weight - a.weight)
+    .slice(0, TOP_CRITERIA)
+    .map((c) => {
+      const own = scoreOf(chosen, c.id);
+      if (!own) return '';
+      const rest = others.flatMap((o) => {
+        const s = scoreOf(o, c.id);
+        return s ? [`${o.name} ${s.score}`] : [];
+      });
+      return `- ${c.name} (importance ${c.weight}/5): chosen ${own.score}/5${own.note ? ` (${own.note})` : ''}${rest.length ? `; ${rest.join(', ')}` : ''}`;
+    })
+    .filter(Boolean);
+  const recommended = options.find((o) => o.id === recommendation?.optionId);
+  return [
+    `Decision: ${d.request.title}`,
+    `Chosen: ${chosen.name}. ${chosen.summary}`,
+    `Not chosen: ${others.map((o) => o.name).join('; ')}`,
+    `Pros: ${chosen.pros.join('; ')}`,
+    `Cons: ${chosen.cons.join('; ')}`,
+    `Effort ${chosen.effort}, risk ${chosen.risk}, reversibility ${chosen.reversibility}`,
+    scores.length ? `Main criteria, most important first:\n${scores.join('\n')}` : '',
+    recommended ? `You recommended: ${recommended.name}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+/** The instructions for recording a decision, with the developer's reasons and what the view showed. */
+export function recordInstructions(d: PendingDecision, outcome: Extract<Outcome, { status: 'decided' }>): string {
+  const why = outcome.rationale
+    ? "- Why: lead with the developer's reason, highlighted (a blockquote, say) and in their own words. It may be very short, so don't stop at " +
+      'transcribing it: develop it in a few sentences, with what it means in this project and what in the comparison supports it. ' +
+      'Keep their words apart from what you add, and attribute to them nothing they did not say.'
+    : '- Why: the developer gave no reason, which is optional: record the decision all the same. Say so in a few words and explain the choice from the comparison; never invent a reason for them.';
+  return [
+    `RECORD THE DECISION in the project (${d.projectRoot}), before you carry on with the task, unless you already did:`,
+    "- Where and how: follow the project's conventions. Look for existing decision records (ADRs) and for what its agent instructions, " +
+      'contributing guide or docs say about documenting decisions, and match their place, naming, numbering, template, language and index. ' +
+      'If you find no convention, write one Markdown file in its documentation folder (usually docs/); if there is none, create docs/.',
+    why,
+    '- Then a compact summary of the other criteria that weighed most, for and against, including the main trade-off accepted. ' +
+      "Select, don't copy the whole comparison. Name the options not chosen and, in a line each, why not.",
+    d.threads.length ? '- Include what the discussion in the view settled, if it affected the choice.' : '',
+    "- If it replaces a decision already recorded, don't rewrite the old record: unless the project does it otherwise, write a new one, " +
+      'mark the old one as superseded and link the two.',
+    'Keep it to about a page, and tell the developer where you saved it.',
+    `<comparison>\n${shownInView(d, outcome.optionId)}\n</comparison>`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}

@@ -197,6 +197,8 @@ The final step, and the only place to finish. It's pinned at the bottom of every
 dives included, and tinted so it isn't mistaken for the discussion panel's message box
 beside it. A line at its top says how to finish:
 
+- **Why? (optional)**: your reason, as short as you like (up to 2,000 characters). It goes to the agent with your choice, for
+  the [decision record](#decision-record), and is shared by the decision's tabs too.
 - **Your choice**, then **Submit decision**: pick an option from the list and send it to the agent. The choice is
   shared by the decision's tabs, so you can pick on one page and confirm on another. See
   [Deciding from a deep dive](deep-dive.md#deciding-from-a-deep-dive).
@@ -205,6 +207,23 @@ beside it. A line at its top says how to finish:
 
 If none of the options fit, tell the agent so in its chat: once you confirm, it closes the view without
 recording a choice. To drop the work altogether, use **Stop task**.
+
+## Decision record
+
+Once you choose, in the view or in the chat, the agent is told to document the decision (an ADR) in your project before it
+carries on:
+
+- **Where:** wherever your project keeps its decision records, with their naming, numbering and template. If the agent finds
+  no convention, it writes a Markdown file in the documentation folder (usually `docs/`), and creates `docs/` if there is none.
+- **Why:** your reason comes first, highlighted and in your own words, and the agent develops it for your project.
+  Without a reason, the decision is recorded all the same: the record says so and explains the choice from the comparison.
+- **The rest, in short:** the other criteria that weighed most, the trade-offs you accepted, and why not the other options.
+- **Revisiting a decision:** the old record isn't rewritten. The agent writes a new one, marks the old one as superseded and links
+  them, unless your project does it another way.
+
+If you end without choosing (**Stop task**, or declining in the chat), nothing is recorded.
+
+reasonBoard itself writes no files: the agent does, with its usual permissions.
 
 ## After it closes
 

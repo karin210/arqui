@@ -102,7 +102,7 @@ export interface PendingDecision {
   id: string; // 16 hex chars, goes in the URL path
   token: string; // 192-bit secret, required for every browser access
   request: DecisionRequest; // current version (revisions applied)
-  originalRequest: DecisionRequest; // as first sent, kept for the ADR
+  originalRequest: DecisionRequest; // as first sent
   projectRoot: string; // the project the decision is about: deep dives read its files, editor links open them
   createdAt: number;
   expiresAt: number;
@@ -526,7 +526,7 @@ export function closeFromChat(
   else {
     if (!d.request.options.some((o) => o.id === c.optionId))
       return { ok: false, error: `"${c.optionId}" is not an option id of this decision (${d.request.options.map((o) => o.id).join(', ')})` };
-    settle(d, { status: 'decided', optionId: c.optionId!, rationale: c.rationale?.trim(), decidedAt: Date.now(), via: 'chat', developerWords: words });
+    settle(d, { status: 'decided', optionId: c.optionId!, rationale: c.rationale?.trim() || undefined, decidedAt: Date.now(), via: 'chat', developerWords: words });
   }
   return { ok: true, outcome: d.outcome!, already: false };
 }

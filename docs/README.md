@@ -68,7 +68,8 @@ See [Development](development.md#preview-mode).
 | Area | State |
 |---|---|
 | Decision schema, local server, browser handoff, view, discussion, deep dives | Done |
-| ADR generation and structured tool output | Planned, not in the beta: tool results are plain text for now |
+| Decision records (ADRs), written by the agent following the project's conventions | Done (see [Decision record](decision-view.md#decision-record)) |
+| Structured tool output | Planned, not in the beta: tool results are plain text for now |
 | The agent opens a view by itself when its answer compares engineering paths | Done (server instructions and the tool description; see [Configuration](configuration.md#when-the-agent-opens-a-view-by-itself)) |
 | Setup in eight coding agents with one command (`reasonboard setup`) | Done |
 | Packaging for `npx` | Done |

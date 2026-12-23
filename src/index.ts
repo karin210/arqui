@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { McpServer } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
+import { recordInstructions } from './record.js';
 import { CloseDecision, ContinueDecision, DecisionRequest, WaitDecision } from './schema.js';
 import type { Outcome, PendingDecision, Question, QuestionResult, WaitResult } from './store.js';
 import { archetypesText, catalogText, DIVE_SHOWS, fullCatalogText, MAX_DIVE_BLOCKS, NO_TIME_ESTIMATES, STREAM_DIVES } from './blocks.js';
@@ -194,7 +195,7 @@ function createServer(): McpServer {
   return server;
 }
 
-// Plain-text results: structured output and an ADR are planned.
+// Plain-text results: structured output is planned.
 function result(d: PendingDecision, outcome: WaitResult, warnings: string[] = []) {
   const text = [...warnings.map((w) => `Note: ${w}`), describe(d, outcome)].join('\n\n');
   return { content: [{ type: 'text' as const, text }] };
@@ -323,9 +324,10 @@ function describeChoice(d: PendingDecision, outcome: Extract<Outcome, { status: 
   return [
     outcome.via === 'chat'
       ? `Recorded: the developer chose ${name} in chat. The decision view is closed.`
-      : `The developer chose ${name} in the decision view, which is now closed. Start your reply with one short line saying you got it, e.g. "Got your decision: ${opt?.name ?? outcome.optionId}. The decision view is closed.", then carry on.`,
-    outcome.rationale ? `Their rationale: ${outcome.rationale}` : '',
+      : `The developer chose ${name} in the decision view, which is now closed. Start your reply with one short line saying you got it, e.g. "Got your decision: ${opt?.name ?? outcome.optionId}. The decision view is closed.", then record the decision as below and carry on.`,
+    outcome.rationale ? `Their reason, in their own words:\n<developer-reason>\n${outcome.rationale}\n</developer-reason>` : '',
     d.threads.length ? `${d.threads.length} discussion topic(s) were held.` : '',
+    recordInstructions(d, outcome),
   ]
     .filter(Boolean)
     .join('\n');
@@ -362,11 +364,11 @@ function describe(d: PendingDecision, outcome: WaitResult): string {
     case 'decided':
       return describeChoice(d, outcome);
     case 'cancelled':
-      return 'Recorded: the developer declined to choose in chat. The decision view is closed. NO decision was made: ask them how to proceed and do not assume an option.';
+      return 'Recorded: the developer declined to choose in chat. The decision view is closed. NO decision was made, so there is nothing to record: ask them how to proceed and do not assume an option.';
     case 'stopped':
       return (
         'The developer pressed "Stop task" in the decision view. STOP working on this task now: do not make any of the ' +
-        'proposed changes, do not call request_decision again, and do not continue with follow-up steps. Reply in one ' +
+        'proposed changes, do not call request_decision again, do not write a decision record (nothing was decided), and do not continue with follow-up steps. Reply in one ' +
         'short sentence acknowledging that you stopped and that the decision view is closed, then end your turn.'
       );
     case 'timeout':

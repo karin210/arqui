@@ -268,14 +268,14 @@ ends with a line saying the view is paused, while the agent isn't waiting on it)
 ## Results
 
 `request_decision`, `continue_decision`, `wait_decision` and `close_decision` return text for the agent.
-Structured output and an ADR are planned.
+Structured output is planned.
 
 | Status | What the agent is told |
 |---|---|
 | `question` | The questions (each with its `threadId` and topic, inside `<developer-question>` tags, followed by what its `Reference: #N` lines point at, in `<pointed ref="#N">` tags), the requested deep dives and/or the picks to suggest questions for (each with its `requestId`, inside `<pointed>` tags), plus instructions for answering with `continue_decision` |
 | `waiting` | From `request_decision`, always first unless something already happened: the view is open; write its link in the chat, then call `wait_decision`. After that: the developer is still in the view: call `wait_decision`, unless they wrote in chat meanwhile (then the view is paused: see `away`) |
 | `away` | The developer never looked at the view (the result then carries the link), or left it with `REASONBOARD_AWAY_GRACE_MS` set. End the turn with the paused line; when they write: "continue" → `wait_decision`; their decision → ask before `close_decision`; anything else → answer it, end with the paused line, don't wait |
-| `decided` | The chosen option, the developer's rationale if they gave one in chat, and how many discussion topics were held. A choice made in the view: start the reply with one line saying it got it and the view is closed. A choice made in chat says so |
+| `decided` | The chosen option, the developer's reason if they gave one (in the bar or in chat, inside `<developer-reason>` tags), how many discussion topics were held, and how to [record the decision](decision-view.md#decision-record) in the project, with the chosen option's pros, cons and main criteria as the view last showed them (`src/record.ts`). A choice made in the view: start the reply with one line saying it got it and the view is closed. A choice made in chat says so |
 | `cancelled` | The developer declined in chat (`close_decision` with `declined`). No decision was made: ask them how to proceed, do not assume an option |
 | `stopped` | Stop working on the task, do not make the changes, do not retry; say in one line that it stopped and the view is closed, then end the turn |
 | `timeout` | Only with `REASONBOARD_TIMEOUT_MS`: no decision was made |

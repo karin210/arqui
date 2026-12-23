@@ -117,6 +117,7 @@ While a decision is open, the agent is in one of three states:
 | `src/allow.ts` | The coding agents reasonBoard can set up: how reasonBoard is registered in each, and the "don't ask for reasonBoard's tools" rule. `reasonboard allow` adds the rule. Only runs from the command line |
 | `src/setup.ts` | `reasonboard setup`: registers reasonBoard and adds the rule in every agent found, after one question |
 | `src/store.ts` | In-memory decisions, threads, outcomes, limits, waiting logic, revisions |
+| `src/record.ts` | What the agent is told after a decision: how to record it in the project, and what the view showed |
 | `src/handoff.ts` | Opens the decision, opens the browser, heartbeats, `continueDecision` rules |
 | `src/http.ts` | The local HTTP server: routes, security checks, serving the page |
 | `src/open.ts` | Opens the default browser without a shell, on Windows, macOS, Linux and WSL; finds the session variables a client left out |
@@ -127,7 +128,7 @@ While a decision is open, the agent is in one of three states:
 | `ui/shared.js` | Shared by both pages: DOM helpers, API client, Markdown, the graph renderer and layout |
 | `ui/i18n.js`, `ui/locales/*.json` | The page's own text, one catalog per language; `en.json` is the source, with notes for translators. See [Languages](languages.md) |
 | `ui/app.js` | The decision page: cards, overview, matrix, diagram |
-| `ui/decision-bar.js` | The decision bar, the same on every page: choice, **Submit decision** and **Stop task**; the choice follows you between tabs |
+| `ui/decision-bar.js` | The decision bar, the same on every page: optional reason, choice, **Submit decision** and **Stop task**; the choice and the reason follow you between tabs |
 | `ui/panel.js` | The discussion panel, the same on every page; keeps your place across pages and tabs |
 | `ui/picker.js` | The panel's context picker: point at the page like the browser inspector, and a line saying where and what lands in the message |
 | `ui/export.js` | Copy or download any section (or block) as a PNG image |

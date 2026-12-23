@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Why, if you like:** the decision bar has an optional text box for your reason, to the left of your choice.
+- **Decision records (ADRs):** once you choose, the agent documents the decision in your project, following its conventions, or as a
+  Markdown file in `docs/` if it has none. It highlights your reason, develops it, and sums up the other criteria that weighed most.
+
 ## 0.1.0-beta.3 (2026-12-22)
 
 - **Link in the chat:** the agent writes the decision view's link in its chat as soon as it opens, so you can get back to

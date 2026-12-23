@@ -186,7 +186,10 @@ export const DecisionRequest = z
   });
 
 // What the browser sends when the developer clicks (validated against the request's option ids server-side).
-export const DecisionSubmission = z.object({ optionId: Id });
+export const DecisionSubmission = z.object({
+  optionId: Id,
+  rationale: z.string().trim().max(2000).optional(), // why, in their own words: optional in the decision bar
+});
 
 // The browser asks for a deep dive of one option.
 export const DiveRequest = z.object({ optionId: Id });

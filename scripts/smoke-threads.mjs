@@ -108,7 +108,7 @@ const check = (name, ok, extra = '') => {
   check('developer can choose the ADDED option', sub.status === 200);
   const done = await waitP;
   check('continue returns decided', done.ok && done.outcome.status === 'decided' && done.outcome.optionId === 'zustand-slices');
-  check('original request kept for the ADR', done.decision.originalRequest.options.length === 2);
+  check('original request kept', done.decision.originalRequest.options.length === 2);
 }
 
 // 2. Guardrails on revisions (all-or-nothing)
